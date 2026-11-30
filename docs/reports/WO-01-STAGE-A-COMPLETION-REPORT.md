@@ -1,11 +1,19 @@
-# WO-01 Stage A — Completion Report
+# WO-01 Stage A — Completion Report (historical development record)
 
 **Project:** Gekkabijin (月下美人) — The Beauty Under the Moon — A private cycle journal
 **Work order:** WO-01, Stage A: Product Domain Specification, Architecture Baseline,
 Future Direction Register, and GitHub Workflow
-**Agent:** LOKI — Technical Lead
+**Prepared by:** the Stage A development session (technical lead role)
 **Date:** 2026-11-30
-**Status:** Stage A work complete; awaiting product-owner acceptance
+**Status at report time:** Stage A work complete; awaiting product-owner acceptance
+
+> **Historical development record.** This report records WO-01 Stage A as it
+> completed on 2026-11-30, including facts that were true at that moment only
+> (for example, the repository being empty before the publication
+> authorization completed in a restarted session). It is preserved as evidence
+> and provenance, not as current status. The WO-01A audit corrections
+> post-date it; fresh verification results are in
+> `docs/reports/WO-01A-COMPLETION-REPORT.md`.
 
 Legend used throughout: **[Verified]** = reproduced with evidence;
 **[Implemented]** = actually done in this stage; **[Proposed]** = recommended, not

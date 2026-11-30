@@ -2,16 +2,16 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ARCHITECTURE.md
-**Stage:** A (WO-01) — specification only; no implementation is authorized by this document
-**Status:** Awaiting product-owner acceptance
-**Precedence:** WO-01 governs. Where earlier reports or proposals conflict with WO-01, WO-01 wins.
+**Stage:** A (WO-01, corrected by WO-01A) — specification only; no implementation is authorized by this document
+**Status:** Stage A audit corrections applied (WO-01A); awaiting product-owner acceptance
+**Precedence:** The work orders govern. Where earlier reports or proposals conflict with the approved decisions, the decisions (`docs/DECISIONS.md`) win.
 
 ---
 
 ## 1. Purpose
 
 This document records the architecture baseline for all subsequent implementation
-stages: the verified state of the original Qwen UI/UX skeleton, the target layering,
+stages: the verified state of the original UI/UX skeleton, the target layering,
 the rules that keep the product local-first and private, and the disposition of every
 existing module (preserve / extend / replace / retire).
 
@@ -43,7 +43,7 @@ Privacy architecture follows the product principles:
 
 ## 3. Verified baseline state
 
-The starting point is the original Qwen UI/UX skeleton, verified against the recorded
+The starting point is the original UI/UX skeleton, verified against the recorded
 baseline archive (SHA-256
 `293f7976d15791a7425fe76a3542409b2241063ab8161532fa2ea743a72a9ba6`).
 
@@ -64,6 +64,10 @@ via Fontsource (OFL licence texts in `licenses/`).
 The skeleton is demonstration software: in-memory state, fictional records, fixed
 `DEMO_TODAY = '2026-11-29'`, no persistence, no service worker. See
 `docs/DOMAIN-MODEL.md` §9 for how the demo model is replaced.
+
+The WO-01A corrections did not touch application source; the baseline checks were
+re-run after them and the fresh results are recorded in
+`docs/reports/WO-01A-COMPLETION-REPORT.md`.
 
 ## 4. Module inventory and disposition
 
@@ -89,9 +93,9 @@ The skeleton is demonstration software: in-memory state, fictional records, fixe
 | `src/styles/global.css`, `src/styles/components.css` | Global and component styles | **Preserve**; only the D-06 compact-calendar correction may touch them |
 | `public/manifest.webmanifest`, `public/icons/` | PWA metadata and icons | **Preserve**; service worker is future work |
 | `licenses/` | Font licence texts | **Preserve** |
-| `scripts/` | Icon generation, screenshots, a11y summary | **Preserve**; `scripts/verify-spec-examples.mjs` added in Stage A |
+| `scripts/` | Icon generation, screenshots, a11y summary | **Preserve**; `scripts/verify-spec-examples.mjs` and `scripts/verify-docs.mjs` added in Stage A and extended in WO-01A (schema and eligibility checks) |
 | `tests/e2e/app.spec.ts` | Six e2e cases | **Extend** in later stages per `docs/TEST-PLAN.md` |
-| `docs/HANDOFF.md` | GLM 5.4 handoff | **Updated** in Stage A; prior version preserved in the `main` history |
+| `docs/HANDOFF.md` | Contributor guide and implementation handoff | **Updated** in Stage A and WO-01A; earlier editions preserved in the branch history |
 
 ## 5. Target layering
 
@@ -221,7 +225,7 @@ Rules:
 
 No backend, accounts, cloud sync, remote backup, analytics, telemetry, advertising,
 AI interpretation of records, symptom-based medical inference, social features, or
-sharing of personal records. No redesign of the Qwen interface. No native apps. No
+sharing of personal records. No redesign of the baseline interface. No native apps. No
 app-store packaging. None of these may be introduced without an explicit owner
 decision.
 

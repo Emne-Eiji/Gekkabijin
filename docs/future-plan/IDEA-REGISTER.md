@@ -3,7 +3,7 @@
 **Document:** `docs/future-plan/IDEA-REGISTER.md`
 
 Concise register of meaningful future ideas. Each entry preserves the intent of
-the idea so it survives agent and stage transitions. This is not a speculative
+the idea so it survives contributor and stage transitions. This is not a speculative
 feature catalogue: small or vague wishes are not registered until they carry
 enough detail to matter.
 

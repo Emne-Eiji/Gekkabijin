@@ -1,8 +1,17 @@
-# WO-01 Verification and Evidence Report
+# WO-01 Verification and Evidence Report (historical development record)
 
 **Project:** Gekkabijin 0.1.0 UI/UX skeleton  
-**Evidence source:** Qwen-supplied `workspace.tar.gz` archive  
-**Review activity:** Archive inspection and documentation completion  
+**Evidence source:** the baseline `workspace.tar.gz` archive, as delivered  
+**Review activity:** Archive inspection and documentation completion
+
+> **Historical development record (2026-11-29).** This report records the
+> baseline archive review as it was performed at that time. It is preserved as
+> verification evidence and provenance, not as a statement of current project
+> status. Where it conflicts with the current specifications, the
+> specifications (`docs/DOMAIN-MODEL.md`, `docs/CALCULATION-SPEC.md`,
+> `docs/VALIDATION-SPEC.md`) and the corrected decision register
+> (`docs/DECISIONS.md`) govern.
+
 **Important:** This report separates evidence present in the archive from checks independently reproduced during this review.
 
 ## 1. Supplied evidence inventory
@@ -103,4 +112,4 @@ The archive provides credible implementation artifacts and screenshot coverage f
 
 The documentation gap has been addressed with `README.md`, `docs/HANDOFF.md`, this report and a root `.gitignore`.
 
-**Recommended status:** Ready for GLM 5.4 to begin a separate production-engineering inspection and planning phase, subject to the product owner's authorization. This is not a declaration that production functionality is complete, nor a public-release approval.
+**Recommended status at review time:** ready for a separate production-engineering inspection and planning phase, subject to the product owner's authorization. This is not a declaration that production functionality is complete, nor a public-release approval. (The subsequent staged plan is recorded in `docs/future-plan/PRODUCT-ROADMAP.md`; the review's recommendation to hand the project to a specific external engineering service is obsolete and was not adopted.)

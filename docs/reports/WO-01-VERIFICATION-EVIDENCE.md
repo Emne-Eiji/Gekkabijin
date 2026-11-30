@@ -1,12 +1,19 @@
-# WO-01 Stage A — Verification Evidence
+# WO-01 Stage A — Verification Evidence (historical development record)
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Work order:** WO-01, Stage A
 **Date:** 2026-11-30
-**Agent:** LOKI (technical lead)
+**Prepared by:** the Stage A development session (technical lead role)
 **Scope:** Verification performed during Stage A. Inspection and documentation
 only; no application source was modified. Every claim below states how it was
 verified.
+
+> **Historical development record.** This report is preserved as evidence of
+> what was verified during WO-01 Stage A. The WO-01A audit corrections
+> (classification model, eligibility gating, examples, checker, assets) post-
+> date it; where a value here differs from the current specifications, the
+> specifications govern. Fresh WO-01A verification results are recorded in
+> `docs/reports/WO-01A-COMPLETION-REPORT.md`.
 
 ---
 
@@ -132,10 +139,9 @@ was reviewed for consistency with the Stage A specifications:
 ## 7. GitHub push status
 
 **See `docs/reports/WO-01-STAGE-A-COMPLETION-REPORT.md` §2 and §14 for the final
-push status.** The authorized connection (GitHub plugin) failed on every call
-after the first write attempt during this session, including read calls that had
-succeeded earlier (`get_me`, `list_branches`). All local work is complete and
-committed; the push outcome is recorded in the completion report, not assumed.
+push status as recorded at Stage A time.** (Historical note: the publication
+authorization of 2026-11-30 completed the publication in a restarted session —
+both branches are published and the binary assets were restored in WO-01A.)
 
 ## 8. Files changed by Stage A
 

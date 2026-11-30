@@ -23,7 +23,7 @@ the product owner is the only acceptance authority.
 | **D-06** | **Calendar layout and touch targets.** Preserve the visual design. Keep 36 px compact cells if usable and accessible; primary interactive targets preferably 44×44 CSS px; no horizontal overflow; redesign only the affected compact layout if necessary. No calendar-wide or visual-system redesign. | Approved (WO-01 §5) |
 | **D-07** | **Browser history.** Section-level back/forward navigation. No personal dates, symptoms, notes or other sensitive records in URLs. | Approved (WO-01 §5) |
 | **D-08** | **Estimate window status.** A window may be displayed while today falls within it; it is expired only after its final date has passed; a still-current window is not hidden merely because its first date has passed. | Approved (WO-01 §5) |
-| **D-09** | **GitHub workflow.** LOKI may initialize and maintain the repository, create commits and push approved work. Not permitted without separate approval: force-pushing, rewriting published history, deleting the repository, changing visibility or repository settings, changing the default branch, publishing releases, or creating tags implying owner acceptance. | Approved (WO-01 §5) |
+| **D-09** | **GitHub workflow.** The designated maintainer may initialize and maintain the repository, create commits and push approved work. Not permitted without separate approval: force-pushing, rewriting published history, deleting the repository, changing visibility or repository settings, changing the default branch, publishing releases, or creating tags implying owner acceptance. | Approved (WO-01 §5; maintainer-role wording neutralized in WO-01A) |
 | **D-10** | **Project licence.** GPL-3.0-only (SPDX), authorized by the owner's publication authorization on 2026-11-30: the full GNU GPL version 3 text is in `LICENSE`, and `package.json` declares the SPDX identifier. The repository is published as **public** — the earlier keep-private requirement is superseded by the same authorization. Font and third-party asset licences are checked and documented independently and are unaffected. | Updated (owner publication authorization, 2026-11-30) |
 | **D-11** | **Hosting direction.** Cloudflare Pages preferred; Netlify secondary. No public production deployment in this work order. | Approved (WO-01 §5) |
 | **D-12** | **Planning estimate.** The 22–32 engineer-day estimate is a planning estimate only, not a delivery commitment; reassess when implementation stages are specified. | Approved (WO-01 §5) |
@@ -76,7 +76,7 @@ the product owner is the only acceptance authority.
 ## 5. How decisions change
 
 Decisions are added or changed by a new owner decision in a work order (or an
-explicit owner instruction recorded here with its date). Agents may recommend
+explicit owner instruction recorded here with its date). Contributors may recommend
 changes; they may never treat a recommendation as approval. Record every new
 decision with a stable ID in this file and, where product-direction-relevant, a
 line in `docs/future-plan/PROGRESS-LOG.md`.

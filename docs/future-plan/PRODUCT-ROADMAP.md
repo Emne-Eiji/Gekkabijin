@@ -11,7 +11,7 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 
 | Item | Status |
 |---|---|
-| Verified Qwen UI/UX baseline in Git (`main`): five sections, design system, demo data, e2e suite | Completed |
+| Verified UI/UX baseline in Git (`main`): five sections, design system, demo data, e2e suite | Completed |
 | Baseline checks reproduced (typecheck, build, 12/12 e2e, lockfile integrity) | Completed |
 | Stage A specifications: architecture, domain model, calculation, validation, test plan, decisions, handoff | Completed (branch `progress`, awaiting acceptance) |
 | Future-plan folder (this folder) | Completed |
