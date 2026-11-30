@@ -2,9 +2,9 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/VALIDATION-SPEC.md
-**Stage:** A (WO-01, corrected by WO-01A) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections applied (WO-01A); awaiting product-owner acceptance
-**Governing decisions:** D-04 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A)
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no implementation is authorized by this document
+**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
+**Governing decisions:** D-04 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15, D-18 (owner-approved in WO-01B)
 
 ---
 
@@ -57,12 +57,21 @@ domain stage.
 - A day record may carry any combination of observation, classification, start
   assertion and end assertion. Boundary assertions are structurally valid on any
   record; their **calculation eligibility** (not their validity) requires
-  association with a `menstrual` classification on the same date (D-14;
+  association with a `menstrual` classification on the same date (D-14, D-15;
   `docs/DOMAIN-MODEL.md` §3.3–3.4). No validation rule may infer or repair a
   classification, and no rule may reject a record merely because a boundary
   assertion is pending.
+- The optional journal field `medicationContext` (D-18), where present, must be a
+  string of at most 300 characters (an engineering default, adjustable by the
+  owner without a specification change other than this rule). It is free text:
+  no value of it is invalid content, it is never parsed, classified or
+  interpreted, and it is never required to save a day. A non-string value or an
+  over-limit length is rejected with `CONTENT_LIMIT`/field-type errors like any
+  other journal content — never silently truncated, because truncation would
+  silently alter a user's health-context statement.
 - Content limits (engineering defaults, adjustable by the owner without a
-  specification change other than this table): notes ≤ 2,000 characters; custom
+  specification change other than this table): notes ≤ 2,000 characters;
+  `medicationContext` ≤ 300 characters; custom
   symptom name ≤ 60 characters, 1–12 custom symptoms per day; symptom and mood
   selections from the known sets or the custom channel; a day's record total size
   ≤ 16 KB.
@@ -114,10 +123,18 @@ do.
 Observations, classifications and boundary assertions coexist by design:
 
 - An observation and a classification on the same date: normal, both retained.
-- A classification without a start or end: normal (partial period; see the domain
-  model).
+- A classification without a start or end: normal — an incomplete menstrual
+  observation, or the classified days of an open period (see the domain model
+  §3.6; the former WO-01/01A term "partial period" is unified into these
+  lifecycle states).
 - A start assertion on a date that also has a menstrual classification and flow:
-  normal, and calculation-eligible (D-14).
+  normal, and calculation-eligible (D-14). With no eligible end assertion yet, the
+  record is an open period: eligible for cycle-start calculations, excluded from
+  duration statistics (D-15).
+- An end assertion on a menstrual-classified date with no start assertion on the
+  observation: normal — an end-only observation. Retained and displayed; never an
+  anchor; never a completed period on its own (D-15). Its end may complete a
+  previously started period.
 - A start or end assertion on an **unclassified** observation, or on a date with no
   bleeding observation: **pending** — valid, retained, displayed, and inert for
   calculations until the classification is made. Not an error; the interface may
@@ -129,11 +146,15 @@ Observations, classifications and boundary assertions coexist by design:
   the record.
 - An end assertion before its start: **rejected** (contradictory explicit
   statements).
-- **Overlapping confirmed periods** (a start before the previous confirmed period
+- **Overlapping completed periods** (a start before the previous completed period
   ends): accepted into the store — never silently deleted — but flagged as
   *conflicted*; the affected intervals and durations are excluded from statistics
   until the user corrects the records, and the app says so in plain language.
   (Engineering default: preserve first, compute only from consistent data.)
+- Reminder dismissals, ignored follow-ups and the optional medication question
+  never produce, alter or delete any of the above states: reminder state lives in
+  the preference store, not in records (`docs/REMINDER-SPEC.md` §4–5,
+  `docs/DOMAIN-MODEL.md` §5.2).
 
 ## 7. Error taxonomy
 
@@ -178,3 +199,7 @@ Every error is actionable: it names what to fix and how.
 - Test cases for every rule above: `docs/TEST-PLAN.md` §3.
 - Date semantics and year boundaries: `docs/CALCULATION-SPEC.md` §2.
 - Record and store shapes: `docs/DOMAIN-MODEL.md` §6.
+- Lifecycle states, end-only and open-period rules: `docs/DOMAIN-MODEL.md` §3.6, §5.1.
+- Medication-context field rules: `docs/HEALTH-GUIDANCE.md` §3.
+- Validated example record sets: `docs/LIFECYCLE-EXAMPLES.md`.
+- Reminder-state privacy and preference-store rules: `docs/REMINDER-SPEC.md`.

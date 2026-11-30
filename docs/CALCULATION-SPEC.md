@@ -2,14 +2,16 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/CALCULATION-SPEC.md
-**Stage:** A (WO-01, corrected by WO-01A) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections applied (WO-01A); awaiting product-owner acceptance
-**Governing decisions:** D-02, D-05, D-08 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A)
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no implementation is authorized by this document
+**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
+**Governing decisions:** D-02, D-05, D-08 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 (owner-approved in WO-01B)
 
 All worked-example arithmetic and every domain-record example in this document is
 reproduced by `scripts/verify-spec-examples.mjs`, which also validates each example
-record against the domain schema of `docs/DOMAIN-MODEL.md` §6 (see
-`docs/reports/WO-01A-COMPLETION-REPORT.md` for the current verified counts). If
+record against the domain schema of `docs/DOMAIN-MODEL.md` §6 and against the
+lifecycle eligibility matrix of `docs/DOMAIN-MODEL.md` §5.1 (see
+`docs/reports/WO-01A-COMPLETION-REPORT.md` and
+`docs/reports/WO-01B-COMPLETION-REPORT.md` for the current verified counts). If
 this document and the script disagree, the discrepancy is a defect in one of them
 and must be fixed before implementation. Earlier inconsistent renderings of these
 examples in earlier development reports are superseded by the values here.
@@ -71,7 +73,7 @@ year**; and the date is **not in the future** (a journal records what happened).
 Validation lives in exactly one constructor that returns a typed result and never a
 `NaN`. See `docs/VALIDATION-SPEC.md`.
 
-## 3. Inputs and eligibility (D-05, D-13, D-14)
+## 3. Inputs and eligibility (D-05, D-13, D-14, D-15)
 
 Cycle calculations operate **only** on observations explicitly classified as
 menstrual (`classification: 'menstrual'`), together with boundary assertions
@@ -83,6 +85,17 @@ associated with that classification. Concretely:
 - An **eligible end** is an end assertion recorded on a date that also carries a
   bleeding observation classified `menstrual`. Only an eligible start paired with
   a later eligible end forms a completed period.
+- **An end assertion is never a cycle-start input (D-15).** An observation with a
+  known end and an unknown start (an end-only observation) never anchors an
+  interval, never sets the cycle day, and never anchors an estimate. Its end date
+  may complete a previously started period, and it may be displayed for context;
+  it can never substitute for a start.
+- **A start-only period (open period) remains fully eligible for cycle-start
+  calculations (D-15):** its eligible start may anchor an interval (when a
+  subsequent eligible start exists), set the cycle day, and anchor the estimate
+  when sufficient eligible history exists. Only completed-period formation — and
+  therefore duration statistics — requires an eligible end. A period does not need
+  a known end date for its start to anchor cycle calculations.
 - A start or end assertion recorded on an unclassified observation, on a
   non-menstrual observation, or on a date with no bleeding observation is retained
   in the store (pending or conflicted; see `docs/DOMAIN-MODEL.md` §3.3–3.4) but is
@@ -92,10 +105,18 @@ associated with that classification. Concretely:
   estimate, change the cycle day, or enter any statistic.
 - A missing journal day is never interpreted as bleeding or non-bleeding. Episode
   grouping never bridges a missing date.
-- Partial menstrual-period observations are retained and displayed but are not
-  complete periods for duration calculation.
+- Incomplete menstrual observations (no start) are retained and displayed but
+  anchor nothing; open periods (start only) are retained, displayed as open, and
+  anchor cycle-start calculations while remaining excluded from duration
+  statistics.
 - The user's typical-length preferences are not inputs (they no longer exist;
   D-03).
+
+The record-state view of these same rules — the WO-01B required eligibility
+matrix over the four lifecycle states, unclassified bleeding, non-menstrual
+bleeding and missing days — is `docs/DOMAIN-MODEL.md` §5.1; the two documents
+state one rule set in two projections, and the checker validates examples against
+both.
 
 ## 4. Derivation steps
 
@@ -106,10 +127,13 @@ paraphrase cannot be audited:
    menstrual-classified observation (D-14), ordered by date. Start assertions on
    unclassified observations, non-menstrual observations, or observation-less
    dates are not collected; the underlying records are retained unchanged.
+   Eligible starts from open periods and from completed periods are collected
+   alike (D-15): the presence or absence of an end never affects this step.
    (Order independence: the engine sorts by date; input array order never
    matters.)
 2. **Derive intervals.** For each pair of consecutive eligible starts, the
-   difference in days. Both endpoints are eligible starts by construction.
+   difference in days. Both endpoints are eligible starts by construction; an end
+   assertion is never an interval endpoint or an anchor.
 3. **Derive completed periods.** An eligible start paired with a later eligible
    end (end ≥ start) yields a completed period; its duration is end − start + 1
    (inclusive). Periods without an eligible end, and periods flagged as
@@ -174,9 +198,12 @@ Descriptive statistics of **completed periods only** (eligible start + eligible
 end). No outlier discarding; no medical thresholds; no "normal" labelling. Centre:
 mean rounded as in §5.3 (half-day ties round up); range: min–max. A period that is
 still open (no eligible end assertion) is excluded — including it would bias
-duration downward. Insufficient data states are shown when fewer than two completed
-periods exist. (Statistic choice for durations is an engineering default; the owner
-may revise at any stage.)
+duration downward — while remaining fully eligible for cycle-start calculations
+(§3, D-15). Duration is never inferred from the number of days the user happened
+to log, the last recorded bleeding day, missing journal dates, reminder timing, a
+default period length, or a typical-length preference. Insufficient data states
+are shown when fewer than two completed periods exist. (Statistic choice for
+durations is an engineering default; the owner may revise at any stage.)
 
 ## 6. Provenance and persistence
 
@@ -310,6 +337,53 @@ assertion.
   and the estimate of Example F appears. When the user instead reclassifies an
   existing eligible start's day as non-menstrual, that start stops anchoring and
   the derived values recompute from the remaining eligible starts.
+
+### Example L — an open period (start only) anchors the cycle but not duration statistics (D-15)
+
+Baseline history: completed periods starting (and ending) 2026-06-01 → 2026-06-04,
+2026-06-29 → 2026-07-02, 2026-07-27 → 2026-07-29, 2026-08-24 → 2026-08-27 — four
+eligible starts, intervals [28, 28, 28], durations [4, 4, 3, 4]. The user then
+records an **open period**: menstrual-classified bleeding on 2026-09-21, 09-22,
+09-23 with a start assertion on 2026-09-21 and **no end assertion**.
+
+- The open period's start is collected like any eligible start: intervals become
+  [28, 28, 28, 28] (2026-08-24 → 2026-09-21 is 28).
+- Four intervals → mean 28 → centre 2026-10-19; range 28–28 → window
+  2026-10-19 to 2026-10-19, anchored at 2026-09-21.
+- Cycle day on 2026-09-23 is 3 (from the open period's start).
+- Duration statistics are unchanged: [4, 4, 3, 4] — the open period is excluded
+  because its end is not known.
+- Basis: "your last 4 recorded intervals (28–28 days)". The open period is
+  displayed as open; nothing is inferred about its end.
+
+### Example M — an end-only observation never anchors (D-15)
+
+The same baseline history, and the user records menstrual-classified bleeding on
+2026-09-18, 09-19, 09-20 **with an end assertion on 2026-09-20 and no start
+assertion**.
+
+- Eligible starts are unchanged (the four baseline starts); intervals remain
+  [28, 28, 28]; the estimate remains anchored at 2026-08-24: mean 28 → centre
+  2026-09-21, window 2026-09-21 to 2026-09-21.
+- Duration statistics are unchanged — the end-only observation is not a completed
+  period.
+- Cycle day on 2026-09-22 is 30, counted from 2026-08-24; the end assertion moves
+  no anchor.
+- The end date is stored and displayed as explicitly recorded. Nothing is
+  manufactured from it: no start, no interval, no duration.
+
+### Example N — completing an open period recomputes durations only
+
+Continue from Example L. The user later records an end assertion on 2026-09-24
+(a menstrual-classified day).
+
+- The period 2026-09-21 → 2026-09-24 is now completed (4 days, inclusive).
+- Duration statistics become [4, 4, 3, 4, 4]: mean 3.8 → 4; range 3–4.
+- Intervals and the estimate are unchanged: [28, 28, 28, 28], anchored at
+  2026-09-21 — completion affects duration statistics, not cycle-start
+  calculations.
+- If the user instead corrects the start date (a normal edit), every derived value
+  recomputes from the corrected records; nothing derived is cached as authority.
 
 ## 8. Explainability
 
