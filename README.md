@@ -115,4 +115,4 @@ Gekkabijin is a personal journaling and period-monitoring tool, not a diagnostic
 
 ## Licence
 
-No project-wide licence was present in the supplied archive. The two bundled font licence texts are in `licenses/`. Do not infer that the application source is open source or assign a project licence without the product owner's decision.
+This project's source code is licensed under the GNU General Public License version 3 only (SPDX identifier: `GPL-3.0-only`), authorized by the product owner's publication authorization on 2026-11-30. The full licence text is in `LICENSE`. The bundled font licence texts (SIL Open Font License) in `licenses/` remain unchanged and continue to apply to their respective fonts.

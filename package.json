@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Gekkabijin — A private cycle journal. UI/UX frontend skeleton (WO-01).",
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
