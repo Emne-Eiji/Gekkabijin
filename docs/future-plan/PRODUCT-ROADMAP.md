@@ -1,0 +1,60 @@
+# Gekkabijin — Product Roadmap
+
+**Document:** `docs/future-plan/PRODUCT-ROADMAP.md`
+**Status:** Roadmap record — no delivery dates are invented, and no future feature
+is claimed to be approved
+
+Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`,
+`Approved`, `In progress`, `Completed`, `Deferred`, `Rejected`.
+
+## 1. Current foundation (Completed)
+
+| Item | Status |
+|---|---|
+| Verified Qwen UI/UX baseline in Git (`main`): five sections, design system, demo data, e2e suite | Completed |
+| Baseline checks reproduced (typecheck, build, 12/12 e2e, lockfile integrity) | Completed |
+| Stage A specifications: architecture, domain model, calculation, validation, test plan, decisions, handoff | Completed (branch `progress`, awaiting acceptance) |
+| Future-plan folder (this folder) | Completed |
+
+## 2. Current approved implementation stages (each begins only via a work order)
+
+| Stage | Content | Status |
+|---|---|---|
+| Stage B — Domain implementation | Pure calculation engine, validating `LocalDate`, table-driven unit tests | **Awaiting owner approval of Stage A + next work order** |
+| Stage C — Persistence | IndexedDB repository, versioned schema, migrations, failure states | Not started (spec: `docs/ARCHITECTURE.md` §5) |
+| Stage D — Interface connection | Screens read domain selectors; demo constants removed; history integration (D-07) | Not started |
+| Stage E — Export, import, deletion | Local, validated, atomic, recoverable (see `docs/VALIDATION-SPEC.md` §5) | Not started |
+| Stage F — Service worker and offline | App-shell precache, updates, offline matrix | Not started |
+| Stage G — Audit and release readiness | Privacy/network audit, a11y/responsive evidence, docs | Not started |
+
+The 22–32 engineer-day planning estimate (D-12) covers these stages and is a
+planning estimate only, to be reassessed as stages are specified.
+
+## 3. Future product directions (not approved)
+
+| Item | Status |
+|---|---|
+| Broader bleeding-event journal (categories, unclassified observations, contextual records) | **Documented / Future direction — not approved for implementation** |
+| Contextual records: medication and contraceptive changes, illness events, pregnancy and childbirth milestones | Documented |
+| Appointment-preparation summary (a reviewable, printable record of the user's own observations for a medical visit) | Documented |
+| Safety-oriented guidance content (carefully reviewed, clinically sourced) | Research needed |
+
+## 4. Research required
+
+| Topic | Why |
+|---|---|
+| Clinical sourcing standards for any safety-oriented guidance | Any guidance must be reviewed and supported by appropriate clinical sources before a proposal |
+| Category vocabulary for bleeding events | Should be plain, non-alarming, non-diagnostic; needs review before a proposal |
+| Long-term record growth (years of daily records) | Storage, performance and calendar review ergonomics need evaluation |
+
+## 5. Ideas not yet evaluated
+
+- Data visualizations beyond the current descriptive summaries (for example,
+  per-year overviews) — not yet evaluated.
+- Additional journal fields (sleep, exercise, other user-defined tracking) — not
+  yet evaluated; data-minimization review required first.
+- Import/export format options beyond the single versioned local format — not yet
+  evaluated.
+
+Any idea above is recorded in `IDEA-REGISTER.md` only when it carries enough
+detail to preserve its intent; vague wishes are not registered.
