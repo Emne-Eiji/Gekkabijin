@@ -2,9 +2,9 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/VALIDATION-SPEC.md
-**Stage:** A (WO-01) — specification only; no implementation is authorized by this document
-**Status:** Awaiting product-owner acceptance
-**Governing decisions:** D-04 (owner-approved in WO-01)
+**Stage:** A (WO-01, corrected by WO-01A) — specification only; no implementation is authorized by this document
+**Status:** Stage A audit corrections applied (WO-01A); awaiting product-owner acceptance
+**Governing decisions:** D-04 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A)
 
 ---
 
@@ -49,13 +49,23 @@ domain stage.
 
 - Flow intensity, energy, pain and other enum values must be members of their
   documented domains.
+- The bleeding classification must be one of the three documented states:
+  `unclassified`, `menstrual`, `non-menstrual` (D-13). Any other value (for
+  example a legacy `true`/`false` boolean or a free-text label such as `sp`) is
+  rejected as an invalid enum value — never coerced, never defaulted, never
+  silently repaired.
+- A day record may carry any combination of observation, classification, start
+  assertion and end assertion. Boundary assertions are structurally valid on any
+  record; their **calculation eligibility** (not their validity) requires
+  association with a `menstrual` classification on the same date (D-14;
+  `docs/DOMAIN-MODEL.md` §3.3–3.4). No validation rule may infer or repair a
+  classification, and no rule may reject a record merely because a boundary
+  assertion is pending.
 - Content limits (engineering defaults, adjustable by the owner without a
   specification change other than this table): notes ≤ 2,000 characters; custom
   symptom name ≤ 60 characters, 1–12 custom symptoms per day; symptom and mood
   selections from the known sets or the custom channel; a day's record total size
   ≤ 16 KB.
-- A day record may carry any consistent combination of observation,
-  classification, start assertion and end assertion.
 - Boundary consistency: an end assertion must not precede the start it closes —
   rejected explicitly at entry time with both dates named.
 - Two explicit starts close together are **allowed** (short intervals are real
@@ -106,7 +116,17 @@ Observations, classifications and boundary assertions coexist by design:
 - An observation and a classification on the same date: normal, both retained.
 - A classification without a start or end: normal (partial period; see the domain
   model).
-- A start assertion on a date that also has a classification and flow: normal.
+- A start assertion on a date that also has a menstrual classification and flow:
+  normal, and calculation-eligible (D-14).
+- A start or end assertion on an **unclassified** observation, or on a date with no
+  bleeding observation: **pending** — valid, retained, displayed, and inert for
+  calculations until the classification is made. Not an error; the interface may
+  offer (never require) completing the classification.
+- A start or end assertion on an observation explicitly classified
+  **non-menstrual**: **classification/boundary conflict** — accepted into the store
+  (never silently deleted) but flagged as *conflicted*; the affected boundary
+  anchors nothing and the app says so in plain language until the user corrects
+  the record.
 - An end assertion before its start: **rejected** (contradictory explicit
   statements).
 - **Overlapping confirmed periods** (a start before the previous confirmed period
@@ -128,7 +148,7 @@ are the contract):
 | `DATE_FUTURE` | After today | "Records can't be in the future — today is {today}." |
 | `DUPLICATE_DATE` | Create on an existing date | "A record for {date} already exists." |
 | `END_BEFORE_START` | Contradictory boundaries | "The end {end} is before the start {start}." |
-| `ENUM_INVALID` | Unknown enum value | "{value} is not a valid flow level." |
+| `ENUM_INVALID` | Unknown enum value | "'{value}' is not a valid classification — expected unclassified, menstrual or non-menstrual." |
 | `CONTENT_LIMIT` | Over a size limit | "Notes are limited to 2,000 characters." |
 | `IMPORT_ENVELOPE` | Bad file/version | "This file isn't a Gekkabijin export (unknown schema version)." |
 | `IMPORT_RECORD` | A record failed validation | "Record {n} ({date}) failed: {reason}." |

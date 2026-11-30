@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/TEST-PLAN.md
-**Stage:** A (WO-01) — specification only; no tests are implemented or run by this document beyond the baseline checks recorded in §2
-**Status:** Awaiting product-owner acceptance
+**Stage:** A (WO-01, corrected by WO-01A) — specification only; no tests are implemented or run by this document beyond the checks recorded in §2 and §2b
+**Status:** Stage A audit corrections applied (WO-01A); awaiting product-owner acceptance
 
 ---
 
@@ -57,13 +57,17 @@ workflows; no screen-reader pass was performed.
 | DI-05 | Historical correction (edit a start) recomputes all projections | DOM §8 |
 | DI-06 | Missing journal days break episodes; no bridging | DOM §4.1 |
 | DI-07 | Partial observations retained; excluded where ineligible | DOM §4.3 |
-| DI-08 | Explicit start/end semantics (anchor and completion) | DOM §3.3–3.4 |
+| DI-08 | Explicit start/end semantics: only assertions associated with a menstrual classification anchor or complete (D-14) | DOM §3.3–3.4 |
 | DI-09 | Observation without known start or end retained | DOM §7-G |
 | DI-10 | Non-menstrual spotting stored, never enters cycle maths | DOM §5 |
 | DI-11 | Unclassified bleeding never classified automatically | DOM §2 |
 | DI-12 | Conflicting observations and boundary assertions coexist; conflicts flagged | VAL §6 |
 | DI-13 | Import validation: envelope, records, duplicates, atomicity | VAL §5 |
 | DI-14 | The twelve scenarios of DOMAIN-MODEL §7, one test each | DOM §7 |
+| DI-15 | An unclassified bleeding observation cannot create a cycle start (with or without a start assertion) | DOM §3.3, CALC §7-K |
+| DI-16 | An explicitly non-menstrual observation cannot create a cycle start; a boundary assertion on it is flagged as a conflict | DOM §3.3, VAL §6 |
+| DI-17 | A start assertion without a menstrual-classified observation never anchors an interval, a cycle day or an estimate (pending stays inert; correcting the classification promotes it) | DOM §3.3, CALC §7-K |
+| DI-18 | Invalid classification values (`true`, `false`, `sp`, free text) and malformed records rejected without coercion | VAL §3 |
 
 ## 4. Calculation correctness (Planned — Stage B+)
 
@@ -79,9 +83,10 @@ workflows; no screen-reader pass was performed.
 | CC-08 | Window with passed start but unpassed final date still displayed (D-08) | CALC §7-H |
 | CC-09 | Incomplete periods excluded from duration statistics | CALC §7-I |
 | CC-10 | Non-menstrual bleeding excluded from **every** menstrual calculation (interval, cycle-day, durations, statistics, estimate) | DOM §5 |
-| CC-11 | Estimate anchored to the most recent explicit start, independent of array order | CALC §5.5, §9 |
+| CC-11 | Estimate anchored to the most recent eligible start, independent of array order | CALC §5.5, §9 |
 | CC-12 | Below three intervals: no estimate, calm insufficient state | CALC §7-J |
-| CC-13 | All worked examples A–J reproduced by unit tests mirroring `scripts/verify-spec-examples.mjs` | CALC §7 |
+| CC-13 | All worked examples A–K reproduced by unit tests mirroring `scripts/verify-spec-examples.mjs` | CALC §7 |
+| CC-14 | Eligibility gate: only start assertions on menstrual-classified observations are collected; correcting or removing an eligible observation recomputes intervals, estimates and durations | CALC §3–4, §7-K |
 
 ## 5. Date and time behaviour (Planned — Stage B+)
 
@@ -154,3 +159,4 @@ These are recommendations for the next work order, not silent changes.
   `docs/CALCULATION-SPEC.md`; validation cases ← `docs/VALIDATION-SPEC.md`;
   interface rules ← WO-01 D-06/D-07 and `docs/ARCHITECTURE.md` §7.
 - Verification of the baseline numbers in §2: `docs/reports/WO-01-VERIFICATION-EVIDENCE.md`.
+- Verification of the WO-01A corrections in §2b: `docs/reports/WO-01A-COMPLETION-REPORT.md`.

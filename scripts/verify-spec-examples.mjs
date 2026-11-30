@@ -1,12 +1,24 @@
-// Verify the worked examples and arithmetic rules documented in
-// docs/CALCULATION-SPEC.md (Stage A).
+// Verify the worked examples, arithmetic rules, domain-record schema and
+// calculation-eligibility rules documented in docs/CALCULATION-SPEC.md and
+// docs/DOMAIN-MODEL.md (Stage A, corrected by WO-01A).
 //
 // This is a documentation consistency check, not the production engine.
 // It uses pure calendar arithmetic (no Date object, no timezone, no wall
 // clock) so the numbers it prints are the numbers the specification means.
 //
+// It checks three things:
+//   1. Arithmetic: every documented worked example value is reproduced.
+//   2. Domain schema: every example record set is validated against the
+//      DayRecord shape of DOMAIN-MODEL.md §6, including the three permitted
+//      classification states (D-13). Invalid or malformed records are
+//      rejected — never coerced, never silently repaired.
+//   3. Eligibility (D-14): only start assertions associated with a
+//      menstrual-classified observation anchor intervals, the cycle day,
+//      completed periods and estimates. Pending and conflicted assertions
+//      are retained but never collected.
+//
 // Run: node scripts/verify-spec-examples.mjs
-// Exit code 0 = every documented value reproduced.
+// Exit code 0 = every documented value reproduced and every rule holds.
 
 // ---------------------------------------------------------------------------
 // Calendar arithmetic (Howard Hinnant's civil-date algorithms, Gregorian)
@@ -55,6 +67,17 @@ function diffDays(fromISO, toISO) {
   return daysFromCivil(b.y, b.m, b.d) - daysFromCivil(a.y, a.m, a.d);
 }
 
+// A real calendar date round-trips through the serial-day representation.
+// (The "not in the future" rule of VALIDATION-SPEC.md §2 is deliberately not
+// asserted here: it depends on the runtime clock and is enforced by the
+// production validating constructor, not by this static checker.)
+function isRealCalendarDate(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const { y, m, d } = parseISO(iso);
+  if (y < 1900) return false;
+  return fmt(civilFromDays(daysFromCivil(y, m, d))) === iso;
+}
+
 // ---------------------------------------------------------------------------
 // Statistics per docs/CALCULATION-SPEC.md
 // ---------------------------------------------------------------------------
@@ -78,7 +101,8 @@ function roundCentreToWholeDays(x) {
 /**
  * The estimate rule of CALCULATION-SPEC.md section 5.
  * intervals: completed start-to-start intervals in days, chronological order.
- * anchorISO: the most recent explicitly recorded menstrual-period start.
+ * anchorISO: the most recent eligible start (a start assertion on a
+ * menstrual-classified observation).
  */
 function estimate(intervals, anchorISO) {
   if (intervals.length < 3) {
@@ -131,11 +155,160 @@ function windowStatus(windowStart, windowEnd, todayISO) {
 }
 
 // ---------------------------------------------------------------------------
+// Domain record schema and eligibility model (DOMAIN-MODEL.md §3–§6, D-13/D-14)
+// ---------------------------------------------------------------------------
+
+const CLASSIFICATIONS = ['unclassified', 'menstrual', 'non-menstrual'];
+const FLOWS = ['spotting', 'light', 'medium', 'heavy'];
+const DAY_FIELDS = new Set(['date', 'bleeding', 'menstrualStart', 'menstrualEnd', 'journal', 'updatedAt']);
+const BLEEDING_FIELDS = new Set(['flow', 'classification']);
+
+/**
+ * Structural validation of a DayRecord against DOMAIN-MODEL.md §6.
+ * Returns { ok: true } or { ok: false, code, message }. Never mutates or
+ * "repairs" the input: a rejected record produces no value at all.
+ */
+function validateDayRecord(record) {
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
+    return { ok: false, code: 'RECORD_TYPE', message: 'a day record must be an object' };
+  }
+  for (const key of Object.keys(record)) {
+    if (!DAY_FIELDS.has(key)) {
+      return { ok: false, code: 'FIELD_UNKNOWN', message: `unknown day-record field "${key}"` };
+    }
+  }
+  if (typeof record.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(record.date)) {
+    return { ok: false, code: 'DATE_FORMAT', message: `date "${String(record.date)}" is not YYYY-MM-DD` };
+  }
+  if (!isRealCalendarDate(record.date)) {
+    return { ok: false, code: 'DATE_CALENDAR', message: `date "${record.date}" is not a real calendar date (or year < 1900)` };
+  }
+  if (record.bleeding !== undefined) {
+    if (record.bleeding === null || typeof record.bleeding !== 'object' || Array.isArray(record.bleeding)) {
+      return { ok: false, code: 'FIELD_TYPE', message: '"bleeding" must be an object' };
+    }
+    for (const key of Object.keys(record.bleeding)) {
+      if (!BLEEDING_FIELDS.has(key)) {
+        return { ok: false, code: 'FIELD_UNKNOWN', message: `unknown bleeding field "${key}"` };
+      }
+    }
+    const { flow, classification } = record.bleeding;
+    if (flow !== undefined && !FLOWS.includes(flow)) {
+      return { ok: false, code: 'ENUM_INVALID', message: `"${String(flow)}" is not a valid flow level` };
+    }
+    if (classification === undefined) {
+      return { ok: false, code: 'CLASSIFICATION_MISSING', message: 'bleeding requires an explicit classification state' };
+    }
+    if (typeof classification !== 'string' || !CLASSIFICATIONS.includes(classification)) {
+      return {
+        ok: false,
+        code: 'ENUM_INVALID',
+        message: `"${String(classification)}" is not a valid classification — expected unclassified, menstrual or non-menstrual`,
+      };
+    }
+  }
+  for (const key of ['menstrualStart', 'menstrualEnd']) {
+    if (record[key] !== undefined && record[key] !== true) {
+      return { ok: false, code: 'FIELD_TYPE', message: `"${key}" must be true when present` };
+    }
+  }
+  return { ok: true };
+}
+
+const isMenstrual = (r) => r.bleeding?.classification === 'menstrual';
+
+/** Start assertions associated with a menstrual-classified observation (D-14). */
+function eligibleStarts(records) {
+  return records.filter((r) => r.menstrualStart === true && isMenstrual(r)).map((r) => r.date).sort();
+}
+
+/** End assertions associated with a menstrual-classified observation (D-14). */
+function eligibleEnds(records) {
+  return records.filter((r) => r.menstrualEnd === true && isMenstrual(r)).map((r) => r.date).sort();
+}
+
+/** Cycle intervals from consecutive eligible starts (CALCULATION-SPEC §4 step 2). */
+function deriveIntervals(records) {
+  const starts = eligibleStarts(records);
+  const out = [];
+  for (let i = 1; i < starts.length; i += 1) out.push(diffDays(starts[i - 1], starts[i]));
+  return out;
+}
+
+/**
+ * Completed periods: an eligible start paired with a later eligible end
+ * (each start consumes the earliest unconsumed eligible end on or after it).
+ */
+function completedPeriods(records) {
+  const starts = eligibleStarts(records);
+  const ends = eligibleEnds(records);
+  const periods = [];
+  let si = 0;
+  let ei = 0;
+  while (si < starts.length && ei < ends.length) {
+    while (ei < ends.length && ends[ei] < starts[si]) ei += 1;
+    if (ei >= ends.length) break;
+    periods.push({ start: starts[si], end: ends[ei], durationDays: diffDays(starts[si], ends[ei]) + 1 });
+    si += 1;
+    ei += 1;
+  }
+  return periods;
+}
+
+/** Display episodes: maximal runs of consecutive menstrual-classified dates. */
+function deriveEpisodes(records) {
+  const dates = records.filter(isMenstrual).map((r) => r.date).sort();
+  const episodes = [];
+  let runStart = null;
+  let prev = null;
+  for (const d of dates) {
+    if (prev === null || diffDays(prev, d) !== 1) {
+      if (runStart !== null) episodes.push([runStart, prev]);
+      runStart = d;
+    }
+    prev = d;
+  }
+  if (runStart !== null) episodes.push([runStart, prev]);
+  return episodes;
+}
+
+/** Cycle day: days since the most recent eligible start on or before today (day 1 inclusive), or null. */
+function cycleDay(records, todayISO) {
+  const starts = eligibleStarts(records);
+  const onOrBefore = starts.filter((s) => s <= todayISO);
+  if (onOrBefore.length === 0) return null;
+  return diffDays(onOrBefore[onOrBefore.length - 1], todayISO) + 1;
+}
+
+/** Boundary assertions retained but not associated with a menstrual classification and not conflicting (pending, §3.3). */
+function pendingBoundaryAssertions(records) {
+  return records
+    .filter(
+      (r) =>
+        (r.menstrualStart === true || r.menstrualEnd === true) &&
+        r.bleeding?.classification !== 'menstrual' &&
+        r.bleeding?.classification !== 'non-menstrual'
+    )
+    .map((r) => r.date)
+    .sort();
+}
+
+/** Boundary assertions on explicitly non-menstrual observations (conflict, VALIDATION-SPEC §6). */
+function conflictedBoundaryAssertions(records) {
+  return records
+    .filter((r) => (r.menstrualStart === true || r.menstrualEnd === true) && r.bleeding?.classification === 'non-menstrual')
+    .map((r) => r.date)
+    .sort();
+}
+
+// ---------------------------------------------------------------------------
 // Assertion harness
 // ---------------------------------------------------------------------------
 
 let failures = 0;
+let total = 0;
 function check(name, actual, expected) {
+  total += 1;
   const a = JSON.stringify(actual);
   const e = JSON.stringify(expected);
   if (a === e) {
@@ -148,6 +321,15 @@ function check(name, actual, expected) {
 
 function section(title) {
   console.log(`\n${title}`);
+}
+
+/** Validate a whole example record set against the domain schema. */
+function checkSchemaValid(records, label) {
+  for (const r of records) {
+    const v = validateDayRecord(r);
+    check(`${label}: record ${r.date} is schema-valid`, v.ok, true);
+    if (!v.ok) console.log(`         (${v.code}: ${v.message})`);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -205,38 +387,49 @@ section('Example E — more than six intervals: only the most recent six count')
 
 section('Example F — non-menstrual spotting never enters the calculation');
 {
-  const startsWithSpotting = [
-    { date: '2026-07-15', kind: 'menstrual-start' },
-    { date: '2026-08-12', kind: 'menstrual-start' },
-    { date: '2026-09-09', kind: 'menstrual-start' },
-    { date: '2026-10-06', kind: 'menstrual-start' },
-    { date: '2026-09-20', kind: 'bleeding-observation', menstrual: false }, // unclassified
-    { date: '2026-10-28', kind: 'bleeding-observation', menstrual: 'sp' }, // classified spotting, non-menstrual
+  const records = [
+    { date: '2026-07-15', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-08-12', bleeding: { flow: 'light', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-09-09', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-10-06', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-09-20', bleeding: { flow: 'spotting', classification: 'unclassified' } },
+    { date: '2026-10-28', bleeding: { flow: 'spotting', classification: 'non-menstrual' } },
   ];
-  const startsWithout = startsWithSpotting.filter((o) => o.kind === 'menstrual-start');
-  const derive = (obs) => {
-    const starts = obs
-      .filter((o) => o.kind === 'menstrual-start')
-      .map((o) => o.date)
-      .sort();
-    const out = [];
-    for (let i = 1; i < starts.length; i += 1) out.push(diffDays(starts[i - 1], starts[i]));
-    return out;
-  };
-  const withSpotting = derive(startsWithSpotting);
-  const without = derive(startsWithout);
-  check('intervals unchanged by spotting', withSpotting, without);
-  check('interval values', withSpotting, [28, 28, 27]);
-  const r = estimate(withSpotting, '2026-10-06');
+  checkSchemaValid(records, 'Example F');
+  const starts = eligibleStarts(records);
+  check('eligible starts (spotting and unclassified excluded)', starts, ['2026-07-15', '2026-08-12', '2026-09-09', '2026-10-06']);
+  const intervals = deriveIntervals(records);
+  check('interval values', intervals, [28, 28, 27]);
+  const r = estimate(intervals, starts[starts.length - 1]);
   check('centre date', r.centreDate, '2026-11-03');
   check('window', [r.windowStart, r.windowEnd], ['2026-11-02', '2026-11-03']);
   check('mean 27.67 rounds to 28', r.centreDays, 28);
+  // Order independence: shuffling the record array changes nothing.
+  const shuffled = [...records];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = (i * 7 + 3) % (i + 1);
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  check('shuffled records, same intervals', deriveIntervals(shuffled), intervals);
+  check('shuffled records, same estimate', estimate(deriveIntervals(shuffled), eligibleStarts(shuffled).at(-1)), r);
 }
 
-section('Example G — two intervals: below the three-interval threshold');
+section('Example G — bleeding recorded without known start or end');
 {
-  const r = estimate([28, 27], '2026-10-06');
-  check('status', r.status, 'insufficient-history');
+  const records = [
+    { date: '2026-11-20', bleeding: { flow: 'medium', classification: 'menstrual' } },
+    { date: '2026-11-21', bleeding: { flow: 'medium', classification: 'menstrual' } },
+    { date: '2026-11-22', bleeding: { flow: 'light', classification: 'menstrual' } },
+    { date: '2026-11-23', bleeding: { flow: 'light', classification: 'menstrual' } },
+  ];
+  checkSchemaValid(records, 'Example G');
+  check('episodes (display only)', deriveEpisodes(records), [['2026-11-20', '2026-11-23']]);
+  check('no eligible start', eligibleStarts(records), []);
+  check('no eligible end', eligibleEnds(records), []);
+  check('no intervals', deriveIntervals(records), []);
+  check('no completed periods', completedPeriods(records), []);
+  check('no cycle day', cycleDay(records, '2026-11-29'), null);
+  check('no estimate', estimate(deriveIntervals(records), null).status, 'insufficient-history');
 }
 
 section('Example H — window status per D-08');
@@ -249,26 +442,202 @@ section('Example H — window status per D-08');
 
 section('Example I — period-duration statistics use completed periods only');
 {
-  const completed = [
-    { start: '2026-10-06', end: '2026-10-09' }, // 4 days
-    { start: '2026-11-02', end: '2026-11-06' }, // 5 days
+  const records = [
+    { date: '2026-10-06', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-10-09', bleeding: { flow: 'light', classification: 'menstrual' }, menstrualEnd: true },
+    { date: '2026-11-02', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-11-06', bleeding: { flow: 'light', classification: 'menstrual' }, menstrualEnd: true },
+    { date: '2026-11-28', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
   ];
-  const open = { start: '2026-11-28', end: null }; // still open, excluded
-  const durations = (periods) =>
-    periods.filter((p) => p.end !== null).map((p) => diffDays(p.start, p.end) + 1);
-  check('durations exclude the open period', durations([...completed, open]), [4, 5]);
-  const mean = durations(completed).reduce((a, b) => a + b, 0) / 2;
+  checkSchemaValid(records, 'Example I');
+  const periods = completedPeriods(records);
+  check('completed periods exclude the open one', periods, [
+    { start: '2026-10-06', end: '2026-10-09', durationDays: 4 },
+    { start: '2026-11-02', end: '2026-11-06', durationDays: 5 },
+  ]);
+  const durations = periods.map((p) => p.durationDays);
+  check('durations', durations, [4, 5]);
+  const mean = durations.reduce((a, b) => a + b, 0) / durations.length;
   check('mean 4.5 rounds to 5 (half-day ties round up)', roundCentreToWholeDays(mean), 5);
-  const min = Math.min(...durations(completed));
-  const max = Math.max(...durations(completed));
-  check('range', [min, max], [4, 5]);
+  check('range', [Math.min(...durations), Math.max(...durations)], [4, 5]);
 }
 
-section('Example J — order independence');
+section('Example J — below the three-interval threshold');
 {
-  const a = estimate([26, 28, 29, 31, 33, 34], '2026-11-02');
-  const b = estimate([33, 26, 31, 28, 34, 29], '2026-11-02');
-  check('shuffled intervals, same estimate', a, b);
+  const r = estimate([28, 27], '2026-10-06');
+  check('status', r.status, 'insufficient-history');
+  check('based on', r.basedOn, 2);
+}
+
+section('Example K — a start assertion without a menstrual classification never anchors');
+{
+  const base = [
+    { date: '2026-07-15', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-08-12', bleeding: { flow: 'light', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-09-09', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+  ];
+  const pendingStart = { date: '2026-10-06', bleeding: { flow: 'spotting', classification: 'unclassified' }, menstrualStart: true };
+  const conflictedStart = { date: '2026-10-07', bleeding: { flow: 'spotting', classification: 'non-menstrual' }, menstrualStart: true };
+  const withBoth = [...base, pendingStart, conflictedStart];
+  checkSchemaValid(withBoth, 'Example K');
+  check('eligible starts unchanged by pending and conflicted assertions', eligibleStarts(withBoth), ['2026-07-15', '2026-08-12', '2026-09-09']);
+  check('pending assertions retained (inert)', pendingBoundaryAssertions(withBoth), ['2026-10-06']);
+  check('conflicted assertion flagged', conflictedBoundaryAssertions(withBoth), ['2026-10-07']);
+  check('intervals below threshold', deriveIntervals(withBoth), [28, 28]);
+  check('no estimate', estimate(deriveIntervals(withBoth), '2026-09-09').status, 'insufficient-history');
+  check('no cycle day before any eligible start', cycleDay(withBoth, '2026-07-14'), null);
+  check('the pending start does not move the cycle-day anchor (day 30 from 2026-09-09)', cycleDay(withBoth, '2026-10-08'), 30);
+  // Correcting the classification (a normal edit) promotes the pending assertion.
+  const corrected = withBoth.map((r) =>
+    r.date === '2026-10-06' ? { ...r, bleeding: { ...r.bleeding, classification: 'menstrual' } } : r
+  );
+  check('after classification, the start becomes eligible', eligibleStarts(corrected), ['2026-07-15', '2026-08-12', '2026-09-09', '2026-10-06']);
+  check('intervals become [28, 28, 27]', deriveIntervals(corrected), [28, 28, 27]);
+  const r = estimate(deriveIntervals(corrected), '2026-10-06');
+  check('estimate matches Example F', [r.centreDate, r.windowStart, r.windowEnd], ['2026-11-03', '2026-11-02', '2026-11-03']);
+  // Reclassifying an eligible start as non-menstrual demotes it and recomputes.
+  const demoted = corrected.map((r) =>
+    r.date === '2026-10-06' ? { ...r, bleeding: { ...r.bleeding, classification: 'non-menstrual' } } : r
+  );
+  check('demoted start no longer anchors', eligibleStarts(demoted), ['2026-07-15', '2026-08-12', '2026-09-09']);
+  check('demoted start is now conflicted', conflictedBoundaryAssertions(demoted), ['2026-10-06', '2026-10-07']);
+}
+
+// ---------------------------------------------------------------------------
+// Mandatory eligibility checks (WO-01A work package 2.2)
+// ---------------------------------------------------------------------------
+
+section('Eligibility check 1 — an unclassified bleeding observation cannot create a cycle start');
+{
+  const records = [
+    { date: '2026-09-10', bleeding: { flow: 'spotting', classification: 'unclassified' } },
+    { date: '2026-09-11', bleeding: { flow: 'light', classification: 'unclassified' } },
+  ];
+  checkSchemaValid(records, 'EC-1');
+  check('no eligible start from unclassified observations', eligibleStarts(records), []);
+  check('no anchor for cycle day', cycleDay(records, '2026-09-12'), null);
+  check('no intervals', deriveIntervals(records), []);
+}
+
+section('Eligibility check 2 — an explicitly non-menstrual observation cannot create a cycle start');
+{
+  const records = [
+    { date: '2026-09-10', bleeding: { flow: 'spotting', classification: 'non-menstrual' }, menstrualStart: true },
+  ];
+  checkSchemaValid(records, 'EC-2');
+  check('no eligible start from a non-menstrual observation (even with a start assertion)', eligibleStarts(records), []);
+  check('the start assertion is flagged as a conflict', conflictedBoundaryAssertions(records), ['2026-09-10']);
+  check('no cycle day', cycleDay(records, '2026-09-11'), null);
+}
+
+section('Eligibility check 3 — a start assertion without an explicitly classified menstrual event cannot create a cycle start');
+{
+  const journalOnly = { date: '2026-09-10', journal: { notes: 'felt it start' }, menstrualStart: true };
+  const unclassified = { date: '2026-09-10', bleeding: { flow: 'spotting', classification: 'unclassified' }, menstrualStart: true };
+  checkSchemaValid([journalOnly, unclassified], 'EC-3');
+  check('start with no bleeding observation is not eligible', eligibleStarts([journalOnly]), []);
+  check('start on an unclassified observation is not eligible', eligibleStarts([unclassified]), []);
+  check('both are retained as pending', pendingBoundaryAssertions([journalOnly, unclassified]), ['2026-09-10', '2026-09-10']);
+}
+
+section('Eligibility check 4 — an explicitly classified menstrual start establishes an eligible anchor');
+{
+  const records = [
+    { date: '2026-09-10', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-09-11', bleeding: { flow: 'medium', classification: 'menstrual' } },
+    { date: '2026-09-12', bleeding: { flow: 'light', classification: 'menstrual' } },
+  ];
+  checkSchemaValid(records, 'EC-4');
+  check('eligible start exists', eligibleStarts(records), ['2026-09-10']);
+  check('cycle day 3 on 2026-09-12', cycleDay(records, '2026-09-12'), 3);
+  check('episode derived', deriveEpisodes(records), [['2026-09-10', '2026-09-12']]);
+}
+
+section('Eligibility check 5 — a partial menstrual observation is retained but is not a complete period');
+{
+  const records = [
+    { date: '2026-11-20', bleeding: { flow: 'medium', classification: 'menstrual' } },
+    { date: '2026-11-21', bleeding: { flow: 'light', classification: 'menstrual' } },
+  ];
+  checkSchemaValid(records, 'EC-5');
+  check('observation retained as an episode', deriveEpisodes(records), [['2026-11-20', '2026-11-21']]);
+  check('no completed period without boundary assertions', completedPeriods(records), []);
+  check('duration statistics insufficient (0 periods)', completedPeriods(records).length, 0);
+}
+
+section('Eligibility check 6 — missing dates never create synthetic observations or cycle starts');
+{
+  const records = [
+    { date: '2026-11-20', bleeding: { flow: 'medium', classification: 'menstrual' } },
+    { date: '2026-11-21', bleeding: { flow: 'medium', classification: 'menstrual' } },
+    { date: '2026-11-23', bleeding: { flow: 'medium', classification: 'menstrual' } },
+    { date: '2026-11-24', bleeding: { flow: 'medium', classification: 'menstrual' } },
+  ];
+  checkSchemaValid(records, 'EC-6');
+  check('the gap breaks the run into two episodes (no bridging)', deriveEpisodes(records), [
+    ['2026-11-20', '2026-11-21'],
+    ['2026-11-23', '2026-11-24'],
+  ]);
+  const dates = new Set(records.map((r) => r.date));
+  check('no synthetic record on the missing day', dates.has('2026-11-22'), false);
+  check('missing day creates no start', eligibleStarts(records), []);
+}
+
+section('Eligibility check 7 — invalid classification values and malformed records are rejected');
+{
+  const bad = [
+    { record: { date: '2026-10-28', bleeding: { flow: 'spotting', classification: 'sp' } }, code: 'ENUM_INVALID' }, // the audited Example F encoding
+    { record: { date: '2026-10-28', bleeding: { flow: 'spotting', menstrual: false } }, code: 'FIELD_UNKNOWN' }, // legacy boolean sketch: the field no longer exists
+    { record: { date: '2026-10-28', bleeding: { flow: 'spotting', classification: true } }, code: 'ENUM_INVALID' },
+    { record: { date: '2026-10-28', bleeding: 'spotting' }, code: 'FIELD_TYPE' },
+    { record: { date: '2026-10-28', bleeding: { flow: 'torrential', classification: 'menstrual' } }, code: 'ENUM_INVALID' },
+    { record: { date: '2026-10-28', bleeding: { flow: 'spotting', classification: 'menstrual' }, menstrualStart: 'yes' }, code: 'FIELD_TYPE' },
+    { record: { date: '2026-02-30', bleeding: { classification: 'menstrual' } }, code: 'DATE_CALENDAR' },
+    { record: { date: '2026-13-01', bleeding: { classification: 'menstrual' } }, code: 'DATE_CALENDAR' },
+    { record: { date: '26-10-28', bleeding: { classification: 'menstrual' } }, code: 'DATE_FORMAT' },
+    { record: { date: '2026-10-28', bleeding: { classification: 'menstrual' }, menstrual: true }, code: 'FIELD_UNKNOWN' },
+  ];
+  for (const { record, code } of bad) {
+    const v = validateDayRecord(record);
+    check(`rejected: ${JSON.stringify(record).slice(0, 70)}`, v.ok, false);
+    check(`  reason is ${code}`, v.code, code);
+    check('  no value is produced (nothing to coerce)', 'value' in v, false);
+  }
+}
+
+section('Eligibility check 8 — correcting or removing an eligible observation changes derived calculations');
+{
+  const base = [
+    { date: '2026-07-15', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-08-12', bleeding: { flow: 'light', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-09-09', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+    { date: '2026-10-06', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true },
+  ];
+  checkSchemaValid(base, 'EC-8');
+  const intervals0 = deriveIntervals(base);
+  check('baseline intervals', intervals0, [28, 28, 27]);
+  check('baseline estimate exists', estimate(intervals0, '2026-10-06').status, 'estimate');
+
+  // Correction A: the user reclassifies 2026-10-06 as non-menstrual.
+  const reclassified = base.map((r) =>
+    r.date === '2026-10-06' ? { ...r, bleeding: { ...r.bleeding, classification: 'non-menstrual' } } : r
+  );
+  const intervalsA = deriveIntervals(reclassified);
+  check('after reclassification: fewer intervals', intervalsA, [28, 28]);
+  check('after reclassification: estimate gone', estimate(intervalsA, '2026-09-09').status, 'insufficient-history');
+
+  // Correction B: a new eligible start is added on 2026-11-03.
+  const added = [...base, { date: '2026-11-03', bleeding: { flow: 'medium', classification: 'menstrual' }, menstrualStart: true }];
+  const intervalsB = deriveIntervals(added);
+  check('after adding a start: intervals recomputed', intervalsB, [28, 28, 27, 28]);
+  const rB = estimate(intervalsB, '2026-11-03');
+  check('after adding a start: mean 27.75 rounds to 28', rB.centreDays, 28);
+  check('after adding a start: window and centre re-anchored', [rB.windowStart, rB.windowEnd, rB.centreDate], ['2026-11-30', '2026-12-01', '2026-12-01']);
+
+  // Deletion: the record for 2026-08-12 is removed entirely.
+  const deleted = base.filter((r) => r.date !== '2026-08-12');
+  check('after deletion: intervals recomputed from remaining starts', deriveIntervals(deleted), [56, 27]);
+  check('after deletion: estimate gone', estimate(deriveIntervals(deleted), '2026-10-06').status, 'insufficient-history');
 }
 
 section('Calendar sanity (leap years and month boundaries)');
@@ -282,5 +651,5 @@ section('Calendar sanity (leap years and month boundaries)');
   check('diff across a month boundary', diffDays('2026-11-30', '2026-12-01'), 1);
 }
 
-console.log(`\n${failures === 0 ? 'ALL CHECKS PASSED' : `${failures} CHECK(S) FAILED`}`);
+console.log(`\n${failures === 0 ? 'ALL CHECKS PASSED' : `${failures} CHECK(S) FAILED`} (${total} checks)`);
 process.exit(failures === 0 ? 0 : 1);

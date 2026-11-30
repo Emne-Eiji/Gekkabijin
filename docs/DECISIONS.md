@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/DECISIONS.md
-**Stage:** A (WO-01)
-**Status:** Awaiting product-owner acceptance
+**Stage:** A (WO-01, corrected by WO-01A)
+**Status:** Stage A audit corrections applied (WO-01A); awaiting product-owner acceptance
 
 Every decision carries its identifier, status, and source. Decision identifiers are
 stable: future documents reference them by ID. Recommendations are not approvals;
@@ -28,6 +28,13 @@ the product owner is the only acceptance authority.
 | **D-11** | **Hosting direction.** Cloudflare Pages preferred; Netlify secondary. No public production deployment in this work order. | Approved (WO-01 §5) |
 | **D-12** | **Planning estimate.** The 22–32 engineer-day estimate is a planning estimate only, not a delivery commitment; reassess when implementation stages are specified. | Approved (WO-01 §5) |
 
+## 1b. Approved in WO-01A (Stage A audit corrections)
+
+| ID | Decision | Status |
+|---|---|---|
+| **D-13** | **Explicit three-state bleeding classification.** The boolean `menstrual` field of the schema preview is replaced by `classification: 'unclassified' \| 'menstrual' \| 'non-menstrual'`. `unclassified` (no classification made) is the default state and is distinct from an explicit `non-menstrual` classification. Invalid values are rejected, never coerced. All specifications, examples, checkers and tests use these three states and their terminology. | Approved (WO-01A §3, WP1.1) |
+| **D-14** | **Boundary assertions are associated with classified observations; they never establish eligibility on their own.** A start (or end) assertion is a calculation input only when the same date carries a bleeding observation classified `menstrual`. A start assertion alone never creates a menstrual-cycle anchor. Pending assertions (unclassified or observation-less) are retained and inert; assertions on explicitly non-menstrual observations are retained and flagged as conflicts. Boundary certainty is never a prerequisite for retaining an observation. | Approved (WO-01A §3, WP1.2) |
+
 ## 2. Carried-forward approvals (pre-WO-01 decisions the owner has since reaffirmed)
 
 | ID | Decision | Status |
@@ -47,7 +54,7 @@ the product owner is the only acceptance authority.
 |---|---|---|---|
 | O-01 | Import default mode: merge (add only missing dates) vs. replace (after destructive confirmation) vs. forced choice each time. | Merge, with replace behind an explicit confirmation (non-destructive default). | Export/import stage |
 | O-02 | Source licence for the project. | **Resolved 2026-11-30:** GPL-3.0-only (SPDX) authorized with the publication authorization; recorded in D-10 and `LICENSE`. | Resolved |
-| O-03 | Completing the 15 binary baseline files on GitHub (3 app icon PNGs, 12 documentation screenshots) that the API-based connection cannot transfer (see verification evidence). Options: (a) owner pushes them locally from the delivered archive (commands and checksums provided); (b) leave GitHub text-only — icons are regenerable via `scripts/generate-icons.mjs`. | (a), one local push by the owner. | Any time; does not block Stage A |
+| O-03 | Completing the 15 binary baseline files on GitHub (3 app icon PNGs, 12 documentation screenshots) that the API-based connection cannot transfer (see verification evidence). Options: (a) owner pushes them locally from the delivered archive (commands and checksums provided); (b) leave GitHub text-only — icons are regenerable via `scripts/generate-icons.mjs`. | **Resolved 2026-11-30 (WO-01A §6):** the 15 assets were restored to the `progress` branch over a binary-capable connection after verifying each file's SHA-256 against the recorded baseline checksums; inventory documented in `docs/ASSETS.md`. | Resolved |
 | O-04 | Repository visibility. | **Resolved 2026-11-30:** the owner's publication authorization supersedes D-10's private-repository requirement; the repository remains public. | Resolved |
 | O-05 | Wire a unit-test runner, a test tsconfig, an `engines` field, and Playwright config tightening — all small code changes recommended by the production inspection (§4.4, §14.4) but outside Stage A's documentation-only scope. | Approve as the first item of the next work order. | Stage B kickoff |
 
@@ -55,6 +62,8 @@ the product owner is the only acceptance authority.
 
 | Item | Status |
 |---|---|
+| Boolean `menstrual` field on bleeding observations (conflates "unclassified" with "explicitly non-menstrual") | **Superseded** (D-13, WO-01A): replaced by the three-state classification |
+| A start or end assertion contributing to cycle calculations independently of an explicit menstrual classification | **Rejected** (D-14, WO-01A): assertions never establish menstrual eligibility on their own |
 | Typical cycle/period length as calculation input or "approximate N-day cycle" presentation | **Removed** (D-03); the ring shows no denominator rather than borrowing a default |
 | Every bleeding observation treated as a menstrual period day | **Rejected** (D-05) |
 | A separate stored cycle table (`CycleRecord`) alongside daily entries | **Superseded** (D-01): cycles become derived projections; single source of truth |
