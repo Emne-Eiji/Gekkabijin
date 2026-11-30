@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Gekkabijin icon">
+  <rect width="512" height="512" rx="112" fill="#FAF6EF"/>
+  <circle cx="256" cy="236" r="150" fill="#F3EAD9"/>
+  <g fill="none" stroke="#4A2E3F" stroke-width="10" stroke-linecap="round">
+    <path d="M256 236 Q216 176 256 116 Q296 176 256 236" fill="#FFFDF8"/>
+    <path d="M256 236 Q316 196 376 236 Q316 276 256 236" fill="#FFFDF8"/>
+    <path d="M256 236 Q296 296 256 356 Q216 296 256 236" fill="#FFFDF8"/>
+    <path d="M256 236 Q196 276 136 236 Q196 196 256 236" fill="#FFFDF8"/>
+    <path d="M256 236 Q226 186 266 146 Q296 196 256 236" fill="#F7E4E7" opacity="0.9"/>
+    <path d="M256 236 Q306 206 346 246 Q296 276 256 236" fill="#F7E4E7" opacity="0.9"/>
+    <path d="M256 236 Q286 286 246 326 Q216 276 256 236" fill="#F7E4E7" opacity="0.9"/>
+    <path d="M256 236 Q206 266 166 226 Q216 196 256 236" fill="#F7E4E7" opacity="0.9"/>
+  </g>
+  <circle cx="256" cy="236" r="26" fill="#B99B6B"/>
+  <path d="M256 262v110M226 330c18 12 42 12 60 0" fill="none" stroke="#7D8F7A" stroke-width="10" stroke-linecap="round"/>
+</svg>

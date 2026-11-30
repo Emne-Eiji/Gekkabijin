@@ -1,0 +1,38 @@
+{
+  "name": "Gekkabijin — A private cycle journal",
+  "short_name": "Gekkabijin",
+  "description": "A private, local-only cycle journal. UI/UX skeleton preview; production offline storage is not yet implemented.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF6EF",
+  "theme_color": "#FAF6EF",
+  "categories": ["health", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icons/gekkabijin.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/gekkabijin-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/gekkabijin-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/gekkabijin-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
