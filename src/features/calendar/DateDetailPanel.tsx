@@ -35,7 +35,7 @@ export function DateDetailPanel() {
           {(entry.symptoms.length > 0 || entry.customSymptoms.length > 0) && (
             <div><dt>Symptoms</dt><dd>{[...entry.symptoms, ...entry.customSymptoms].join(', ')}</dd></div>
           )}
-          {entry.notes && <div><dt>Notes</dt><dd>{entry.notes}</dd></div>
+          {entry.notes && <div><dt>Notes</dt><dd>{entry.notes}</dd></div>}
         </dl>
       ) : (
         <EmptyState

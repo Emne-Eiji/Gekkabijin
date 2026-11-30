@@ -24,7 +24,7 @@ export function Dialog({ open, title, description, onClose, children, footer }: 
       if (event.key === 'Escape') onClose();
       if (event.key !== 'Tab' || !panel) return;
       const focusables = panel.querySelectorAll<HTMLElement>(
-        'button, ref], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
       );
       if (focusables.length === 0) return;
       const first = focusables[0];
