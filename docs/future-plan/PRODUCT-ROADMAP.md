@@ -14,6 +14,8 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 | Verified UI/UX baseline in Git (`main`): five sections, design system, demo data, e2e suite | Completed |
 | Baseline checks reproduced (typecheck, build, 12/12 e2e, lockfile integrity) | Completed |
 | Stage A specifications: architecture, domain model, calculation, validation, test plan, decisions, handoff | Completed (branch `progress`, awaiting acceptance) |
+| WO-01A audit corrections: three-state classification, assertion eligibility gating, public README, restored assets, documentation index | Completed (branch `progress`, awaiting acceptance) |
+| WO-01B observation lifecycle: lifecycle states and eligibility matrix, reminder lifecycle, visual states, health-context guidance, twenty validated lifecycle examples | Completed (branch `progress`, awaiting acceptance) |
 | Future-plan folder (this folder) | Completed |
 
 ## 2. Current approved implementation stages (each begins only via a work order)
@@ -35,9 +37,9 @@ planning estimate only, to be reassessed as stages are specified.
 | Item | Status |
 |---|---|
 | Broader bleeding-event journal (categories, unclassified observations, contextual records) | **Documented / Future direction — not approved for implementation** |
-| Contextual records: medication and contraceptive changes, illness events, pregnancy and childbirth milestones | Documented |
+| Contextual records: medication and contraceptive changes, illness events, pregnancy and childbirth milestones | Documented (the optional free-text `medicationContext` journal field specified in WO-01B is not this platform; see `docs/future-plan/PRODUCT-VISION.md`) |
 | Appointment-preparation summary (a reviewable, printable record of the user's own observations for a medical visit) | Documented |
-| Safety-oriented guidance content (carefully reviewed, clinically sourced) | Research needed |
+| Safety-oriented guidance content (carefully reviewed, clinically sourced) | Research needed (the WO-01B generic signposting wording is specified with a medical-review precondition; clinically sourced content remains future work) |
 
 ## 4. Research required
 

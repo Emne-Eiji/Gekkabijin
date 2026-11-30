@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ARCHITECTURE.md
-**Stage:** A (WO-01, corrected by WO-01A) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections applied (WO-01A); awaiting product-owner acceptance
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no implementation is authorized by this document
+**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
 **Precedence:** The work orders govern. Where earlier reports or proposals conflict with the approved decisions, the decisions (`docs/DECISIONS.md`) win.
 
 ---
@@ -40,6 +40,13 @@ Privacy architecture follows the product principles:
   honestly and explain the user's responsibility for device security and exported
   files.
 - No backend may be introduced to solve a deployment or security-header problem.
+
+Follow-ups and reminders (WO-01B, D-16) follow the same architecture: reminder
+eligibility is a pure derivation over records and dismissal preferences
+(no backend, no cloud service, no transmission), the in-app presentation is the
+always-available channel, and browser notifications are an optional on-device
+enhancement. The optional medication-context journal field (D-18) is stored like
+any other journal fact and never leaves the device (`docs/HEALTH-GUIDANCE.md`).
 
 ## 3. Verified baseline state
 
@@ -93,7 +100,7 @@ re-run after them and the fresh results are recorded in
 | `src/styles/global.css`, `src/styles/components.css` | Global and component styles | **Preserve**; only the D-06 compact-calendar correction may touch them |
 | `public/manifest.webmanifest`, `public/icons/` | PWA metadata and icons | **Preserve**; service worker is future work |
 | `licenses/` | Font licence texts | **Preserve** |
-| `scripts/` | Icon generation, screenshots, a11y summary | **Preserve**; `scripts/verify-spec-examples.mjs` and `scripts/verify-docs.mjs` added in Stage A and extended in WO-01A (schema and eligibility checks) |
+| `scripts/` | Icon generation, screenshots, a11y summary | **Preserve**; `scripts/verify-spec-examples.mjs` and `scripts/verify-docs.mjs` added in Stage A and extended in WO-01A (schema and eligibility checks) and WO-01B (lifecycle states, pairing rule, reminder derivation, medication field, twenty lifecycle examples) |
 | `tests/e2e/app.spec.ts` | Six e2e cases | **Extend** in later stages per `docs/TEST-PLAN.md` |
 | `docs/HANDOFF.md` | Contributor guide and implementation handoff | **Updated** in Stage A and WO-01A; earlier editions preserved in the branch history |
 
@@ -109,23 +116,29 @@ UI component may bypass the layers beneath it.
 ├─────────────────────────────────────────────────────────────┤
 │ 3. Application state (src/app/AppState)                     │
 │    Thin container over the repository; provenance-tagged    │
-│    view models; section navigation and history              │
+│    view models; section navigation and history; reminder    │
+│    presentation (dismissals in the preference store)        │
 ├─────────────────────────────────────────────────────────────┤
 │ 2. Persistence (repository boundary; IndexedDB)             │
 │    Versioned schema, migrations, transactional writes,      │
 │    typed errors; no UI knowledge                            │
 ├─────────────────────────────────────────────────────────────┤
 │ 1. Domain (pure TypeScript)                                 │
-│    LocalDate, validation, episodes, intervals, statistics,  │
-│    estimates; no React, no I/O, no storage                  │
+│    LocalDate, validation, episodes, lifecycle states,       │
+│    intervals, completed-period pairing, reminder            │
+│    derivation, statistics, estimates; no React, no I/O,     │
+│    no storage                                               │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 Rules:
 
-1. **The domain layer is pure.** Date logic, episode derivation, statistics and
-   estimates are plain TypeScript modules with no React, no DOM, no network, no
-   storage. They are unit-testable in isolation and deterministic.
+1. **The domain layer is pure.** Date logic, lifecycle-state derivation, episode
+   derivation, reminder derivation, statistics and estimates are plain
+   TypeScript modules with no React, no DOM, no network, no storage. They are
+   unit-testable in isolation and deterministic. The executable specification of
+   these derivations already exists in `scripts/verify-spec-examples.mjs` (Stage
+   B implements the same rules as production code).
 2. **Persistence sits behind a repository boundary.** UI components never touch
    IndexedDB transactions. The repository interface is defined in the domain layer's
    terms (records in, records out), so storage can be exercised and tested without
@@ -166,6 +179,13 @@ Rules:
 - The five sections (Today, Calendar, Log, Insights, Settings), the visual identity,
   typography, colour tokens, spacing scale, radii and layout breakpoints are
   preserved. See the preservation contract in `docs/HANDOFF.md`.
+- **Record-state visualisation (D-17, WO-01B):** the calendar must distinguish
+  completed periods, open periods (a distinctive live/open marker with an
+  optional reduced-motion-safe slow pulse), incomplete observations,
+  unclassified bleeding and non-menstrual bleeding using shape plus accessible
+  label — never colour alone — with a legend and one primary marker per day cell.
+  The requirements and proposed marker direction are specified in
+  `docs/VISUAL-STATES.md`; the final glyphs are an owner-review item (O-06).
 - **Browser history (D-07):** section-level back/forward navigation via the History
   API. URLs carry section identity only — never dates, symptoms, notes or any other
   personal record.

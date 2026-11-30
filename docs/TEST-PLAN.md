@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/TEST-PLAN.md
-**Stage:** A (WO-01, corrected by WO-01A) — specification only; no tests are implemented or run by this document beyond the checks recorded in §2 and §2b
-**Status:** Stage A audit corrections applied (WO-01A); awaiting product-owner acceptance
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no tests are implemented or run by this document beyond the checks recorded in §2, §2b and §2c
+**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
 
 ---
 
@@ -81,9 +81,9 @@ included in the 158 checks above.
 | DI-04 | Unsorted historical records produce identical derived data | CALC §9 |
 | DI-05 | Historical correction (edit a start) recomputes all projections | DOM §8 |
 | DI-06 | Missing journal days break episodes; no bridging | DOM §4.1 |
-| DI-07 | Partial observations retained; excluded where ineligible | DOM §4.3 |
+| DI-07 | Incomplete observations retained; excluded where ineligible; open periods anchor where eligible | DOM §4.3, §3.6 |
 | DI-08 | Explicit start/end semantics: only assertions associated with a menstrual classification anchor or complete (D-14) | DOM §3.3–3.4 |
-| DI-09 | Observation without known start or end retained | DOM §7-G |
+| DI-09 | Observation without known start or end retained | DOM §7-G, LIFECYC LC-01 |
 | DI-10 | Non-menstrual spotting stored, never enters cycle maths | DOM §5 |
 | DI-11 | Unclassified bleeding never classified automatically | DOM §2 |
 | DI-12 | Conflicting observations and boundary assertions coexist; conflicts flagged | VAL §6 |
@@ -93,6 +93,54 @@ included in the 158 checks above.
 | DI-16 | An explicitly non-menstrual observation cannot create a cycle start; a boundary assertion on it is flagged as a conflict | DOM §3.3, VAL §6 |
 | DI-17 | A start assertion without a menstrual-classified observation never anchors an interval, a cycle day or an estimate (pending stays inert; correcting the classification promotes it) | DOM §3.3, CALC §7-K |
 | DI-18 | Invalid classification values (`true`, `false`, `sp`, free text) and malformed records rejected without coercion | VAL §3 |
+| DI-19 | Lifecycle-state derivation matches DOMAIN-MODEL §3.6 (A/B/C/D per episode, from that episode's own assertions; never stored) | DOM §3.6, §5.2 |
+| DI-20 | Pairing rule: an eligible end closes the most recent unconsumed eligible start; a start-only period followed by a completed period is never mis-paired | DOM §4.2, LIFECYC LC-10 |
+
+## 3b. Lifecycle, reminder and guidance cases (Planned — staged; specification verified now by `scripts/verify-spec-examples.mjs`)
+
+The twenty lifecycle examples are specified with full record sets in
+`docs/LIFECYCLE-EXAMPLES.md` and are already verified at the specification
+level by the checker (schema, derivations, eligibility matrix, reminder
+eligibility). The rows below are the future implementation tests that will
+re-verify them in the application.
+
+| ID | Case | Spec |
+|---|---|---|
+| LC-01 | Menstrual observation, no start or end: retained, displayed as incomplete, eligible for nothing | DOM §3.6 A, LIFECYC LC-01 |
+| LC-02 | End known, start unknown: end retained and displayed; never an anchor; completes nothing on its own | DOM §3.6 B, LIFECYC LC-02 |
+| LC-03 | Start known, end unknown: open period; anchors cycle day; excluded from durations | DOM §3.6 C, LIFECYC LC-03 |
+| LC-04 | Completed period: duration and anchor eligibility; summary presentation | DOM §3.6 D, LIFECYC LC-04 |
+| LC-05 | Unclassified observation with a start assertion (pending, inert) | DOM §3.3, LIFECYC LC-05 |
+| LC-06 | Non-menstrual observation with a start assertion (conflicted, excluded) | VAL §6, LIFECYC LC-06 |
+| LC-07 | Observation-less start assertion (pending, retained, inert) | DOM §3.3, LIFECYC LC-07 |
+| LC-08 | Observation-less end assertion (pending; completes nothing) | DOM §3.4, LIFECYC LC-08 |
+| LC-09 | Start-only period followed by a later eligible start: interval formed; estimate present; durations exclude both | DOM §4.4, LIFECYC LC-09 |
+| LC-10 | Start-only period followed by a later completed period: pairing correct; only the completed period contributes a duration | DOM §4.2, LIFECYC LC-10 |
+| LC-11 | End-only observation with sufficient prior history: intervals, estimate and cycle day unchanged | DOM §3.6 B, LIFECYC LC-11 |
+| LC-12 | End-only observation without prior history: calm insufficient state; nothing manufactured | LIFECYC LC-12 |
+| LC-13 | Ignored 4–7-day follow-up: no record change; no re-asking | REM §3.1, §5, LIFECYC LC-13 |
+| LC-14 | Ignored seven-day open-period check-in: start still anchors; no end inferred; no duration | REM §3.2, LIFECYC LC-14 |
+| LC-15 | Correcting an incomplete observation: state A → C → D; derived values recompute at each step | DOM §8, LIFECYC LC-15 |
+| LC-16 | Historical start assertion added: intervals and estimate recompute; no fabricated history | DOM §8, LIFECYC LC-16 |
+| LC-17 | Reminder dismissal then later edit: dismissal alters no record; completion supersedes the check-in | REM §4, LIFECYC LC-17 |
+| LC-18 | Browser notifications never enabled: identical in-app behaviour; no permission prompt required | REM §2, LIFECYC LC-18 |
+| LC-19 | Application reopened after the due date: one in-app follow-up presented; nothing created by time passage | REM §5, LIFECYC LC-19 |
+| LC-20 | Missing journal day between observations: gap breaks episodes; each episode judged on its own assertions | DOM §4.1, LIFECYC LC-20 |
+| RM-01 | Incomplete-observation follow-up offered inside the 4–7-day window, based only on recorded dates | REM §3.1 |
+| RM-02 | Open-period check-in offered from start + 7; end-only question optional; never required to continue | REM §3.2–3.3 |
+| RM-03 | Dismissal is stored in the preference store only; records, classifications and assertions bit-identical after | REM §4 |
+| RM-04 | Ignored reminders change nothing and are not re-presented for the same unedited record | REM §5 |
+| RM-05 | Reopening after a missed window presents each due follow-up once, in chronological order, in-app | REM §5 |
+| RM-06 | Editing or deleting observations recomputes reminder eligibility; no orphaned follow-ups | REM §4–5 |
+| RM-07 | Reminder derivation is channel-independent: with notification permission denied/never requested, in-app behaviour identical | REM §2, §5 |
+| RM-08 | No reminder path performs network requests, stores records, or writes boundary assertions | REM §2, DOM §8 |
+| RM-09 | Reminder content and keys never appear in URLs, logs or crash reports | REM §5, D-07/P-05 |
+| RM-10 | Follow-up timing uses local calendar arithmetic; travel and DST never shift a due date | REM §5, CALC §2.3 |
+| HG-01 | The medication question is optional, dismissible, separate from classification, and never required to save an observation | HEALTH §2 |
+| HG-02 | `medicationContext` accepted only as a string ≤ 300 characters; over-limit and non-string values rejected, never truncated | VAL §3, HEALTH §3 |
+| HG-03 | The field and question never appear in URLs, analytics, telemetry, or any network request (zero-external-request check extended to their flows) | HEALTH §3, PV-02/03 |
+| HG-04 | All user-facing guidance wording (question, options, labels, signposting) passes an appropriate medical-language review before implementation or release — an acceptance precondition, recorded per release | HEALTH §5 |
+| HG-05 | No causal, diagnostic, normal/abnormal or reassurance language anywhere in product copy | HEALTH §4 |
 
 ## 4. Calculation correctness (Planned — Stage B+)
 
@@ -106,12 +154,15 @@ included in the 158 checks above.
 | CC-06 | More than six intervals: only the most recent six count | CALC §7-E |
 | CC-07 | Expired window replaced by explanatory state | CALC §5.6 |
 | CC-08 | Window with passed start but unpassed final date still displayed (D-08) | CALC §7-H |
-| CC-09 | Incomplete periods excluded from duration statistics | CALC §7-I |
+| CC-09 | Incomplete periods excluded from duration statistics | CALC §7-I, §7-N |
 | CC-10 | Non-menstrual bleeding excluded from **every** menstrual calculation (interval, cycle-day, durations, statistics, estimate) | DOM §5 |
 | CC-11 | Estimate anchored to the most recent eligible start, independent of array order | CALC §5.5, §9 |
 | CC-12 | Below three intervals: no estimate, calm insufficient state | CALC §7-J |
-| CC-13 | All worked examples A–K reproduced by unit tests mirroring `scripts/verify-spec-examples.mjs` | CALC §7 |
+| CC-13 | All worked examples A–N reproduced by unit tests mirroring `scripts/verify-spec-examples.mjs` | CALC §7 |
 | CC-14 | Eligibility gate: only start assertions on menstrual-classified observations are collected; correcting or removing an eligible observation recomputes intervals, estimates and durations | CALC §3–4, §7-K |
+| CC-15 | Open periods (start only) anchor intervals, cycle day and estimates while remaining excluded from duration statistics | CALC §3, §7-L, DOM §3.6 C |
+| CC-16 | End-only observations never anchor; their end date never manufactures an interval, start or duration | CALC §3, §7-M, DOM §3.6 B |
+| CC-17 | Pairing: an end closes the most recent unconsumed start; completed-period formation recomputes duration statistics only | DOM §4.2, §7-N |
 
 ## 5. Date and time behaviour (Planned — Stage B+)
 
@@ -148,6 +199,12 @@ Viewports: 320, 390, 820 (tablet), 1280–1440 (desktop).
 | UI-08 | WCAG 2.2 AA: axe zero violations across sections, dialogs and states; contrast of every text pair (baseline: 23 pairs measured, all ≥ 4.68:1; gold and sakura fail as text and are decorative only) |
 | UI-09 | Light and dark themes both pass the full UI check set |
 | UI-10 | Estimates always visually and semantically labelled as estimates |
+| UI-11 | The five record states (completed period, open period, incomplete observation, unclassified bleeding, non-menstrual bleeding) are distinguishable at a glance using shape and label, never colour alone | VISUAL §2–3 |
+| UI-12 | The open-period live marker is fully recognisable without animation; its optional pulse is disabled under `prefers-reduced-motion` and never flashes | VISUAL §3.2, §5 |
+| UI-13 | A calendar legend (or equivalent) lists every marker meaning as accessible text | VISUAL §3.5 |
+| UI-14 | At most one primary marker per day cell; no overflow, cell growth or unreadable day numbers at any supported viewport | VISUAL §3.5, §6, D-06 |
+| UI-15 | Day-cell states are announced concisely to screen readers (date + state, stable order); the open-period meaning is perceivable non-visually | VISUAL §5 |
+| UI-16 | Day cells are keyboard-focusable; the state is conveyed on focus; the legend is reachable | VISUAL §5 |
 
 ## 7. Privacy and PWA (Planned — staged)
 
@@ -182,6 +239,10 @@ These are recommendations for the next work order, not silent changes.
 
 - Domain cases ← `docs/DOMAIN-MODEL.md`; calculation cases ←
   `docs/CALCULATION-SPEC.md`; validation cases ← `docs/VALIDATION-SPEC.md`;
-  interface rules ← WO-01 D-06/D-07 and `docs/ARCHITECTURE.md` §7.
+  lifecycle, reminder and guidance cases ← `docs/LIFECYCLE-EXAMPLES.md`,
+  `docs/REMINDER-SPEC.md`, `docs/HEALTH-GUIDANCE.md`; visual-state cases ←
+  `docs/VISUAL-STATES.md`; interface rules ← WO-01 D-06/D-07 and
+  `docs/ARCHITECTURE.md` §7.
 - Verification of the baseline numbers in §2: `docs/reports/WO-01-VERIFICATION-EVIDENCE.md`.
 - Verification of the WO-01A corrections in §2b: `docs/reports/WO-01A-COMPLETION-REPORT.md`.
+- Verification of the WO-01B corrections in §2c: `docs/reports/WO-01B-COMPLETION-REPORT.md`.

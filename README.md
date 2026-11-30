@@ -25,6 +25,13 @@ opposite position:
 - **Bleeding is an observation; menstruation is a classification.** You record
   what you saw. Whether it was part of a menstrual period is an explicit,
   separate statement you make — never something the app infers.
+- **Incomplete records stay incomplete until you say otherwise.** A period
+  whose start you recorded but whose end you have not (an open period) still
+  anchors your cycle-day and estimate mathematics; records with unknown
+  boundaries are kept and shown as incomplete, never guessed, never silently
+  completed, and never counted as completed-period durations. Optional,
+  dismissible follow-ups may invite you to add a boundary you know — they are
+  never required and never write anything for you.
 - **Local-first and privacy-oriented.** Your records stay on your device. There
   is no account, no backend, no sync, no telemetry, no tracking and no
   advertising.
@@ -45,17 +52,25 @@ opposite position:
    mathematics.
 4. **Bleeding observation is distinct from menstrual classification.** A
    spotting day recorded as non-menstrual is a valid, permanent record and never
-   enters cycle calculations.
+   enters cycle calculations. An end date is never a substitute for a start
+   date: only explicitly classified, boundary-asserted period starts anchor
+   cycle mathematics.
 5. **No diagnostic or treatment claims.** Gekkabijin does not diagnose
    conditions, recommend treatment, label cycles as normal or abnormal, or
-   imply that a symptom combination establishes a medical state.
+   imply that a symptom combination establishes a medical state. An optional,
+   private medication-context note is yours alone: it is never analysed, never
+   shown as a cause, and never leaves your device.
 6. **No fertility guarantees, ovulation predictions or pregnancy detection.**
    The single forward-looking feature is a clearly labelled estimate window
    derived from your own explicitly recorded period starts.
 
 The full domain rules are specified in
 [`docs/DOMAIN-MODEL.md`](docs/DOMAIN-MODEL.md) and
-[`docs/CALCULATION-SPEC.md`](docs/CALCULATION-SPEC.md).
+[`docs/CALCULATION-SPEC.md`](docs/CALCULATION-SPEC.md); the observation
+lifecycle states and their eligibility matrix are in
+[`docs/DOMAIN-MODEL.md`](docs/DOMAIN-MODEL.md) §3.6 and §5.1, with twenty
+validated examples in
+[`docs/LIFECYCLE-EXAMPLES.md`](docs/LIFECYCLE-EXAMPLES.md).
 
 ## Current project status
 
@@ -177,13 +192,17 @@ docs/                  Specifications, plans, asset inventory and reports
   expose stored data, and exported files are plain data under your control.
   Device security and careful handling of exports are your responsibility; the
   product will state this honestly rather than imply a guarantee it cannot
-  make.
+  make. This applies equally to the optional, free-text medication-context
+  journal field, which is stored like any other note and is never transmitted
+  anywhere.
 - **Current prototype state:** no data is persisted at all (in-memory demo
   state only), and no service worker exists, so the manifest alone does not
   provide offline operation.
 - **Intended limitation:** the estimate feature, when implemented, presents a
   labelled range derived from your own recorded period starts — never a
-  certainty, a due date, or a medical statement.
+  certainty, a due date, or a medical statement. Follow-up reminders, when
+  implemented, are optional and in-app first; they never require notification
+  permission and never write records on your behalf.
 
 ## Accessibility and compatibility objectives
 

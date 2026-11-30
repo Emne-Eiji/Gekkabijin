@@ -1,10 +1,10 @@
 # Gekkabijin — Development Guide and Implementation Handoff
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
-**Document:** docs/HANDOFF.md (WO-01A edition)
-**Current state:** Stage A specification work (with WO-01A audit corrections
-applied) on branch `progress`, awaiting product-owner acceptance. No
-implementation stage has begun.
+**Document:** docs/HANDOFF.md (WO-01B edition)
+**Current state:** Stage A specification work (with the WO-01A audit corrections
+and the WO-01B observation-lifecycle rules applied) on branch `progress`,
+awaiting product-owner acceptance. No implementation stage has begun.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -33,11 +33,19 @@ specifications and remain in force.
    baseline, recorded the approved decisions, and wrote the domain, calculation,
    validation, architecture and test specifications plus the future-direction
    register. Specification only — no implementation.
-6. **WO-01A** (this edition) applied the Stage A audit corrections: the explicit
+6. **WO-01A** applied the Stage A audit corrections: the explicit
    three-state classification model, the eligibility gating of boundary
    assertions, corrected examples, a schema-aware checker, the public README,
    restored binary assets, and the removal of obsolete development-prompt
    documents from the repository.
+7. **WO-01B** (this edition) specified the observation lifecycle: four
+   menstrual-observation states with calculation-specific eligibility
+   (start-only open periods anchor cycle calculations; end-only and
+   boundary-less observations never anchor; only completed periods enter
+   duration statistics), the explicit completed-period pairing rule, the
+   reminder and follow-up lifecycle, visual-state differentiation, optional
+   medication-context guidance, twenty validated lifecycle examples, and the
+   checker extensions that assert all of them.
 
 ## 2. Repository and workflow (D-09)
 
@@ -78,11 +86,15 @@ See `docs/README.md` for the full documentation index. Summary:
 |---|---|
 | `README.md` | Public project overview and run instructions |
 | `docs/ARCHITECTURE.md` | Verified baseline state, target layering, module disposition, policies |
-| `docs/DOMAIN-MODEL.md` | Observations, classifications, boundary assertions; the twelve scenarios |
-| `docs/CALCULATION-SPEC.md` | Date semantics, eligibility, statistics, estimate rules, worked examples A–K |
+| `docs/DOMAIN-MODEL.md` | Observations, classifications, boundary assertions, lifecycle states, eligibility matrix; the twelve scenarios |
+| `docs/CALCULATION-SPEC.md` | Date semantics, eligibility, statistics, estimate rules, worked examples A–N |
+| `docs/REMINDER-SPEC.md` | Reminder and follow-up lifecycle (timing, dismissal, notification independence; never writes records) |
+| `docs/VISUAL-STATES.md` | Calendar visual states for the five record kinds, accessibility requirements, proposed marker direction (O-06) |
+| `docs/HEALTH-GUIDANCE.md` | Optional medication question, private medicationContext field, non-diagnostic guidance wording |
+| `docs/LIFECYCLE-EXAMPLES.md` | The twenty validated lifecycle examples (LC-01…LC-20) with record sets and reminder eligibility |
 | `docs/VALIDATION-SPEC.md` | Input boundaries, duplicate rejection, import pipeline, error taxonomy |
 | `docs/TEST-PLAN.md` | Status convention, verified baseline results, full planned case matrix |
-| `docs/DECISIONS.md` | D-01…D-14, carried-forward approvals, open decisions O-01…O-05 |
+| `docs/DECISIONS.md` | D-01…D-18, carried-forward approvals, open decisions O-01…O-06 |
 | `docs/ASSETS.md` | Asset inventory: artwork, icons, screenshots, fonts, licences |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
@@ -118,7 +130,9 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
    problem.
 7. Never interpret a missing day, a missing boundary, or an unknown cause on the
    user's behalf. Never infer a bleeding classification from anything other
-   than the user's explicit statement (D-13, D-14).
+   than the user's explicit statement (D-13, D-14). Never manufacture a
+   boundary: no reminder, follow-up or question may create, edit or remove a
+   record, classification or boundary assertion (D-16).
 8. Keep the domain layer pure, the repository boundary intact, and the UI
    unchanged.
 9. Update `docs/future-plan/PROGRESS-LOG.md` when a future-direction item
@@ -126,6 +140,10 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
    changed.
 10. When you discover a small code change is needed to make a specification
     testable, document the reason and request approval before making it.
+11. Any user-facing health guidance wording must pass an appropriate
+    medical-language review before implementation or release (D-18,
+    `docs/HEALTH-GUIDANCE.md` §5). Medication or health context is never
+    required, never transmitted, and never presented as a cause.
 
 ## 7. Current known defects to carry (all scheduled for later stages)
 
@@ -143,9 +161,15 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 
 **Stage B — domain implementation:** the pure calculation engine of
 `docs/CALCULATION-SPEC.md` with table-driven unit tests for every case in
-`docs/TEST-PLAN.md` §3–§5; the validating `LocalDate` module; no React, no
-storage, no UI changes. First items requiring owner approval (O-05): wire a
-unit-test runner, a test tsconfig, an `engines` field, and tighten the Playwright
-configuration. After the engine lands, the staged plan continues: persistence,
-interface connection, export/import/deletion, service worker, audit — each a
-separate work order with report-and-pause.
+`docs/TEST-PLAN.md` §3–§5 and the lifecycle cases of §3b — including the
+observation-lifecycle state derivation, the completed-period pairing rule
+(an end closes the most recent unconsumed start), the reminder derivation as
+a pure function, and the eligibility matrix of `docs/DOMAIN-MODEL.md` §5.1;
+the validating `LocalDate` module; no React, no storage, no UI changes. First
+items requiring owner approval (O-05): wire a unit-test runner, a test
+`tsconfig`, an `engines` field, and tighten the Playwright configuration. The
+visual-state markers (O-06) and the medication question wording (HG-04) are
+interface-stage items with their own review gates. After the engine lands, the
+staged plan continues: persistence, interface connection,
+export/import/deletion, service worker, audit — each a separate work order
+with report-and-pause.

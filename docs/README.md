@@ -2,7 +2,7 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
-**Maintained since:** WO-01A (2026-11-30)
+**Maintained since:** WO-01A (2026-11-30); extended by WO-01B
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -14,7 +14,7 @@ then the documents below as needed.
 | Document | Content |
 |---|---|
 | [README.md](../README.md) | Product overview, principles, current status, development setup, licence |
-| [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-14, carried-forward approvals P-01…P-08, open decisions O-01…O-05, and the rejected/superseded list |
+| [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-18, carried-forward approvals P-01…P-08, open decisions O-01…O-06, and the rejected/superseded list |
 | [HANDOFF.md](HANDOFF.md) | Contributor guide: project history, repository workflow, binding preservation contract, operating rules, known defects, next-stage recommendation |
 
 ## Architecture and domain specifications
@@ -22,25 +22,34 @@ then the documents below as needed.
 | Document | Content |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Verified baseline state, target layering, module disposition, provenance model, deployment direction, browser targets |
-| [DOMAIN-MODEL.md](DOMAIN-MODEL.md) | The production domain model: bleeding observations, the three-state classification (`unclassified` / `menstrual` / `non-menstrual`), boundary assertions and their association rules, derived concepts, the twelve required scenarios |
-| [CALCULATION-SPEC.md](CALCULATION-SPEC.md) | Date semantics, calculation eligibility, statistics and estimate rules, worked examples A–K |
+| [DOMAIN-MODEL.md](DOMAIN-MODEL.md) | The production domain model: bleeding observations, the three-state classification (`unclassified` / `menstrual` / `non-menstrual`), boundary assertions and their association rules, the observation lifecycle states, derived concepts, the twelve required scenarios |
+| [CALCULATION-SPEC.md](CALCULATION-SPEC.md) | Date semantics, calculation eligibility, statistics and estimate rules, worked examples A–N |
+
+## Product behaviour specifications (WO-01B)
+
+| Document | Content |
+|---|---|
+| [REMINDER-SPEC.md](REMINDER-SPEC.md) | The reminder and follow-up lifecycle: eligibility, timing, dismissal, ignored and reopened follow-ups, notification independence; reminders never write records (D-16) |
+| [VISUAL-STATES.md](VISUAL-STATES.md) | How the existing design system communicates the five record states: markers, labels, legend, the open-period live marker, accessibility and calendar constraints (D-17) |
+| [HEALTH-GUIDANCE.md](HEALTH-GUIDANCE.md) | The optional medication question, the private `medicationContext` journal field, and calm non-diagnostic guidance wording with its medical-review precondition (D-18) |
 
 ## Validation and testing
 
 | Document | Content |
 |---|---|
 | [VALIDATION-SPEC.md](VALIDATION-SPEC.md) | Input validation, duplicate rejection, the import pipeline, conflict and coexistence rules, error taxonomy |
-| [TEST-PLAN.md](TEST-PLAN.md) | The honesty rule for test reporting, verified baseline results, and the full planned case matrix (domain, calculation, date/time, UI/a11y, privacy/PWA) |
+| [TEST-PLAN.md](TEST-PLAN.md) | The honesty rule for test reporting, verified baseline results, and the full planned case matrix (domain, calculation, lifecycle/reminder/guidance, date/time, UI/a11y, privacy/PWA) |
+| [LIFECYCLE-EXAMPLES.md](LIFECYCLE-EXAMPLES.md) | The twenty validated lifecycle examples (LC-01…LC-20) with full record sets, derivations, eligibility statements, user-visible behaviour and reminder applicability — mirrored and asserted in `scripts/verify-spec-examples.mjs` |
 
 ## Current project status
 
 - The application in `src/` is the **original UI/UX prototype**: all five
   sections render with fictional in-memory data; there is no persistence and no
   service worker. See [README.md § Current project status](../README.md).
-- All calculation, validation and storage behaviour described in the
-  specifications is **not yet implemented**; implementation requires a new work
-  order (Stage B and later). Stage A (with the WO-01A corrections) is awaiting
-  product-owner acceptance.
+- All calculation, validation, reminder, visual-state and storage behaviour
+  described in the specifications is **not yet implemented**; implementation
+  requires a new work order (Stage B and later). Stage A (with the WO-01A and
+  WO-01B corrections) is awaiting product-owner acceptance.
 - Live status of every plan item: [PRODUCT-ROADMAP.md](future-plan/PRODUCT-ROADMAP.md).
 
 ## Future product direction
@@ -73,3 +82,4 @@ specifications govern.
 | [reports/WO-01-VERIFICATION-EVIDENCE.md](reports/WO-01-VERIFICATION-EVIDENCE.md) | Stage A verification evidence: archive identity, environment, executed commands, binary-asset checksums |
 | [reports/WO-01-STAGE-A-COMPLETION-REPORT.md](reports/WO-01-STAGE-A-COMPLETION-REPORT.md) | The WO-01 Stage A completion report as delivered |
 | [reports/WO-01A-COMPLETION-REPORT.md](reports/WO-01A-COMPLETION-REPORT.md) | The WO-01A audit-correction report: corrections, fresh verification results, publication status |
+| [reports/WO-01B-COMPLETION-REPORT.md](reports/WO-01B-COMPLETION-REPORT.md) | The WO-01B lifecycle report: lifecycle model, eligibility matrix, reminder/visual/health specifications, fresh verification results, publication status |

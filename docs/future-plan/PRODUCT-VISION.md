@@ -56,6 +56,14 @@ Context and observation are stored as separate facts; any association the user
 perceives is the user's own conclusion, stated by the user, never computed by the
 product.
 
+Status note (WO-01B): the minimal bridge now specified is the optional,
+free-text `medicationContext` journal field
+(`docs/DOMAIN-MODEL.md` §3.5, `docs/HEALTH-GUIDANCE.md` §3) — a private
+journal fact, never parsed or interpreted. Structured contextual records as
+described here (separate dated record kinds linked by date proximity) remain
+future direction (F-002), documented and not approved; nothing in this section
+is implemented by that field.
+
 ## Health-awareness objective
 
 The product should help users:
@@ -74,7 +82,11 @@ The product must **not**:
 - Pressure users to record more than they know or wish to share with the app.
 
 Any future safety-oriented guidance must be carefully reviewed and supported by
-appropriate clinical sources before it enters a work order.
+appropriate clinical sources before it enters a work order. The calm, generic
+signposting wording specified by WO-01B (`docs/HEALTH-GUIDANCE.md` §4) follows
+these boundaries and carries its own medical-wording review precondition
+(HG-04); clinically sourced safety content (F-004) remains a separate,
+not-approved direction.
 
 ## Boundaries that never move
 

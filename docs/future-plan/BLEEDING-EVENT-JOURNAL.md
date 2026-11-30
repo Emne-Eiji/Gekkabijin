@@ -59,6 +59,12 @@ separate dated records linked by date proximity in views — never by inference.
 The product would never assert a causal relationship between context and bleeding;
 it would simply let both facts coexist for the user's own review.
 
+Status note (WO-01B): the optional, free-text `medicationContext` journal field
+now specified (`docs/DOMAIN-MODEL.md` §3.5, `docs/HEALTH-GUIDANCE.md` §3) is
+**not** this platform — it is a single private journal fact and requires no
+new record kinds. Structured contextual records remain future direction
+(F-002), documented and not approved.
+
 ## How the model could preserve historical corrections
 
 Corrections follow the established rules: editing or deleting a record recomputes
