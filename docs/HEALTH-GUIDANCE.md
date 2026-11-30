@@ -27,8 +27,7 @@ After a user records a single-day menstrual observation or an incomplete
 observation (lifecycle states A or B, `docs/DOMAIN-MODEL.md` §3.6), the
 application may ask:
 
-> "Are you currently taking any medication or using contraception that you
-> think may affect your menstrual cycle?"
+> "Are you currently taking any medication or using contraception that you think may affect your menstrual cycle?"
 
 The question must be:
 

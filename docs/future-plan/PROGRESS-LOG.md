@@ -58,6 +58,25 @@ evidence lives in stage reports under `docs/reports/`.
 - Next direction decision: owner acceptance of Stage A, then a Stage B work order
   for the pure domain implementation.
 
+## 2026-11-30 — Publication authorization: repository public, GPL-3.0-only
+
+- The owner authorized publishing the completed Stage A work to GitHub and
+  superseded D-10's private-repository requirement: the repository remains
+  public.
+- Project licence fixed as GPL-3.0-only (SPDX): full GNU GPL version 3 text
+  added as `LICENSE`, `package.json` declares the SPDX identifier, and the
+  README licence section was updated. No prior project licence existed;
+  O-02 (licence) and O-04 (visibility) are resolved.
+- `main` and `progress` published to GitHub. `progress` was not merged into
+  `main`: Stage A remains subject to independent review and formal owner
+  acceptance.
+- At publication time the then-available API-based connection transferred text
+  sources only, so the 15 binary baseline files were initially excluded
+  (O-03 open) and the local single baseline commit was published as a short
+  sequence of size-bounded commits with a byte-identical final tree. *(This
+  described the publication-time state; the binaries were restored later the
+  same day by WO-01A, which resolved O-03.)*
+
 ## 2026-11-30 — WO-01A: Stage A audit corrections applied
 
 - The independent Stage A audit was addressed on the `progress` branch
@@ -76,27 +95,37 @@ evidence lives in stage reports under `docs/reports/`.
   reports were labelled as development records; a documentation index was
   added (`docs/README.md`).
 - The 15 binary baseline assets (3 icons, 12 screenshots) were restored to
-  the repository after checksum verification; `docs/ASSETS.md` inventories
-  them (O-03 resolved).
+  the repository over a binary-capable connection after checksum verification;
+  `docs/ASSETS.md` inventories them (O-03 resolved).
 - Direction unchanged: menstrual-cycle journaling is the current scope; the
   broader bleeding-event platform remains future direction, not approved
   implementation; Stage B remains unauthorized until the owner accepts
   Stage A.
 
-## 2026-11-30 — Publication authorization: repository public, GPL-3.0-only
+## 2026-11-30 — WO-01B: observation lifecycle, eligibility and user guidance
 
-- The owner authorized publishing the completed Stage A work to GitHub and
-  superseded D-10's private-repository requirement: the repository remains
-  public.
-- Project licence fixed as GPL-3.0-only (SPDX): full GNU GPL version 3 text
-  added as `LICENSE`, `package.json` declares the SPDX identifier, and the
-  README licence section was updated. No prior project licence existed;
-  O-02 (licence) and O-04 (visibility) are resolved.
-- `main` and `progress` published to GitHub. `progress` was not merged into
-  `main`: Stage A remains subject to independent review and formal owner
-  acceptance.
-- Because the only available GitHub connection is API-based, publication
-  transfers text sources only; the 15 binary baseline files remain excluded
-  from the repository (O-03 unchanged) and the local single baseline commit is
-  published as a short sequence of size-bounded commits with a
-  byte-identical final tree.
+- The owner approved the menstrual-observation lifecycle (D-15): four derived
+  lifecycle states — no boundaries; end-only; start-only (open period);
+  completed period — with calculation-specific eligibility instead of any
+  global boolean. Start-only open periods anchor cycle intervals, the cycle
+  day and estimates; end-only and boundary-less observations never anchor;
+  only completed periods enter duration statistics. The earlier WO-01A-era
+  sentence excluding all partial periods from interval anchoring was
+  superseded; the "confirmed period" terminology was unified to "completed
+  period"; the end-to-start pairing rule was made explicit (an end closes the
+  most recent unconsumed start).
+- Reminders and follow-ups were specified (D-16): optional, non-blocking,
+  in-app first, derived from explicit recorded dates, never writing records
+  or boundary assertions; dismissals live in the preference store. Visual
+  differentiation of the five record states was specified within the existing
+  design system (D-17; final glyphs are open decision O-06). Optional,
+  private, non-diagnostic medication-context guidance was specified with the
+  new optional `medicationContext` journal field (D-18) and a medical-wording
+  review precondition.
+- Twenty lifecycle examples (LC-01…LC-20) with full record sets were added
+  (`docs/LIFECYCLE-EXAMPLES.md`) and the specification checker was extended
+  to validate them, the eligibility matrix and the reminder rules (535
+  checks, up from 158).
+- Direction unchanged: specification and documentation only — no application
+  source, reminder, notification, storage or visual implementation; Stage B
+  remains unauthorized until the owner accepts Stage A.

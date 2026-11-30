@@ -71,6 +71,34 @@ script in this repository and could not be re-run; the closest in-repository
 equivalent (the calendar-sanity section of `verify-spec-examples.mjs`) is
 included in the 158 checks above.
 
+## 2c. WO-01B checks actually run after the lifecycle corrections (2026-11-30)
+
+Environment: Node v24.22.3, npm 11.19.1, git 2.47.3, Linux; Playwright 1.65.1
+with Chromium headless shell 159.0.8154.6 (build v1255, 125.7 MiB download).
+All commands were run in the repository after the WO-01B specifications,
+examples and checker extensions were applied; none of the results below are
+carried over from §2 or §2b.
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency install | `npm ci` | Exit 0; lockfile SHA-256 unchanged (`d8494559…b625`) |
+| TypeScript | `npm run typecheck` | Exit 0, no diagnostics |
+| Production build | `npm run build` | Exit 0 (clean `dist/`); 612 KB; JS 193.84 kB (60.32 gzip); CSS 31.26 kB (6.18 gzip) — identical to the recorded baseline sizes |
+| Browser install | `npx playwright install chromium` | Exit 0 (build v1255) |
+| E2E suite | `npm run test:e2e` | **12 / 12 passed** in 24.1 s (6 cases × desktop/mobile Chromium; includes axe zero-violation checks and the zero-external-request check) — regression evidence that the application source remains unchanged |
+| Spec arithmetic, schema, eligibility, lifecycle, reminders and medication field | `node scripts/verify-spec-examples.mjs` | **535 / 535 checks passed** — worked examples A–N, domain-schema validation including `medicationContext`, the eight WO-01A eligibility rules, the eligibility-matrix baseline, the twenty lifecycle examples (LC-01…LC-20) with reminder derivation, calendar sanity |
+| Documentation consistency | `node scripts/verify-docs.mjs` | All checks passed — 25 required documents, 18 asset files and 20 living documents verified (content, links, terminology, placeholders) |
+| Git scope review | `git diff --name-only 8fb5ab8 <work-order tip>` | Only files under `docs/` and the two documentation checkers under `scripts/` changed; no file under `src/`, `tests/` or `public/`, and no `package.json`, `package-lock.json`, `LICENSE`, `index.html` or build/test configuration file was modified |
+
+Limits stated honestly: single e2e run (retries: 0); mobile projects ran in
+desktop Chromium with a mobile viewport, not on a real device; no screen-reader
+pass; the network check covers development-navigation only. The existing
+application tests are regression checks: they confirm the prototype is
+unchanged — they are not evidence that the reminder, visual-state or
+health-guidance requirements have been implemented, because WO-01B authorizes
+specification work only. No real-device, screen-reader or cross-browser
+testing was performed.
+
 ## 3. Domain and data integrity (Planned — Stage B+)
 
 | ID | Case | Spec |
