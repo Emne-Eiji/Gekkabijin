@@ -46,6 +46,31 @@ run in desktop Chromium with a mobile viewport, not on a real device; the networ
 check covers development-navigation only, not the production build or data
 workflows; no screen-reader pass was performed.
 
+## 2b. WO-01A checks actually run after the corrections (2026-11-30)
+
+Environment: Node v24.22.3, npm 11.19.1, Linux; Playwright Chromium headless
+shell 159.0.8154.6 (build v1255, 125.7 MiB download). All commands were run in
+the repository after the WO-01A corrections were applied; none of the results
+below are carried over from §2.
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency install | `npm ci` | Exit 0; lockfile SHA-256 unchanged (`d8494559…b625`) |
+| TypeScript | `npm run typecheck` | Exit 0, no diagnostics |
+| Production build | `npm run build` | Exit 0 (clean `dist/`); 612 KB; JS 193.84 kB (60.32 gzip); CSS 31.26 kB (6.18 gzip) — sizes identical to the recorded baseline |
+| E2E suite | `npm run test:e2e` | **12 / 12 passed** in 24.4 s (6 cases × 2 projects) |
+| Spec arithmetic, schema and eligibility | `node scripts/verify-spec-examples.mjs` | **158 / 158 checks passed** (worked examples A–K, domain-schema validation, the eight WO-01A eligibility rules, calendar sanity) |
+| Documentation consistency | `node scripts/verify-docs.mjs` | All checks passed — required documents, D-01…D-14, twelve scenarios, examples A–K, classification terminology, asset presence, internal links, absence of obsolete model-name references in living documents |
+| Asset inventory | `docs/ASSETS.md` file-presence check (part of `verify-docs.mjs`) | 18 asset files verified present (3 icons + SVG, 12 screenshots, 2 font licence texts) |
+
+Limits stated honestly: single e2e run (retries: 0); mobile projects ran in
+desktop Chromium with a mobile viewport, not on a real device; no screen-reader
+pass; the network check covers development-navigation only. The "date helper
+checks: 66/66" recorded in an earlier external review has no corresponding
+script in this repository and could not be re-run; the closest in-repository
+equivalent (the calendar-sanity section of `verify-spec-examples.mjs`) is
+included in the 158 checks above.
+
 ## 3. Domain and data integrity (Planned — Stage B+)
 
 | ID | Case | Spec |
