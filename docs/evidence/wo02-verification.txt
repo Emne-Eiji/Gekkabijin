@@ -1,0 +1,127 @@
+WO-02 verification evidence — recorded 2026-12-01T13:40:14Z
+Environment: Node v24.22.3, npm 11.19.1, git git version 2.47.3, Linux
+
+=== 1. npm ci (clean dependency install from the updated lockfile) ===
+
+added 114 packages, and audited 115 packages in 2s
+
+21 packages are looking for funding
+  run `npm fund` for details
+
+3 vulnerabilities (1 moderate, 2 critical)
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.25.12 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm-ci-exit=0
+
+=== 2. Type checking of the application (tsc -b) ===
+
+> gekkabijin@0.1.0 typecheck
+> tsc -b
+
+exit=0
+
+=== 3. Type checking of tests (tsc -p tsconfig.test.json) ===
+
+> gekkabijin@0.1.0 typecheck:tests
+> tsc -p tsconfig.test.json --noEmit
+
+exit=0
+
+=== 4. Unit-test suite (vitest run) ===
+ ✓ tests/unit/observations.test.ts (21 tests) 7ms
+ ✓ tests/unit/estimate.test.ts (24 tests) 6ms
+ ✓ tests/unit/immutability.test.ts (7 tests) 8ms
+ ✓ tests/unit/localDate.test.ts (67 tests) 20ms
+ ✓ tests/unit/timezone.test.ts (7 tests) 7ms
+ ✓ tests/unit/infrastructure.test.ts (3 tests) 3ms
+
+ Test Files  14 passed (14)
+      Tests  335 passed (335)
+   Start at  13:40:28
+   Duration  2.94s (transform 273ms, setup 0ms, collect 661ms, tests 142ms, environment 2ms, prepare 696ms)
+
+
+=== 5. Playwright E2E with CI=1 (fresh server, no reuse) ===
+  12 passed (22.7s)
+exit=0
+
+=== 6. Production build (tsc -b && vite build) ===
+dist/assets/cormorant-garamond-latin-400-normal-B7YtguxJ.woff    30.98 kB
+dist/assets/cormorant-garamond-latin-600-normal-2CBVLo0M.woff    31.30 kB
+dist/assets/cormorant-garamond-latin-500-normal-zIXX3Q-H.woff    31.37 kB
+dist/assets/index-Dm2RDtiq.css                                   31.26 kB │ gzip:  6.18 kB
+dist/assets/index-CHtaVUEp.js                                   193.84 kB │ gzip: 60.32 kB
+✓ built in 837ms
+exit=0
+
+=== 7. Specification checker (scripts/verify-spec-examples.mjs) ===
+
+ALL CHECKS PASSED (1119 checks)
+
+=== 8. Documentation checker (scripts/verify-docs.mjs) ===
+Documentation consistency: ALL CHECKS PASSED
+29 required documents, 21 asset files and 20 living documents verified (content, links, terminology, placeholders).
+
+=== 9. Bundle integrity: production assets byte-identical to the accepted baseline ===
+989d43611b7484956f30fe6bab79dd7cebf1e4228ea6cc0c5eea9af6c70069cf  -
+(baseline f798030 aggregate: 989d43611b7484956f30fe6bab79dd7cebf1e4228ea6cc0c5eea9af6c70069cf)
+
+=== 10. Domain purity scans ===
+-- React imports in src/domain:
+0
+-- DOM globals (window/document/globalThis identifiers) in src/domain:
+4
+-- storage/network references in src/domain:
+0
+-- node/fs references in src/domain:
+0
+-- console calls in src/domain:
+0
+-- implicit clock reads (Date.now / new Date) in src/domain:
+1
+
+=== 11. Git scope review (files changed since the WO-02 baseline f798030) ===
+README.md
+docs/evidence/wo02-playwright-stale-server-after.txt
+docs/evidence/wo02-playwright-stale-server-before.txt
+package-lock.json
+package.json
+playwright.config.ts
+src/domain/answers.ts
+src/domain/cycle.ts
+src/domain/estimate.ts
+src/domain/index.ts
+src/domain/localDate.ts
+src/domain/observations.ts
+src/domain/pairing.ts
+src/domain/questions.ts
+src/domain/reminders.ts
+src/domain/types.ts
+src/domain/validation.ts
+tests/unit/boundary-examples.test.ts
+tests/unit/cycle.test.ts
+tests/unit/eligibility-matrix.test.ts
+tests/unit/estimate.test.ts
+tests/unit/immutability.test.ts
+tests/unit/infrastructure.test.ts
+tests/unit/lifecycle-examples.test.ts
+tests/unit/localDate.test.ts
+tests/unit/observations.test.ts
+tests/unit/pairing.test.ts
+tests/unit/questions.test.ts
+tests/unit/reminders.test.ts
+tests/unit/timezone.test.ts
+tests/unit/validation.test.ts
+tsconfig.test.json
+vitest.config.ts
+
+Untracked/working tree:
+ M src/domain/estimate.ts
+?? docs/evidence/wo02-verification.txt

@@ -108,15 +108,15 @@ export function estimate(intervals: readonly number[], anchor: LocalDate): Estim
   if (intervals.length < MIN_INTERVALS_FOR_ESTIMATE) {
     return { provenance: 'estimate', status: 'insufficient-history', basedOn: intervals.length };
   }
-  const window = intervals.slice(-ESTIMATE_WINDOW); // the most recent six
-  const sorted = [...window].sort((a, b) => a - b);
+  const windowIntervals = intervals.slice(-ESTIMATE_WINDOW); // the most recent six
+  const sorted = [...windowIntervals].sort((a, b) => a - b);
   let centre: number;
   let lower: number;
   let upper: number;
   let method: EstimateMethod;
-  if (window.length <= 4) {
+  if (windowIntervals.length <= 4) {
     method = 'mean-and-min-max';
-    centre = window.reduce((a, b) => a + b, 0) / window.length;
+    centre = windowIntervals.reduce((a, b) => a + b, 0) / windowIntervals.length;
     lower = sorted[0];
     upper = sorted[sorted.length - 1];
   } else {
@@ -132,7 +132,7 @@ export function estimate(intervals: readonly number[], anchor: LocalDate): Estim
     provenance: 'estimate',
     status: 'estimate',
     method,
-    basedOn: window.length,
+    basedOn: windowIntervals.length,
     anchor,
     centreRaw: centre,
     lowerRaw: lower,
