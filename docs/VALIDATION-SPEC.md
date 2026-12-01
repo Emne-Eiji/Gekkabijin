@@ -2,9 +2,9 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/VALIDATION-SPEC.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
-**Governing decisions:** D-04 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15, D-18 (owner-approved in WO-01B)
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
+**Status:** Stage A specification with the WO-01C precision and relationship-conflict rules applied; awaiting product-owner acceptance
+**Governing decisions:** D-04 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15, D-18 (owner-approved in WO-01B); D-19, D-21, D-24 (proposed in WO-01C, awaiting owner acceptance)
 
 ---
 
@@ -80,6 +80,33 @@ domain stage.
 - Two explicit starts close together are **allowed** (short intervals are real
   physiology and are the user's data); they form a short interval, not an error.
 
+**Boundary precision (D-19, proposed in WO-01C):** the schema distinguishes exact
+and approximate assertions per boundary (`menstrualStart` /
+`menstrualStartApprox`, `menstrualEnd` / `menstrualEndApprox`;
+`docs/DOMAIN-MODEL.md` §3.7, §6):
+
+- `menstrualStartApprox` / `menstrualEndApprox`, where present, must be `true`
+  (the same presence-flag shape as the exact fields); any other value is rejected
+  (`FIELD_TYPE`), never coerced.
+- An exact and an approximate assertion of the **same boundary on the same date**
+  are mutually exclusive: a record carrying both `menstrualStart` and
+  `menstrualStartApprox` (or `menstrualEnd` and `menstrualEndApprox`) is rejected
+  with `BOUNDARY_PRECISION_CONFLICT` — the user must state one knowledge state,
+  not both. (Exact and approximate assertions of **different** boundaries may
+  coexist on one record, e.g. an exact end with no start claim.)
+- A recovery answer supplying a date **later than the recording date that
+  triggered the question** is rejected with `START_AFTER_OBSERVATION`; a date
+  equal to the recording date resolves, after an explicit confirmation, to the
+  "started today" path (exact start on that date).
+- An approximate assertion is never silently converted to an exact one (or the
+  reverse); the only path between them is an explicit user correction. An import
+  or merge that would replace an existing exact assertion with an approximate one
+  is rejected unless the user explicitly confirms the correction; the default is
+  refusal, never silent downgrade.
+- Precision flags never affect the *validity* of the underlying observation: a
+  record with an approximate boundary is a valid record; only its calculation
+  eligibility changes (inert, D-19).
+
 ## 4. Duplicate dates (D-04)
 
 - The record store is keyed by date. A create that targets an existing date is
@@ -151,10 +178,65 @@ Observations, classifications and boundary assertions coexist by design:
   *conflicted*; the affected intervals and durations are excluded from statistics
   until the user corrects the records, and the app says so in plain language.
   (Engineering default: preserve first, compute only from consistent data.)
-- Reminder dismissals, ignored follow-ups and the optional medication question
-  never produce, alter or delete any of the above states: reminder state lives in
-  the preference store, not in records (`docs/REMINDER-SPEC.md` §4–5,
-  `docs/DOMAIN-MODEL.md` §5.2).
+- Reminder dismissals, ignored follow-ups, the optional medication question and
+  the boundary-confirmation answers ("it started earlier", "I don't remember",
+  "it's continuing", "I'm not sure") never produce, alter or delete any of the
+  above states: reminder and interaction state lives in the preference store, not
+  in records (`docs/REMINDER-SPEC.md` §5–6, `docs/DOMAIN-MODEL.md` §5.2).
+
+**Validation errors versus unresolved relationships (WO-01C, D-24 — proposed).**
+The rules above mix two distinct categories, which the application must also
+distinguish in its behaviour and messaging:
+
+| Category | Meaning | Handling |
+|---|---|---|
+| **Validation error** | The input contradicts itself or a structural rule (bad date format, invalid enum, duplicate create, `END_BEFORE_START`, `START_AFTER_OBSERVATION`, `BOUNDARY_PRECISION_CONFLICT`) | Rejected at the input boundary with an actionable error; nothing is written; the user is invited to correct the input |
+| **Unresolved relationship** | Every observation and assertion is individually valid, but their mutual relationships are contradictory or ambiguous (recovered start inside an existing period, overlapping completed periods, a new start while an earlier period is open with an ambiguous end, an assertion that cannot be unambiguously associated with a period) | **Retained** in the store, flagged as `conflicted`/`ASSOCIATION_AMBIGUOUS`, excluded from the affected statistics until the user resolves them, and surfaced with a plain-language clarification prompt (never a blocking error) |
+
+**WO-01C conflict rules (D-24 — proposed).** For each case, the application
+preserves the observations and asks the user to clarify; it never silently
+closes an earlier period, moves a boundary, discards an observation, or picks a
+convenient interpretation:
+
+- **A new confirmed start while a previous period remains open:** valid (two open
+  periods coexist; `docs/LIFECYCLE-EXAMPLES.md` LC-09). The earlier period is
+  **never auto-closed**. The application may present its resolution opportunity
+  — "Your previous period that started {S1} has no recorded end. Do you remember
+  when it ended?" — once, at the event or via the standard end-question pacing;
+  answering is optional. Supplying an end E < S2 completes the earlier period
+  normally; E ≥ S2 creates the overlapping case below.
+- **Two periods whose boundaries overlap** (overlapping completed periods, or a
+  recovered end that would overlap a later period): both retained, both flagged
+  `conflicted`, both excluded from duration statistics and their affected
+  intervals excluded from the estimate window until the user corrects one of
+  them (the pre-existing engineering default, now exercised by BC-18/BC-19).
+- **A recovered historical start that conflicts with an existing start** — the
+  recovered date falls strictly inside an existing completed period's
+  [start, end] range: the new assertion is retained, the affected periods are
+  flagged `conflicted` and excluded from statistics until the user resolves
+  (correct the recovered date, remove it, or reclassify); the original start is
+  never silently moved or deleted.
+- **An end date preceding its associated start:** rejected (`END_BEFORE_START`)
+  at entry time — a contradictory explicit statement, not an unresolved
+  relationship.
+- **A user changing an exact date to another exact date:** a normal edit; the
+  record re-validates and everything derived recomputes. If the new date would
+  create an unresolved relationship (the rows above), it is flagged, not
+  refused, and not silently accepted into statistics.
+- **A user correcting an approximate date to an exact date:** a normal, explicit
+  correction; the boundary is promoted to exact eligibility and every derived
+  value recomputes (Example P; never a silent conversion).
+- **Multiple observations on the same date:** one record per date (D-04) — a
+  second create for the date is rejected (`DUPLICATE_DATE`); recording more
+  information for that day is an edit of the same record. The start question is
+  not re-asked for a date that already carries a start assertion, and same-day
+  entries never spawn a second period.
+- **A boundary that cannot be unambiguously associated with a period** (the
+  deterministic pairing of `docs/DOMAIN-MODEL.md` §4.2 would close a different
+  period than the one the user's answer or edit context refers to): the
+  assertion is retained and flagged `ASSOCIATION_AMBIGUOUS`; it stays
+  calculation-inert; the interface asks which period it belongs to; nothing is
+  auto-paired away from the user's context.
 
 ## 7. Error taxonomy
 
@@ -169,11 +251,18 @@ are the contract):
 | `DATE_FUTURE` | After today | "Records can't be in the future — today is {today}." |
 | `DUPLICATE_DATE` | Create on an existing date | "A record for {date} already exists." |
 | `END_BEFORE_START` | Contradictory boundaries | "The end {end} is before the start {start}." |
+| `START_AFTER_OBSERVATION` | Recovery date after the recording that asked | "The start can't be after the day you recorded the observation." |
+| `BOUNDARY_PRECISION_CONFLICT` | Exact and approximate flags for the same boundary | "This day has both an exact and an approximate period-{start/end} claim — choose one." |
 | `ENUM_INVALID` | Unknown enum value | "'{value}' is not a valid classification — expected unclassified, menstrual or non-menstrual." |
 | `CONTENT_LIMIT` | Over a size limit | "Notes are limited to 2,000 characters." |
 | `IMPORT_ENVELOPE` | Bad file/version | "This file isn't a Gekkabijin export (unknown schema version)." |
 | `IMPORT_RECORD` | A record failed validation | "Record {n} ({date}) failed: {reason}." |
 | `STORAGE_*` | Repository failures (quota, unavailable, corrupted) | Defined with the persistence stage |
+
+Flags (retained-but-held states, not errors): `conflicted` — an unresolved
+boundary relationship (overlap, recovered-start conflict; §6);
+`ASSOCIATION_AMBIGUOUS` — a boundary whose target period is ambiguous (§6). Both
+are cleared only by an explicit user resolution.
 
 Every error is actionable: it names what to fix and how.
 
@@ -198,8 +287,9 @@ Every error is actionable: it names what to fix and how.
 
 - Test cases for every rule above: `docs/TEST-PLAN.md` §3.
 - Date semantics and year boundaries: `docs/CALCULATION-SPEC.md` §2.
-- Record and store shapes: `docs/DOMAIN-MODEL.md` §6.
+- Record and store shapes, boundary precision: `docs/DOMAIN-MODEL.md` §3.7, §6.
 - Lifecycle states, end-only and open-period rules: `docs/DOMAIN-MODEL.md` §3.6, §5.1.
 - Medication-context field rules: `docs/HEALTH-GUIDANCE.md` §3.
-- Validated example record sets: `docs/LIFECYCLE-EXAMPLES.md`.
+- Validated example record sets: `docs/LIFECYCLE-EXAMPLES.md` (LC-01…LC-20 and
+  the WO-01C boundary-confirmation examples BC-01…BC-24).
 - Reminder-state privacy and preference-store rules: `docs/REMINDER-SPEC.md`.

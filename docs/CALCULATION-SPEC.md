@@ -2,9 +2,9 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/CALCULATION-SPEC.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
-**Governing decisions:** D-02, D-05, D-08 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 (owner-approved in WO-01B)
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
+**Status:** Stage A specification with the WO-01C boundary-precision and end-only historical-estimate rules applied; awaiting product-owner acceptance
+**Governing decisions:** D-02, D-05, D-08 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 (owner-approved in WO-01B); D-19, D-23 (proposed in WO-01C, awaiting owner acceptance)
 
 All worked-example arithmetic and every domain-record example in this document is
 reproduced by `scripts/verify-spec-examples.mjs`, which also validates each example
@@ -79,9 +79,15 @@ Cycle calculations operate **only** on observations explicitly classified as
 menstrual (`classification: 'menstrual'`), together with boundary assertions
 associated with that classification. Concretely:
 
-- An **eligible start** is a start assertion recorded on a date that also carries a
-  bleeding observation classified `menstrual`. Only eligible starts may anchor a
-  cycle interval, an estimate, or the cycle day.
+- An **eligible start** is an **exact** start assertion (`menstrualStart: true`)
+  recorded on a date that also carries a bleeding observation classified
+  `menstrual`. Only eligible starts may anchor a cycle interval, an estimate, or
+  the cycle day. An approximate start assertion (`menstrualStartApprox: true`,
+  D-19 proposed) is retained and displayed but is **never** collected as a
+  calculation input; the same applies to approximate ends (§3.5 of the domain
+  model, `docs/DOMAIN-MODEL.md` §3.7). Approximate information never widens,
+  shifts or otherwise influences a numeric estimate (pending owner approval of
+  any alternative; open item O-07).
 - An **eligible end** is an end assertion recorded on a date that also carries a
   bleeding observation classified `menstrual`. Only an eligible start paired with
   a later eligible end forms a completed period.
@@ -96,6 +102,13 @@ associated with that classification. Concretely:
   when sufficient eligible history exists. Only completed-period formation — and
   therefore duration statistics — requires an eligible end. A period does not need
   a known end date for its start to anchor cycle calculations.
+- **An end-only observation never invalidates an otherwise valid historical
+  start-based estimate (D-23, proposed).** When the existing history meets the
+  D-02 threshold, the estimate remains available and **unchanged** — still
+  anchored to the most recent eligible start — after an end-only observation is
+  recorded. The estimate is derived from historical eligible start-to-start
+  intervals; the end-only observation contributes no anchor, no interval, no
+  duration, and no numeric adjustment (§5.8, Example O).
 - A start or end assertion recorded on an unclassified observation, on a
   non-menstrual observation, or on a date with no bleeding observation is retained
   in the store (pending or conflicted; see `docs/DOMAIN-MODEL.md` §3.3–3.4) but is
@@ -123,14 +136,16 @@ both.
 The procedure is deliberately statable in a few steps, because an engine nobody can
 paraphrase cannot be audited:
 
-1. **Collect eligible starts.** All start assertions that are associated with a
-   menstrual-classified observation (D-14), ordered by date. Start assertions on
-   unclassified observations, non-menstrual observations, or observation-less
-   dates are not collected; the underlying records are retained unchanged.
-   Eligible starts from open periods and from completed periods are collected
-   alike (D-15): the presence or absence of an end never affects this step.
-   (Order independence: the engine sorts by date; input array order never
-   matters.)
+1. **Collect eligible starts.** All **exact** start assertions that are associated
+   with a menstrual-classified observation (D-14), ordered by date. Start
+   assertions on unclassified observations, non-menstrual observations, or
+   observation-less dates are not collected; approximate start assertions
+   (`menstrualStartApprox`, D-19 proposed) are not collected either — they are
+   retained and displayed, but never numeric inputs. The underlying records are
+   retained unchanged. Eligible starts from open periods and from completed
+   periods are collected alike (D-15): the presence or absence of an end never
+   affects this step. (Order independence: the engine sorts by date; input array
+   order never matters.)
 2. **Derive intervals.** For each pair of consecutive eligible starts, the
    difference in days. Both endpoints are eligible starts by construction; an end
    assertion is never an interval endpoint or an anchor.
@@ -194,16 +209,46 @@ shows a past window as if it were live.
 
 ### 5.7 Period-duration statistics
 
-Descriptive statistics of **completed periods only** (eligible start + eligible
-end). No outlier discarding; no medical thresholds; no "normal" labelling. Centre:
-mean rounded as in §5.3 (half-day ties round up); range: min–max. A period that is
-still open (no eligible end assertion) is excluded — including it would bias
-duration downward — while remaining fully eligible for cycle-start calculations
-(§3, D-15). Duration is never inferred from the number of days the user happened
-to log, the last recorded bleeding day, missing journal dates, reminder timing, a
-default period length, or a typical-length preference. Insufficient data states
-are shown when fewer than two completed periods exist. (Statistic choice for
-durations is an engineering default; the owner may revise at any stage.)
+Descriptive statistics of **completed periods only** (eligible exact start +
+eligible exact end). No outlier discarding; no medical thresholds; no "normal"
+labelling. Centre: mean rounded as in §5.3 (half-day ties round up); range:
+min–max. A period that is still open (no eligible end assertion) is excluded —
+including it would bias duration downward — while remaining fully eligible for
+cycle-start calculations (§3, D-15). Duration is never inferred from the number
+of days the user happened to log, the last recorded bleeding day, missing journal
+dates, reminder timing, a default period length, or a typical-length preference.
+Insufficient data states are shown when fewer than two completed periods exist.
+(Statistic choice for durations is an engineering default; the owner may revise at
+any stage.)
+
+### 5.8 End-only observations and the historical estimate (D-23, proposed in WO-01C)
+
+A user may have six to eight previous full cycles with reliable, explicitly
+asserted start dates, then record a menstrual event with an explicitly confirmed
+**end** date but no identifiable start. The rule:
+
+- **The historical estimate remains available.** If the existing eligible
+  start-to-start intervals meet the D-02 threshold (at least three), the
+  next-period estimate continues to be provided — centred, ranged, rounded and
+  anchored exactly as §5.1–§5.5 specify, on the **most recent eligible start**,
+  never on the end-only event.
+- **The end-only observation changes nothing numeric.** It is not a new cycle
+  start anchor, contributes no interval, adds no duration, and never silently
+  shifts, resets or otherwise alters the existing start-based estimate. The
+  estimate before and after recording the end is bit-identical (Example O).
+- **Display clarity.** While an estimate is shown next to an end-only observation,
+  the interface makes clear that the estimate is based on the user's recorded
+  cycle history (its basis statement names the contributing intervals and their
+  start dates, §8), not on the end-only event.
+- **Rationale.** The estimate answers "when might the next cycle start, given past
+  start-to-start intervals?" — a question the historical starts answer directly.
+  An end date without a start adds no information about when cycles begin, and
+  using it would fabricate an anchor. This is an arithmetic-eligibility rule, not
+  a medical statement.
+- **Future evidence.** Any proposal to use end dates (approximate or exact) as
+  additional estimation evidence — for example widening a displayed range —
+  requires a separate specification, justification, testing and owner approval
+  before implementation (D-23; open item O-07).
 
 ## 6. Provenance and persistence
 
@@ -385,13 +430,69 @@ Continue from Example L. The user later records an end assertion on 2026-09-24
 - If the user instead corrects the start date (a normal edit), every derived value
   recomputes from the corrected records; nothing derived is cached as authority.
 
+### Example O — an end-only observation with six historical full cycles leaves the historical estimate unchanged (D-23)
+
+Baseline ("BASE6" in `docs/LIFECYCLE-EXAMPLES.md` §2b): six completed periods —
+2026-04-06 → 04-09, 2026-05-04 → 05-07, 2026-06-01 → 06-04, 2026-06-29 →
+07-02, 2026-07-27 → 07-29 and 2026-08-24 → 08-27. Six eligible starts,
+intervals [28, 28, 28, 28, 28], durations [4, 4, 4, 4, 3, 4]. The user then
+records an **end-only observation**: menstrual-classified bleeding on
+2026-09-18, 09-19, 09-20 with an end assertion on 2026-09-20 and **no start
+assertion** (the start cannot be identified).
+
+- Eligible starts are unchanged (the six baseline starts); intervals remain
+  [28, 28, 28, 28, 28].
+- Five intervals → median 28, IQR 28–28 → estimate anchored at 2026-08-24:
+  window 2026-09-21 to 2026-09-21, centre 2026-09-21 — **bit-identical to the
+  estimate before the end-only observation was recorded** (§5.8). The
+  estimate comes from historical start-to-start intervals, not from a
+  fabricated start for the current event.
+- On 2026-09-20 (today inside the episode) the window is upcoming and is
+  displayed; the basis reads "your last 5 recorded intervals (28–28 days)",
+  with contributing start dates being the six baseline starts, never
+  2026-09-18/09-20.
+- Duration statistics are unchanged: [4, 4, 4, 4, 3, 4] — the end completes
+  nothing (every baseline start is already closed) and the end-only event is
+  not a completed period.
+- Cycle day on 2026-09-20 is 28, counted from 2026-08-24; the end assertion
+  moves no anchor and creates no new cycle start.
+- Nothing suggests that a new cycle began: the end-only observation is
+  displayed as "end recorded, start unknown" next to the unchanged estimate.
+
+### Example P — an approximate start never anchors; confirming it as exact promotes it (D-19)
+
+Baseline: the four-start BASE history (`docs/LIFECYCLE-EXAMPLES.md` §2). The
+user answers the recovery question "No, it started earlier" with an
+**approximate** date: bleeding with menstrual classification on 2026-09-14,
+09-15, 09-16, carrying `menstrualStartApprox: true` on 2026-09-14 and no exact
+start assertion.
+
+- The approximate start is retained and displayed ("start recorded as
+  approximate — around 2026-09-14") but never collected: eligible starts
+  remain the four baseline starts; intervals remain [28, 28, 28]; the estimate
+  remains anchored at 2026-08-24 — window 2026-09-21 to 2026-09-21, centre
+  2026-09-21 — and durations remain [4, 4, 3, 4].
+- The approximate date is never silently converted to an exact one. When the
+  user later confirms the exact date ("I now know it started on 2026-09-14"),
+  the approximate assertion is replaced by an exact start assertion — an
+  explicit correction. Eligible starts become five; intervals [28, 28, 28, 21];
+  the estimate recomputes exactly as in lifecycle example LC-16: mean 26.25 →
+  26; range 21–28; anchor 2026-09-14; window 2026-10-05 to 2026-10-12, centre
+  2026-10-10.
+- An approximate assertion never overwrites an existing exact one, and an
+  exact answer that would conflict with another record is flagged for
+  clarification, never silently written (`docs/VALIDATION-SPEC.md` §6).
+
 ## 8. Explainability
 
 Every estimate carries:
 
 - A one-sentence basis: "Estimated between X and Y, based on your last N recorded
   cycles (L–U days)."
-- A disclosure listing the contributing intervals and their start dates.
+- A disclosure listing the contributing intervals and their start dates. When an
+  estimate is displayed alongside an end-only observation, this disclosure makes
+  explicit that the estimate derives from the user's recorded start-to-start
+  history, not from the end-only event (§5.8).
 - The statement that estimates are not certain and never become records.
 
 ## 9. Purity and determinism requirements
