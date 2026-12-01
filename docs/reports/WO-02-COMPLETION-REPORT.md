@@ -233,18 +233,18 @@ findings and their proposed dispositions:
 
 ## 9. Git commits and remote branch state
 
-Six commits on `progress` (baseline `f798030`, each a coherent unit of work):
+Eight commits on `progress` (baseline `f798030`, each a coherent unit of work):
 
 | Commit | Subject |
 |---|---|
-| (see `git log`) | WO-02 WP0: engineering readiness — unit-test runner, test tsconfig, engines, Playwright tightening (O-05) |
-| | WO-02 WP1: date and domain primitives — LocalDate, types, validation, observations |
-| | WO-02 WP2: boundary association and conflict handling |
-| | WO-02 WP3: calculation engine — D-02 statistics, estimate, window status, cycle facade |
-| | WO-02 WP4: reminder and boundary-question derivation |
-| | WO-02 WP5: comprehensive test coverage — LC/BC examples, matrix, timezones, immutability |
-| | WO-02 WP5 follow-up: window-local rename and full verification evidence |
-| | WO-02 documentation alignment and this completion report |
+| `355a1ca` | WO-02 WP0: engineering readiness — unit-test runner, test tsconfig, engines, Playwright tightening (O-05) |
+| `ec4d440` | WO-02 WP1: date and domain primitives — LocalDate, types, validation, observations |
+| `2535ec8` | WO-02 WP2: boundary association and conflict handling |
+| `70a4c5c` | WO-02 WP3: calculation engine — D-02 statistics, estimate, window status, cycle facade |
+| `52f7b7e` | WO-02 WP4: reminder and boundary-question derivation |
+| `118d376` | WO-02 WP5: comprehensive test coverage — LC/BC examples, matrix, timezones, immutability |
+| `c46809f` | WO-02 WP5 follow-up: window-local rename and full verification evidence |
+| `77138ae` | WO-02 documentation alignment, independent review evidence and completion report |
 
 No force-push, no history rewrite, no branch creation or deletion, no
 settings change. `main` was not modified (it remains at `f798030`). The
