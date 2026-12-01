@@ -30,7 +30,7 @@ relationship-conflict rules for recovered or corrected boundaries
 ## 2. Core principle (D-05)
 
 > **Bleeding is an observation. Menstruation is a classification. They are not
-interchangeable.**
+> interchangeable.**
 
 The model must distinguish four record kinds:
 
@@ -645,8 +645,8 @@ reminder path — extend this table with full record sets, derivation results,
 eligibility statements, user-visible behaviour and reminder applicability; the
 twenty-four WO-01C boundary-confirmation examples (BC-01…BC-24) — one per
 required scenario of WO-01C §12 — extend it with the confirmation-question
-lifecycles, precision handling, conflict handling and the end-only historical-estimate
-behaviour; see `docs/LIFECYCLE-EXAMPLES.md`.
+lifecycles, precision handling, conflict handling and the end-only
+historical-estimate behaviour; see `docs/LIFECYCLE-EXAMPLES.md`.
 
 ## 8. Corrections and deletion
 
