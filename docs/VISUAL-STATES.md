@@ -2,9 +2,9 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/VISUAL-STATES.md
-**Stage:** A (WO-01B, work package 3) — specification and visual-state definition only; this document does not authorize changing application source
-**Status:** Stage A specification; awaiting product-owner acceptance
-**Governing decisions:** D-17 (approved in WO-01B); D-06, D-05 (WO-01); D-13, D-14 (WO-01A); D-15 (WO-01B); preservation contract: `docs/HANDOFF.md` §5
+**Stage:** A (WO-01B work package 3, extended by WO-01C) — specification and visual-state definition only; this document does not authorize changing application source
+**Status:** Stage A specification with the WO-01C question-surface and approximate-boundary display rules applied; awaiting product-owner acceptance
+**Governing decisions:** D-17 (approved in WO-01B); D-06, D-05 (WO-01); D-13, D-14 (WO-01A); D-15 (WO-01B); D-19, D-21, D-22, D-25 (proposed in WO-01C, awaiting owner acceptance); preservation contract: `docs/HANDOFF.md` §5
 
 ---
 
@@ -12,8 +12,10 @@
 
 The future interface must make different bleeding and menstrual states visually
 distinguishable. This document defines how the **existing** design system
-should communicate those states. It is a specification of visual meaning, not a
-redesign: the visual identity, palette, typography, layout and calendar
+should communicate those states, and — since WO-01C — how the
+boundary-confirmation questions (`docs/REMINDER-SPEC.md` §3) should be
+presented. It is a specification of visual meaning and interaction surfaces,
+not a redesign: the visual identity, palette, typography, layout and calendar
 structure of the approved baseline are preserved (D-06), and no application
 source, stylesheet or asset changes are authorized by this document.
 
@@ -32,6 +34,14 @@ A user must be able to distinguish, at a glance, the five record states below
 
 Journal-only days carry no bleeding marker. Missing days show nothing at all —
 they are never visually filled, dotted or otherwise fabricated.
+
+**Boundary precision is a label qualifier, not a sixth marker (D-19, WO-01C).**
+An approximate start or end reuses the marker family of its record state
+(incomplete observation or open period) with a distinct accessible label:
+"start recorded as approximate — around {date}" / "end recorded as
+approximate — around {date}". No new calendar marker shape is introduced
+(§3.5 density limits are preserved); the precision is always visible and
+stated in the date detail panel, and never conveyed by colour alone.
 
 Pending and conflicted boundary assertions (D-14) follow the record state of
 their day and are additionally surfaced in the date detail panel as
@@ -106,7 +116,53 @@ from both completed periods and the active open-period marker:
   marker slot and everything else is available in the date detail panel —
   cells are never crowded with multiple markers.
 
-## 4. Proposed marker direction (for owner review — decision O-06)
+## 4. Confirmation-question surfaces and approximate-boundary display (WO-01C)
+
+The boundary-confirmation questions of `docs/REMINDER-SPEC.md` §3 are part of
+the product's calm, non-intrusive character. Their presentation rules (D-21,
+D-22, D-25 — proposed):
+
+- **Inline, not modal.** Questions render as calm, dismissible inline cards or
+  panels (in the log flow for at-entry questions, in the Today view for
+  follow-ups and backstops, in the record detail for recovery actions). The
+  at-entry start question may accompany a save flow as an optional step, but
+  **never blocks saving** — an unanswered question never prevents the
+  observation from being recorded. Excessive modal dialogs are avoided; a
+  modal is acceptable only where the existing baseline already uses one for
+  the same interaction, and never for a mere follow-up.
+- **One question at a time.** Each surface presents at most one boundary
+  question, in the priority order of `docs/REMINDER-SPEC.md` §3.4 (conflict
+  resolution > start question > end question > catch-up). No stacked
+  question queues.
+- **Keyboard accessible.** Every answer option is a real focusable control;
+  the card is reachable and operable by keyboard alone; dismissing moves focus
+  back to the invoking flow (the save button, the day cell, the Today view)
+  rather than dropping it.
+- **Clear accessible labels.** Each option carries its full meaning
+  programmatically (for example, "Yes, it started today", "No, it started
+  earlier", "I'm not sure") — never colour-only or icon-only options; the
+  question text is exposed as the card's accessible name.
+- **Skippable and calm.** A visible dismiss/skip control ("Not now" or
+  equivalent) is always present; no countdown, no urgency colour, no sound, no
+  animation is required to notice or act on a question. Under
+  `prefers-reduced-motion` any question-related motion is disabled (the
+  optional open-period pulse of §3.2 already follows this rule).
+- **No badges, no nagging.** Unresolved optional questions never produce a
+  persistent notification badge, a dot on navigation, or any persistent
+  status indicator — presence of a question is communicated only by the calm
+  card itself, which disappears when dismissed (D-25).
+- **Date-entry support (recovery and end questions).** Where an answer asks
+  for a date (exact or approximate), the surface offers: a date entry (exact),
+  an explicit "approximate" choice alongside the date, and "I don't
+  remember". The approximate choice is visually and semantically distinct
+  (labelled "around {date}"), so the user always knows which precision they
+  are asserting (`docs/VALIDATION-SPEC.md` §3).
+- **Conflict presentation.** Conflict-resolution prompts use the same calm
+  card treatment with plain language, stating that both records are kept and
+  nothing has been changed; they never use warning colours or error styling
+  (`docs/VALIDATION-SPEC.md` §6).
+
+## 5. Proposed marker direction (for owner review — decision O-06)
 
 A concrete direction within the existing token set (`src/styles/tokens.css`;
 no new palette, no new fonts, no new assets are authorized now):
@@ -130,7 +186,7 @@ no new palette, no new fonts, no new assets are authorized now):
   `docs/DECISIONS.md`). This section proposes the direction; it changes
   nothing now.
 
-## 5. Accessibility requirements
+## 6. Accessibility requirements
 
 - **Never colour alone.** Every state is conveyed by a combination of shape
   (or icon/pattern) and an accessible text label; colour is reinforcement
@@ -153,7 +209,7 @@ no new palette, no new fonts, no new assets are authorized now):
 - **Objective.** WCAG 2.2 AA remains the target (a target, not a verified
   result; verification is planned at the interface stage).
 
-## 6. Calendar constraints preserved (D-06)
+## 7. Calendar constraints preserved (D-06)
 
 - No calendar-wide redesign; the approved visual baseline and information
   architecture are untouched.
@@ -165,21 +221,25 @@ no new palette, no new fonts, no new assets are authorized now):
   (`docs/HANDOFF.md` §5) remain binding; material visible changes require
   prior owner approval.
 
-## 7. Non-goals
+## 8. Non-goals
 
 - No UI implementation, stylesheet change, or visual redesign is authorized by
   this document; no new artwork or asset files are created.
 - No colour-only distinctions; no animation required for meaning; no
   flashing; no marker that obscures dates or other indicators.
+- No modal-only question flows, no blocking saves, no badges or urgency
+  treatments for optional questions, and no question content on lock-screen
+  notifications (§4; `docs/REMINDER-SPEC.md` §7).
 - No change to the estimate window's visual treatment beyond existing
   decisions (estimates stay visually and semantically labelled as estimates).
 
-## 8. Traceability
+## 9. Traceability
 
-- Record states and lifecycle: `docs/DOMAIN-MODEL.md` §2, §3.6, §5.1.
-- Reminder behaviour that motivates the open-period state:
-  `docs/REMINDER-SPEC.md` §3.2.
+- Record states, lifecycle and boundary precision: `docs/DOMAIN-MODEL.md` §2,
+  §3.6, §3.7, §5.1.
+- Reminder behaviour and confirmation questions that motivate the open-period
+  state and the question surfaces: `docs/REMINDER-SPEC.md` §3–§4.
 - Preservation contract and design tokens: `docs/HANDOFF.md` §5,
   `src/styles/tokens.css`, `docs/ASSETS.md` §1.
-- Planned tests: `docs/TEST-PLAN.md` (UI cases, including the new visual-state
-  cases).
+- Planned tests: `docs/TEST-PLAN.md` (UI cases, including the visual-state and
+  question-surface cases).
