@@ -36,8 +36,8 @@ function expectAbsent(path, description) {
 // Required and forbidden files
 // ---------------------------------------------------------------------------
 
-// WO-01 §8 deliverables plus the WO-01A, WO-01B, WO-01C and WO-01C-A
-// additions.
+// WO-01 §8 deliverables plus the WO-01A, WO-01B, WO-01C, WO-01C-A and
+// WO-01D additions.
 const required = [
   'README.md',
   'docs/README.md',
@@ -66,6 +66,7 @@ const required = [
   'docs/reports/WO-01B-COMPLETION-REPORT.md',
   'docs/reports/WO-01C-COMPLETION-REPORT.md',
   'docs/reports/WO-01C-A-COMPLETION-REPORT.md',
+  'docs/reports/WO-01D-COMPLETION-REPORT.md',
 ];
 for (const path of required) expectFile(path, 'required deliverable');
 
@@ -96,6 +97,13 @@ const screenshots = [
   'tablet-820-today.png',
 ];
 for (const s of screenshots) requiredAssets.push(`docs/screenshots/${s}`);
+// Repository presentation artwork added in WO-01D (see docs/ASSETS.md §3).
+const artwork = [
+  'docs/assets/gekkabijin-hero.svg',
+  'docs/assets/gekkabijin-emblem.svg',
+  'docs/assets/gekkabijin-social-preview.png',
+];
+for (const a of artwork) requiredAssets.push(a);
 for (const path of requiredAssets) expectFile(path, 'asset file (see docs/ASSETS.md)');
 
 // ---------------------------------------------------------------------------
@@ -244,6 +252,7 @@ expectContains(log, 'D-05 clarification', 'PROGRESS-LOG.md');
 expectContains(log, 'WO-01A', 'PROGRESS-LOG.md WO-01A entry');
 expectContains(log, 'WO-01B', 'PROGRESS-LOG.md WO-01B entry');
 expectContains(log, 'WO-01C', 'PROGRESS-LOG.md WO-01C entry');
+expectContains(log, 'WO-01D', 'PROGRESS-LOG.md WO-01D entry');
 
 // ---------------------------------------------------------------------------
 // WO-01B behaviour specifications: key rules of each document

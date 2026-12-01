@@ -192,3 +192,37 @@ evidence lives in stage reports under `docs/reports/`.
   (1119 checks, up from 1091; CC-21 added to the test plan). No application
   source was touched; `main` was not modified; D-19…D-25 remain proposed
   pending owner acceptance.
+
+## 2026-12-01 — WO-01D: Stage A acceptance, publication, README refresh and artwork
+
+- The product owner formally accepted WO-01 Stage A, including the WO-01A,
+  WO-01B, WO-01C and WO-01C-A corrections and completion work, and the
+  decisions D-19…D-25 (work order WO-01D §1). No implementation stage was
+  authorised: Stage B remains locked pending its own work order.
+- The accepted 20-commit `progress` history was verified (exactly 20 ahead
+  of `main`, 0 behind, clean tree, all work-order commits present) and
+  published to `main` by fast-forward only — `main` advanced from
+  `cf8435d` to the accepted `progress` tip `b40adfa` with no merge commit,
+  no squash, no history rewrite and no branch changes.
+- The public README was refreshed on `progress`: hero and identity artwork,
+  the real five-section screenshots, an honest current-status table
+  (prototype / accepted-but-unimplemented specifications / not started), and
+  verified development commands. All claims are checked against the actual
+  application and the accepted specifications.
+- Original repository presentation artwork was added under `docs/assets/`
+  (hero banner, identity emblem, social preview) — drawn entirely from the
+  project design tokens and botanical motifs, all text baked into vector
+  paths, no third-party material, no external dependencies. Provenance is
+  inventoried in `docs/ASSETS.md` §3.
+- Documentation directly affected by these events was updated: the
+  documentation index, the handoff guide, this roadmap's statuses, the asset
+  inventory and the documentation checker's deliverables list. The decision
+  register still records D-19…D-25 as "Proposed (WO-01C)"; the owner's
+  WO-01D acceptance statement is recorded here and in the WO-01D completion
+  report, and flipping the register statuses is left as an explicit
+  owner-directed follow-up recommendation.
+- Verification was re-run fresh after the changes (install with the
+  existing lockfile, typecheck, production build, Playwright e2e, both
+  specification checkers, artwork and link checks); exact commands and
+  results are recorded in
+  `docs/reports/WO-01D-COMPLETION-REPORT.md`.

@@ -1,12 +1,13 @@
 # Gekkabijin — Development Guide and Implementation Handoff
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
-**Document:** docs/HANDOFF.md (WO-01C-A edition)
+**Document:** docs/HANDOFF.md (WO-01D edition)
 **Current state:** Stage A specification work (with the WO-01A audit
 corrections, the WO-01B observation-lifecycle rules, the WO-01C
-boundary-confirmation rules and the WO-01C-A BC-19 conflict-state correction
-applied) on branch `progress`, awaiting product-owner acceptance. No
-implementation stage has begun.
+boundary-confirmation rules and the WO-01C-A BC-19 conflict-state correction)
+has been **accepted by the product owner and published to `main`**
+(WO-01D, 2026-12-01); the WO-01D README refresh and repository artwork are on
+`progress` pending owner review. No implementation stage has begun.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -70,6 +71,16 @@ specifications and remain in force.
    recalculation; the domain, validation and calculation specifications and
    the checker (`scripts/verify-spec-examples.mjs`, CC-21 invariants) now
    agree on the unresolved and resolved states.
+10. **WO-01D** recorded the owner's formal acceptance of Stage A (including
+    the WO-01A, WO-01B, WO-01C and WO-01C-A corrections and decisions
+    D-19…D-25), fast-forwarded the accepted 20-commit `progress` history to
+    `main` (publication only — no implementation, no behaviour change),
+    refreshed the public README with real screenshots, and added the original
+    repository presentation artwork (`docs/assets/`: hero, emblem, social
+    preview) drawn from the preserved visual identity. The README and
+    artwork remain on `progress` pending owner review; the decision register
+    still records D-19…D-25 as proposed pending an owner-directed register
+    update (see the WO-01D completion report).
 
 ## 2. Repository and workflow (D-09)
 
@@ -184,6 +195,10 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 - No unit-test runner wired; no engines field.
 
 ## 8. Recommended next stage (requires a new work order)
+
+Stage A is accepted and published; the README/artwork refresh of WO-01D is on
+`progress` awaiting owner review. Implementation still requires its own work
+order.
 
 **Stage B — domain implementation:** the pure calculation engine of
 `docs/CALCULATION-SPEC.md` with table-driven unit tests for every case in

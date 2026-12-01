@@ -13,17 +13,19 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 |---|---|
 | Verified UI/UX baseline in Git (`main`): five sections, design system, demo data, e2e suite | Completed |
 | Baseline checks reproduced (typecheck, build, 12/12 e2e, lockfile integrity) | Completed |
-| Stage A specifications: architecture, domain model, calculation, validation, test plan, decisions, handoff | Completed (branch `progress`, awaiting acceptance) |
-| WO-01A audit corrections: three-state classification, assertion eligibility gating, public README, restored assets, documentation index | Completed (branch `progress`, awaiting acceptance) |
-| WO-01B observation lifecycle: lifecycle states and eligibility matrix, reminder lifecycle, visual states, health-context guidance, twenty validated lifecycle examples | Completed (branch `progress`, awaiting acceptance) |
-| WO-01C boundary confirmation: boundary precision (exact / approximate / unknown / not-yet-confirmed), confirmation and recovery question lifecycles, interaction-state model, relationship-conflict rules, end-only historical estimate, twenty-four validated boundary-confirmation examples | Completed (branch `progress`, awaiting acceptance; decisions D-19…D-25 proposed) |
+| Stage A specifications: architecture, domain model, calculation, validation, test plan, decisions, handoff | Completed — accepted by the owner (WO-01D, 2026-12-01) and published on `main` |
+| WO-01A audit corrections: three-state classification, assertion eligibility gating, public README, restored assets, documentation index | Completed — accepted by the owner (WO-01D) and published on `main` |
+| WO-01B observation lifecycle: lifecycle states and eligibility matrix, reminder lifecycle, visual states, health-context guidance, twenty validated lifecycle examples | Completed — accepted by the owner (WO-01D) and published on `main` |
+| WO-01C boundary confirmation: boundary precision (exact / approximate / unknown / not-yet-confirmed), confirmation and recovery question lifecycles, interaction-state model, relationship-conflict rules, end-only historical estimate, twenty-four validated boundary-confirmation examples | Completed — accepted with decisions D-19…D-25 (WO-01D, 2026-12-01) and published on `main` |
+| WO-01C-A BC-19 conflict-state correction | Completed — accepted by the owner (WO-01D) and published on `main` |
+| WO-01D acceptance and publication: Stage A fast-forward to `main`, README refresh with screenshots, original repository artwork | Completed — publication accepted; README/artwork on `progress` pending owner review |
 | Future-plan folder (this folder) | Completed |
 
 ## 2. Current approved implementation stages (each begins only via a work order)
 
 | Stage | Content | Status |
 |---|---|---|
-| Stage B — Domain implementation | Pure calculation engine, validating `LocalDate`, table-driven unit tests | **Awaiting owner approval of Stage A + next work order** |
+| Stage B — Domain implementation | Pure calculation engine, validating `LocalDate`, table-driven unit tests | **Stage A accepted (WO-01D, 2026-12-01); awaiting the next work order** |
 | Stage C — Persistence | IndexedDB repository, versioned schema, migrations, failure states | Not started (spec: `docs/ARCHITECTURE.md` §5) |
 | Stage D — Interface connection | Screens read domain selectors; demo constants removed; history integration (D-07) | Not started |
 | Stage E — Export, import, deletion | Local, validated, atomic, recoverable (see `docs/VALIDATION-SPEC.md` §5) | Not started |
