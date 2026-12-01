@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/TEST-PLAN.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no tests are implemented or run by this document beyond the checks recorded in §2, §2b and §2c
-**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no tests are implemented or run by this document beyond the checks recorded in §2, §2b, §2c and §2d
+**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); awaiting product-owner acceptance
 
 ---
 
@@ -99,6 +99,32 @@ health-guidance requirements have been implemented, because WO-01B authorizes
 specification work only. No real-device, screen-reader or cross-browser
 testing was performed.
 
+## 2d. WO-01C checks actually run after the boundary-confirmation work (2026-12-01)
+
+Environment: Node v24.22.3, npm 11.19.1, git 2.47.3, Linux; Playwright 1.65.1
+with Chromium headless shell (build v1255). All commands were run in the
+repository after the WO-01C specifications, examples and checker extensions
+were applied; none of the results below are carried over from §2, §2b or §2c.
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency install | `npm ci` | Exit 0; lockfile SHA-256 unchanged (`d8494559…b625`) |
+| TypeScript | `npm run typecheck` | Exit 0, no diagnostics |
+| Production build | `npm run build` | Exit 0 (clean `dist/`); 612 KB; JS 193.84 kB (60.32 gzip); CSS 31.26 kB (6.18 gzip) — identical to the recorded baseline sizes |
+| E2E suite | `npm run test:e2e` | **12 / 12 passed** (6 cases × desktop/mobile Chromium; includes axe zero-violation checks and the zero-external-request check) — regression evidence that the application source remains unchanged |
+| Spec arithmetic, schema, eligibility, lifecycle, reminders, precision, questions and conflicts | `node scripts/verify-spec-examples.mjs` | **1091 / 1091 checks passed** — worked examples A–P (including the WO-01C Examples O and P), domain-schema validation including `medicationContext` and the boundary-precision fields, the eight WO-01A eligibility rules, the eligibility-matrix baseline, the twenty lifecycle examples, the eight interaction situations, the twenty-four boundary-confirmation examples (BC-01…BC-24) with the question pacing rules P1–P4, the conflict rules and the notification-independence assertions, calendar sanity |
+| Documentation consistency | `node scripts/verify-docs.mjs` | All checks passed — 26 required documents (including the WO-01C completion report), 18 asset files and 20 living documents verified (content, links, terminology, decision IDs D-01…D-25, open item O-07, twenty LC and twenty-four BC example headers, placeholder scan) |
+| Git scope review | `git diff --name-only 5f07e35 <work-order tip>` | Only files under `docs/` and the two documentation checkers under `scripts/` changed; no file under `src/`, `tests/` or `public/`, and no `package.json`, `package-lock.json`, `LICENSE`, `index.html` or build/test configuration file was modified |
+
+Limits stated honestly: single e2e run (retries: 0); mobile projects ran in
+desktop Chromium with a mobile viewport, not on a real device; no screen-reader
+pass; the network check covers development-navigation only. Specification
+checks verify the **specifications** (schema, eligibility, examples, question
+derivation, conflict rules) through the checkers' executable mirror of them;
+they are not evidence that questions, precision fields or conflict handling
+are implemented — WO-01C authorizes no implementation. Not performed: no
+real-device, screen-reader, cross-browser or notification-channel testing.
+
 ## 3. Domain and data integrity (Planned — Stage B+)
 
 | ID | Case | Spec |
@@ -123,6 +149,10 @@ testing was performed.
 | DI-18 | Invalid classification values (`true`, `false`, `sp`, free text) and malformed records rejected without coercion | VAL §3 |
 | DI-19 | Lifecycle-state derivation matches DOMAIN-MODEL §3.6 (A/B/C/D per episode, from that episode's own assertions; never stored) | DOM §3.6, §5.2 |
 | DI-20 | Pairing rule: an eligible end closes the most recent unconsumed eligible start; a start-only period followed by a completed period is never mis-paired | DOM §4.2, LIFECYC LC-10 |
+| DI-21 | Boundary-precision schema: `menstrualStartApprox`/`menstrualEndApprox` accepted only as `true`; exact + approximate of the same boundary rejected `BOUNDARY_PRECISION_CONFLICT`; different boundaries coexist | VAL §3, LIFECYC BC-16 |
+| DI-22 | Recovery answers validated: a date after the recording date rejected `START_AFTER_OBSERVATION`; the same date resolves to the started-today path only after confirmation | VAL §3, LIFECYC BC-17 |
+| DI-23 | Approximate assertions never enter any calculation: eligible starts/ends, intervals, durations, estimate, cycle day all unchanged by an approximate boundary | DOM §3.7, CALC §3, LIFECYC BC-03/BC-15 |
+| DI-24 | Relationship conflicts: overlapping completed periods and recovered starts inside periods retained and flagged, excluded from durations and affected intervals; ambiguous ends held inert; two open periods never auto-closed | VAL §6, LIFECYC BC-18…BC-21 |
 
 ## 3b. Lifecycle, reminder and guidance cases (Planned — staged; specification verified now by `scripts/verify-spec-examples.mjs`)
 
@@ -164,11 +194,53 @@ re-verify them in the application.
 | RM-08 | No reminder path performs network requests, stores records, or writes boundary assertions | REM §2, DOM §8 |
 | RM-09 | Reminder content and keys never appear in URLs, logs or crash reports | REM §5, D-07/P-05 |
 | RM-10 | Follow-up timing uses local calendar arithmetic; travel and DST never shift a due date | REM §5, CALC §2.3 |
+| RM-11 | Boundary-question derivation is a pure function of (records, interaction state, event date); no notification-permission input; identical in-app behaviour with notifications never enabled | REM §2, §3.4, LIFECYC BC-23 |
+| RM-12 | Presentation counting is shared across channels (event card, catch-up, notification mirror); caps cannot be evaded by switching surfaces; reopening after missed events presents due questions once, in chronological order | REM §3.4, §5–6, LIFECYC BC-24 |
+| RM-13 | Interaction answers (continuing, unsure, I don't remember, started earlier) are stored in the interaction store only; records, classifications and assertions bit-identical after every answer | REM §5, DOM §5.2, LIFECYC BC-10/BC-11/BC-04 |
+| RM-14 | Question and follow-up content never in URLs, logs or crash reports; default notification content is the application name alone; no badges or sounds for unresolved optional questions | REM §7, D-07/P-05, D-25 |
 | HG-01 | The medication question is optional, dismissible, separate from classification, and never required to save an observation | HEALTH §2 |
 | HG-02 | `medicationContext` accepted only as a string ≤ 300 characters; over-limit and non-string values rejected, never truncated | VAL §3, HEALTH §3 |
 | HG-03 | The field and question never appear in URLs, analytics, telemetry, or any network request (zero-external-request check extended to their flows) | HEALTH §3, PV-02/03 |
 | HG-04 | All user-facing guidance wording (question, options, labels, signposting) passes an appropriate medical-language review before implementation or release — an acceptance precondition, recorded per release | HEALTH §5 |
 | HG-05 | No causal, diagnostic, normal/abnormal or reassurance language anywhere in product copy | HEALTH §4 |
+
+## 3c. Boundary-confirmation cases (Planned — staged; specification verified now by `scripts/verify-spec-examples.mjs`)
+
+The twenty-four boundary-confirmation examples (WO-01C §12) are specified with
+full record sets and interaction answers in `docs/LIFECYCLE-EXAMPLES.md` §4
+and are already verified at the specification level by the checker (schema,
+derivations, question eligibility, pacing rules, conflict rules). The rows
+below are the future implementation tests that will re-verify them in the
+application.
+
+| ID | Case | Spec |
+|---|---|---|
+| BC-01 | Start question at a recording event; "Yes, it started today" creates exactly one exact start assertion; saving never blocked; question suppressed for the period | REM §3.1, LIFECYC BC-01 |
+| BC-02 | "No, it started earlier" + exact date: pending assertion, then LC-16 derivations; end-question pacing from the recovered start | REM §3.2, LIFECYC BC-02 |
+| BC-03 | "No, it started earlier" + approximate date: approximate assertion retained and displayed, never numeric; end-only catch-up content | DOM §3.7, LIFECYC BC-03 |
+| BC-04 | "I don't remember": nothing created; recovery permanently suppressed; catch-up must not re-invite a start date | REM §3.2, LIFECYC BC-04 |
+| BC-05 | "I'm not sure": exactly one retry at the next eligible journal event, then suppressed; records bit-identical | REM §3.1, LIFECYC BC-05 |
+| BC-06 | Continuation day of a known-open period: no start question; a two-day gap re-arms it | REM §3.1, LIFECYC BC-06 |
+| BC-07 | A date already carrying a start assertion never re-asks; a same-date create is rejected `DUPLICATE_DATE`; an edit re-asks nothing | VAL §4, LIFECYC BC-07 |
+| BC-08 | Three-day initial threshold (P1): a single date comparison per event; pure calendar arithmetic | REM §3.3.1, LIFECYC BC-08 |
+| BC-09 | "Yes, today is the last day" closes the period; duration enters statistics; end question never asked again for the completed period | REM §3.3, LIFECYC BC-09 |
+| BC-10 | "No, my period is continuing": no assertion; next enquiry ≥ answer + 2 at a new event; never at the very next entry | REM §3.3 P2, LIFECYC BC-10 |
+| BC-11 | "I'm not sure" on the end question: distinct interaction state, identical pacing | REM §3.3, LIFECYC BC-11 |
+| BC-12 | Three-presentation cap (P3) per period per epoch and per lifetime; the record stays open and the start stays a valid anchor | REM §3.3 P3, LIFECYC BC-12 |
+| BC-13 | Unknown-start pacing: from the episode's first recorded day + 3, requiring two recorded menstrual days; a single-day observation gets the calmer catch-up | REM §3.3 P1, LIFECYC BC-13 |
+| BC-14 | End-only records receive the recovery question, never the end question | REM §3.3/§4.3, LIFECYC BC-14 |
+| BC-15 | Approximate boundary promoted to exact by explicit confirmation: derivations recompute (Example P); the downgrade is refused | DOM §3.7, LIFECYC BC-15 |
+| BC-16 | `BOUNDARY_PRECISION_CONFLICT` and the approximate-flag type rule; different boundaries coexist | VAL §3, LIFECYC BC-16 |
+| BC-17 | `START_AFTER_OBSERVATION`; the same-date resolution to "started today" after confirmation | VAL §3, LIFECYC BC-17 |
+| BC-18 | Recovered end creating overlapping completed periods: both flagged, both excluded from durations; flagged intervals excluded from the estimate window; P4 suppression | VAL §6, LIFECYC BC-18 |
+| BC-19 | Recovered start strictly inside a completed period: retained, flagged, excluded; original start never moved or deleted | VAL §6, LIFECYC BC-19 |
+| BC-20 | New start while a previous period remains open: resolution opportunity once; never auto-closed; LC-09 derivations | REM §6, LIFECYC BC-20 |
+| BC-21 | Ambiguous end association: `ASSOCIATION_AMBIGUOUS`, held calculation-inert, clarification prompt; P4 for both candidate periods | VAL §6, LIFECYC BC-21 |
+| BC-22 | End-only observation over six full historical cycles: estimate bit-identical; basis names the historical starts, never the end | CALC §5.8, LIFECYC BC-22 |
+| BC-23 | Notification independence: no permission parameter in any derivation; identical in-app questions; default notification content is the app name alone | REM §7, LIFECYC BC-23 |
+| BC-24 | Reopening after missed events: one presentation, chronological; an edit begins a new epoch that re-arms pacing while preserving the lifetime cap | REM §6, LIFECYC BC-24 |
+| IN-01 | The eight interaction situations map to exactly one stored interaction state each; the priority order (conflict > start > end > catch-up) holds at every journal event | REM §5, LIFECYC §4 (situations) |
+| IN-02 | Epoch rules: an edit that changes a boundary value re-arms pacing and grants at most one backstop while preserving the lifetime cap | REM §6, LIFECYC BC-24 |
 
 ## 4. Calculation correctness (Planned — Stage B+)
 
@@ -186,11 +258,14 @@ re-verify them in the application.
 | CC-10 | Non-menstrual bleeding excluded from **every** menstrual calculation (interval, cycle-day, durations, statistics, estimate) | DOM §5 |
 | CC-11 | Estimate anchored to the most recent eligible start, independent of array order | CALC §5.5, §9 |
 | CC-12 | Below three intervals: no estimate, calm insufficient state | CALC §7-J |
-| CC-13 | All worked examples A–N reproduced by unit tests mirroring `scripts/verify-spec-examples.mjs` | CALC §7 |
+| CC-13 | All worked examples A–P reproduced by unit tests mirroring `scripts/verify-spec-examples.mjs` | CALC §7 |
 | CC-14 | Eligibility gate: only start assertions on menstrual-classified observations are collected; correcting or removing an eligible observation recomputes intervals, estimates and durations | CALC §3–4, §7-K |
 | CC-15 | Open periods (start only) anchor intervals, cycle day and estimates while remaining excluded from duration statistics | CALC §3, §7-L, DOM §3.6 C |
 | CC-16 | End-only observations never anchor; their end date never manufactures an interval, start or duration | CALC §3, §7-M, DOM §3.6 B |
 | CC-17 | Pairing: an end closes the most recent unconsumed start; completed-period formation recomputes duration statistics only | DOM §4.2, §7-N |
+| CC-18 | Approximate boundaries never widen, shift or otherwise influence a numeric estimate; only exact assertions are collected | CALC §3–4, §7-P, DOM §3.7 |
+| CC-19 | The end-only historical estimate: bit-identical before and after an end-only observation over sufficient history; anchored at the most recent eligible start | CALC §5.8, §7-O |
+| CC-20 | Flagged (conflicted) periods: durations excluded and the intervals anchored at flagged starts excluded from the estimate window; the estimate recomputes from unflagged starts | VAL §6, LIFECYC BC-18/BC-19 |
 
 ## 5. Date and time behaviour (Planned — Stage B+)
 
@@ -233,6 +308,9 @@ Viewports: 320, 390, 820 (tablet), 1280–1440 (desktop).
 | UI-14 | At most one primary marker per day cell; no overflow, cell growth or unreadable day numbers at any supported viewport | VISUAL §3.5, §6, D-06 |
 | UI-15 | Day-cell states are announced concisely to screen readers (date + state, stable order); the open-period meaning is perceivable non-visually | VISUAL §5 |
 | UI-16 | Day cells are keyboard-focusable; the state is conveyed on focus; the legend is reachable | VISUAL §5 |
+| UI-17 | Question surfaces are inline and dismissible, never modal for a follow-up, never blocking a save; one question at a time in the priority order; full answer labels; visible skip control; no badges or dots on navigation | VISUAL §4, REM §3.4 |
+| UI-18 | Approximate boundaries display an explicit qualifier ("start recorded as approximate — around {date}"), never rendered as an exact date; the date detail panel states the precision | VISUAL §2, DOM §3.7 |
+| UI-19 | Conflict-resolution prompts use the calm card treatment with plain language, no warning colours or error styling; both records visibly kept; affected statistics visibly excluded | VISUAL §4, VAL §6 |
 
 ## 7. Privacy and PWA (Planned — staged)
 
@@ -268,9 +346,12 @@ These are recommendations for the next work order, not silent changes.
 - Domain cases ← `docs/DOMAIN-MODEL.md`; calculation cases ←
   `docs/CALCULATION-SPEC.md`; validation cases ← `docs/VALIDATION-SPEC.md`;
   lifecycle, reminder and guidance cases ← `docs/LIFECYCLE-EXAMPLES.md`,
-  `docs/REMINDER-SPEC.md`, `docs/HEALTH-GUIDANCE.md`; visual-state cases ←
-  `docs/VISUAL-STATES.md`; interface rules ← WO-01 D-06/D-07 and
-  `docs/ARCHITECTURE.md` §7.
+  `docs/REMINDER-SPEC.md`, `docs/HEALTH-GUIDANCE.md`; boundary-confirmation
+  and interaction cases ← `docs/LIFECYCLE-EXAMPLES.md` §4,
+  `docs/REMINDER-SPEC.md` §3–§7, `docs/VALIDATION-SPEC.md` §6; visual-state
+  and question-surface cases ← `docs/VISUAL-STATES.md`; interface rules ←
+  WO-01 D-06/D-07 and `docs/ARCHITECTURE.md` §7.
 - Verification of the baseline numbers in §2: `docs/reports/WO-01-VERIFICATION-EVIDENCE.md`.
 - Verification of the WO-01A corrections in §2b: `docs/reports/WO-01A-COMPLETION-REPORT.md`.
 - Verification of the WO-01B corrections in §2c: `docs/reports/WO-01B-COMPLETION-REPORT.md`.
+- Verification of the WO-01C work in §2d: `docs/reports/WO-01C-COMPLETION-REPORT.md`.

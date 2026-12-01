@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ARCHITECTURE.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
+**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); awaiting product-owner acceptance
 **Precedence:** The work orders govern. Where earlier reports or proposals conflict with the approved decisions, the decisions (`docs/DECISIONS.md`) win.
 
 ---
@@ -100,7 +100,7 @@ re-run after them and the fresh results are recorded in
 | `src/styles/global.css`, `src/styles/components.css` | Global and component styles | **Preserve**; only the D-06 compact-calendar correction may touch them |
 | `public/manifest.webmanifest`, `public/icons/` | PWA metadata and icons | **Preserve**; service worker is future work |
 | `licenses/` | Font licence texts | **Preserve** |
-| `scripts/` | Icon generation, screenshots, a11y summary | **Preserve**; `scripts/verify-spec-examples.mjs` and `scripts/verify-docs.mjs` added in Stage A and extended in WO-01A (schema and eligibility checks) and WO-01B (lifecycle states, pairing rule, reminder derivation, medication field, twenty lifecycle examples) |
+| `scripts/` | Icon generation, screenshots, a11y summary | **Preserve**; `scripts/verify-spec-examples.mjs` and `scripts/verify-docs.mjs` added in Stage A and extended in WO-01A (schema and eligibility checks), WO-01B (lifecycle states, pairing rule, reminder derivation, medication field, twenty lifecycle examples) and WO-01C (boundary-precision schema, question derivation and interaction state, conflict rules, Examples O–P, the eight interaction situations, twenty-four boundary-confirmation examples) |
 | `tests/e2e/app.spec.ts` | Six e2e cases | **Extend** in later stages per `docs/TEST-PLAN.md` |
 | `docs/HANDOFF.md` | Contributor guide and implementation handoff | **Updated** in Stage A and WO-01A; earlier editions preserved in the branch history |
 

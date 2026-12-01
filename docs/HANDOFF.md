@@ -1,10 +1,11 @@
 # Gekkabijin — Development Guide and Implementation Handoff
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
-**Document:** docs/HANDOFF.md (WO-01B edition)
-**Current state:** Stage A specification work (with the WO-01A audit corrections
-and the WO-01B observation-lifecycle rules applied) on branch `progress`,
-awaiting product-owner acceptance. No implementation stage has begun.
+**Document:** docs/HANDOFF.md (WO-01C edition)
+**Current state:** Stage A specification work (with the WO-01A audit
+corrections, the WO-01B observation-lifecycle rules and the WO-01C
+boundary-confirmation rules applied) on branch `progress`, awaiting
+product-owner acceptance. No implementation stage has begun.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -38,7 +39,7 @@ specifications and remain in force.
    assertions, corrected examples, a schema-aware checker, the public README,
    restored binary assets, and the removal of obsolete development-prompt
    documents from the repository.
-7. **WO-01B** (this edition) specified the observation lifecycle: four
+7. **WO-01B** specified the observation lifecycle: four
    menstrual-observation states with calculation-specific eligibility
    (start-only open periods anchor cycle calculations; end-only and
    boundary-less observations never anchor; only completed periods enter
@@ -46,6 +47,17 @@ specifications and remain in force.
    reminder and follow-up lifecycle, visual-state differentiation, optional
    medication-context guidance, twenty validated lifecycle examples, and the
    checker extensions that assert all of them.
+8. **WO-01C** (this edition) specified boundary confirmation and precision:
+   the four boundary knowledge states (exact, approximate, unknown,
+   not-yet-confirmed) with approximate values never entering arithmetic
+   (D-19); the creation paths for start and end assertions through the
+   confirmation and recovery questions (D-20/D-21); the interaction-state
+   model in which answers live in the preference store and never write records
+   (D-22); the end-only historical-estimate rule (D-23); the
+   relationship-conflict rules — flagged, never silently repaired (D-24);
+   notification independence and non-intrusion (D-25); twenty-four validated
+   boundary-confirmation examples and the checker extensions that assert them
+   all.
 
 ## 2. Repository and workflow (D-09)
 
@@ -86,15 +98,15 @@ See `docs/README.md` for the full documentation index. Summary:
 |---|---|
 | `README.md` | Public project overview and run instructions |
 | `docs/ARCHITECTURE.md` | Verified baseline state, target layering, module disposition, policies |
-| `docs/DOMAIN-MODEL.md` | Observations, classifications, boundary assertions, lifecycle states, eligibility matrix; the twelve scenarios |
-| `docs/CALCULATION-SPEC.md` | Date semantics, eligibility, statistics, estimate rules, worked examples A–N |
-| `docs/REMINDER-SPEC.md` | Reminder and follow-up lifecycle (timing, dismissal, notification independence; never writes records) |
-| `docs/VISUAL-STATES.md` | Calendar visual states for the five record kinds, accessibility requirements, proposed marker direction (O-06) |
+| `docs/DOMAIN-MODEL.md` | Observations, classifications, boundary assertions, boundary precision, lifecycle states, eligibility matrix; the twelve scenarios |
+| `docs/CALCULATION-SPEC.md` | Date semantics, eligibility, statistics, estimate rules, worked examples A–P |
+| `docs/REMINDER-SPEC.md` | Boundary-confirmation questions, interaction-state model, reminder and follow-up lifecycle (timing, pacing, dismissal, notification independence; never writes records) |
+| `docs/VISUAL-STATES.md` | Calendar visual states for the five record kinds, question surfaces, approximate-boundary display, accessibility requirements, proposed marker direction (O-06) |
 | `docs/HEALTH-GUIDANCE.md` | Optional medication question, private medicationContext field, non-diagnostic guidance wording |
-| `docs/LIFECYCLE-EXAMPLES.md` | The twenty validated lifecycle examples (LC-01…LC-20) with record sets and reminder eligibility |
-| `docs/VALIDATION-SPEC.md` | Input boundaries, duplicate rejection, import pipeline, error taxonomy |
+| `docs/LIFECYCLE-EXAMPLES.md` | The twenty validated lifecycle examples (LC-01…LC-20) and the twenty-four boundary-confirmation examples (BC-01…BC-24) with record sets, interaction answers and reminder eligibility |
+| `docs/VALIDATION-SPEC.md` | Input boundaries, precision rules, duplicate rejection, import pipeline, conflict rules, error taxonomy |
 | `docs/TEST-PLAN.md` | Status convention, verified baseline results, full planned case matrix |
-| `docs/DECISIONS.md` | D-01…D-18, carried-forward approvals, open decisions O-01…O-06 |
+| `docs/DECISIONS.md` | D-01…D-18 approved, D-19…D-25 proposed (WO-01C), carried-forward approvals, open decisions O-01…O-07 |
 | `docs/ASSETS.md` | Asset inventory: artwork, icons, screenshots, fonts, licences |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
@@ -132,7 +144,9 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
    user's behalf. Never infer a bleeding classification from anything other
    than the user's explicit statement (D-13, D-14). Never manufacture a
    boundary: no reminder, follow-up or question may create, edit or remove a
-   record, classification or boundary assertion (D-16).
+   record, classification or boundary assertion (D-16, D-22). Never silently
+   convert between boundary knowledge states (D-19); never silently repair a
+   relationship conflict (D-24).
 8. Keep the domain layer pure, the repository boundary intact, and the UI
    unchanged.
 9. Update `docs/future-plan/PROGRESS-LOG.md` when a future-direction item
@@ -161,15 +175,18 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 
 **Stage B — domain implementation:** the pure calculation engine of
 `docs/CALCULATION-SPEC.md` with table-driven unit tests for every case in
-`docs/TEST-PLAN.md` §3–§5 and the lifecycle cases of §3b — including the
-observation-lifecycle state derivation, the completed-period pairing rule
-(an end closes the most recent unconsumed start), the reminder derivation as
-a pure function, and the eligibility matrix of `docs/DOMAIN-MODEL.md` §5.1;
-the validating `LocalDate` module; no React, no storage, no UI changes. First
-items requiring owner approval (O-05): wire a unit-test runner, a test
-`tsconfig`, an `engines` field, and tighten the Playwright configuration. The
-visual-state markers (O-06) and the medication question wording (HG-04) are
-interface-stage items with their own review gates. After the engine lands, the
-staged plan continues: persistence, interface connection,
-export/import/deletion, service worker, audit — each a separate work order
-with report-and-pause.
+`docs/TEST-PLAN.md` §3–§5 and the lifecycle and boundary-confirmation cases of
+§3b–§3c — including the observation-lifecycle state derivation, the
+completed-period pairing rule (an end closes the most recent unconsumed start),
+the boundary-precision rules (approximate values never collected), the
+question-derivation and interaction-state functions, the conflict flagging and
+exclusion rules, the reminder derivation as a pure function, and the
+eligibility matrix of `docs/DOMAIN-MODEL.md` §5.1; the validating `LocalDate`
+module; no React, no storage, no UI changes. First items requiring owner
+approval (O-05): wire a unit-test runner, a test `tsconfig`, an `engines`
+field, and tighten the Playwright configuration. The visual-state markers
+(O-06), the approximate-data display question (O-07) and the medication
+question wording (HG-04) are interface-stage items with their own review
+gates. After the engine lands, the staged plan continues: persistence,
+interface connection, export/import/deletion, service worker, audit — each a
+separate work order with report-and-pause.

@@ -16,6 +16,7 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 | Stage A specifications: architecture, domain model, calculation, validation, test plan, decisions, handoff | Completed (branch `progress`, awaiting acceptance) |
 | WO-01A audit corrections: three-state classification, assertion eligibility gating, public README, restored assets, documentation index | Completed (branch `progress`, awaiting acceptance) |
 | WO-01B observation lifecycle: lifecycle states and eligibility matrix, reminder lifecycle, visual states, health-context guidance, twenty validated lifecycle examples | Completed (branch `progress`, awaiting acceptance) |
+| WO-01C boundary confirmation: boundary precision (exact / approximate / unknown / not-yet-confirmed), confirmation and recovery question lifecycles, interaction-state model, relationship-conflict rules, end-only historical estimate, twenty-four validated boundary-confirmation examples | Completed (branch `progress`, awaiting acceptance; decisions D-19…D-25 proposed) |
 | Future-plan folder (this folder) | Completed |
 
 ## 2. Current approved implementation stages (each begins only via a work order)

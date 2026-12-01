@@ -129,3 +129,37 @@ evidence lives in stage reports under `docs/reports/`.
 - Direction unchanged: specification and documentation only — no application
   source, reminder, notification, storage or visual implementation; Stage B
   remains unauthorized until the owner accepts Stage A.
+
+## 2026-12-01 — WO-01C: boundary confirmation, precision and conflict rules
+
+- Boundary precision was specified (D-19, proposed): a boundary assertion
+  carries one knowledge state — exact, approximate, unknown (an answer that
+  suppresses the question permanently) or not yet confirmed (an open
+  question) — and the states are never interchangeable. Approximate
+  assertions are retained and displayed with an explicit qualifier but are
+  never numeric calculation inputs; exact and approximate claims for the same
+  boundary on one record are rejected (`BOUNDARY_PRECISION_CONFLICT`).
+  Whether approximate data may ever widen displayed ranges remains open item
+  O-07.
+- The boundary-confirmation questions were specified (D-20/D-21/D-22,
+  proposed): start confirmation and start recovery at journal events, end
+  confirmation with event-driven pacing (three-day threshold, two-day
+  spacing, three-presentation cap), one question per event in a fixed
+  priority order, and an interaction-state store in which answers live
+  alongside preferences and never write records. The end-only historical
+  estimate was fixed (D-23, proposed): a valid start-based estimate remains
+  bit-identical after an end-only observation. Relationship conflicts were
+  specified (D-24, proposed): flagged and excluded, never silently repaired.
+  Notification independence was strengthened (D-25, proposed): no permission
+  preconditions, no badges, default notification content is the application
+  name alone.
+- Twenty-four boundary-confirmation examples (BC-01…BC-24) with full record
+  sets and interaction answers were added
+  (`docs/LIFECYCLE-EXAMPLES.md` §4) and the specification checker was extended
+  to validate them, the precision schema, the question derivation, the
+  conflict rules and the notification-independence invariants (1091 checks,
+  up from 535).
+- Direction unchanged: specification and documentation only — no application
+  source, question, reminder, notification, storage or visual implementation;
+  Stage B remains unauthorized until the owner accepts Stage A (with the
+  WO-01A, WO-01B and WO-01C corrections).

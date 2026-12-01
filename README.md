@@ -68,8 +68,10 @@ The full domain rules are specified in
 [`docs/DOMAIN-MODEL.md`](docs/DOMAIN-MODEL.md) and
 [`docs/CALCULATION-SPEC.md`](docs/CALCULATION-SPEC.md); the observation
 lifecycle states and their eligibility matrix are in
-[`docs/DOMAIN-MODEL.md`](docs/DOMAIN-MODEL.md) §3.6 and §5.1, with twenty
-validated examples in
+[`docs/DOMAIN-MODEL.md`](docs/DOMAIN-MODEL.md) §3.6 and §5.1, the boundary
+precision rules (exact, approximate, unknown, not-yet-confirmed) in §3.7, with
+twenty validated lifecycle examples and twenty-four validated
+boundary-confirmation examples in
 [`docs/LIFECYCLE-EXAMPLES.md`](docs/LIFECYCLE-EXAMPLES.md).
 
 ## Current project status
@@ -199,10 +201,13 @@ docs/                  Specifications, plans, asset inventory and reports
   state only), and no service worker exists, so the manifest alone does not
   provide offline operation.
 - **Intended limitation:** the estimate feature, when implemented, presents a
-  labelled range derived from your own recorded period starts — never a
-  certainty, a due date, or a medical statement. Follow-up reminders, when
-  implemented, are optional and in-app first; they never require notification
-  permission and never write records on your behalf.
+  labelled range derived from your own explicitly recorded period starts — never
+  a certainty, a due date, or a medical statement. An observation whose start
+  you know only approximately is kept and shown with its qualifier, but never
+  feeds the arithmetic; an end-only observation never disturbs a valid
+  historical estimate. Follow-up reminders, when implemented, are optional and
+  in-app first; they never require notification permission and never write
+  records on your behalf.
 
 ## Accessibility and compatibility objectives
 
