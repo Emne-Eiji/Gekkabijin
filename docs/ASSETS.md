@@ -2,7 +2,7 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ASSETS.md
-**Created:** WO-01A (work package 4), 2026-11-30
+**Created:** WO-01A (work package 4), 2026-11-30; extended in WO-01D, 2026-12-01
 **Status:** Complete inventory of the repository's visual and binary assets
 
 This document inventories every artwork, icon, screenshot and font asset in the
@@ -21,9 +21,12 @@ floral and textile aesthetics (sakura, ume, kiku and asanoha motifs); warm
 ivory/cream surfaces; plum/aubergine hierarchy; muted sakura, dusty rose, sage,
 muted lavender and restrained gold accents; warm charcoal text; Cormorant
 Garamond display type with Source Sans 3 UI text. Presentation is elegant,
-contemporary, calm, practical and inclusive. This work order changes no visual
-design; `src/styles/tokens.css` carries the palette and `src/components/botanical/`
-carries the in-app botanical renderings (React components, not files).
+contemporary, calm, practical and inclusive. No work order has changed the
+application's visual design; `src/styles/tokens.css` carries the palette and
+`src/components/botanical/` carries the in-app botanical renderings (React
+components, not files). The WO-01D repository artwork (§3 below) is new
+presentation artwork drawn from this same identity — it changes no
+application design and introduces no new interface.
 
 ## 2. Application icons (production assets)
 
@@ -40,7 +43,32 @@ Generated from the committed SVG source by `scripts/generate-icons.mjs`
 `public/manifest.webmanifest` references the three PNGs. Full SHA-256 values
 are recorded in `docs/reports/WO-01-VERIFICATION-EVIDENCE.md` §5.
 
-## 3. Verification screenshots (evidence, not product artwork)
+## 3. Repository presentation artwork (production assets, WO-01D)
+
+Original artwork created for the repository's public presentation in WO-01D.
+All three compositions use only the project design tokens (`src/styles/tokens.css`):
+the night backgrounds are the dark-theme surfaces, the bloom petals the ivory,
+sakura and rose accents, the ring and centre details the gold accent. The bloom
+is an original three-whorl layered cereus; the moon, arching sage branch, sakura
+blossoms and the asanoha tile echo the in-app botanical components. All text is
+baked into vector paths (Cormorant Garamond 600 and Source Sans 3 from the
+project's own bundled fonts, Noto Serif SC SemiBold for the kanji wordmark), so
+the SVGs are self-contained: no font, image or network dependency of any kind.
+
+| File | Class | Purpose | Provenance | Licence |
+|---|---|---|---|---|
+| `docs/assets/gekkabijin-hero.svg` | Production artwork (vector) | README hero banner (viewBox 1200×400): the layered cereus bloom beneath a warm moon on a night aubergine ground with a faint asanoha texture, an arching sage vine and drifting sakura; wordmark and tagline as paths | Original artwork created in WO-01D from the project design tokens and botanical motifs; no third-party or licensed-source material | Project licence (GPL-3.0-only) — original work |
+| `docs/assets/gekkabijin-emblem.svg` | Production artwork (vector) | Product identity emblem (viewBox 640×640): a circular night seal — gold ring, cereus bloom under the moon, asanoha ground, the kanji wordmark 月下美人 and the spaced project name; reusable in future project materials | Original artwork created in WO-01D; same identity as the hero | Project licence (GPL-3.0-only) — original work |
+| `docs/assets/gekkabijin-social-preview.png` | Production artwork (raster) | Social/share preview card (1280×640 PNG, 256-colour optimised): centred moon-and-bloom composition with the wordmark; recommended for upload as the repository social preview image | Rasterised in WO-01D from an equivalent vector composition (Playwright/Chromium — the repository's established rasterisation path, as used for the application icons) and losslessly palette-optimised | Project licence (GPL-3.0-only) — original work |
+
+The SVG files are the vector masters (the PNG is a raster derivative). The
+artwork deliberately complements the application's light-theme icon
+(`public/icons/gekkabijin.svg`) with the dark-theme night mood — both are
+expressions of the one preserved visual identity. Uploading the social preview
+in the repository settings is an owner action; no repository file depends on
+it.
+
+## 4. Verification screenshots (evidence, not product artwork)
 
 The 12 PNGs in `docs/screenshots/` are **verification evidence** captured by
 `scripts/capture-screenshots.mjs` against the running prototype: five desktop
@@ -70,7 +98,7 @@ file's SHA-256 against the checksums recorded in
 `docs/reports/WO-01-VERIFICATION-EVIDENCE.md` §5 and byte-comparing each file
 against the verified delivery archive (decision O-03, resolved).
 
-## 4. Fonts (production assets, third-party)
+## 5. Fonts (production assets, third-party)
 
 Bundled locally via Fontsource packages; no remote font requests.
 
@@ -82,7 +110,7 @@ Bundled locally via Fontsource packages; no remote font requests.
 The OFL licence texts are committed at `licenses/` and apply to the fonts
 independently of the project's GPL-3.0-only source licence.
 
-## 5. In-application visual elements (code, not files)
+## 6. In-application visual elements (code, not files)
 
 The botanical artwork — cereus mark (`CereusMark.tsx`), moon header
 (`MoonBotanicalHeader.tsx`), asanoha pattern (`AsanohaPattern.tsx`), cycle ring
@@ -90,7 +118,7 @@ The botanical artwork — cereus mark (`CereusMark.tsx`), moon header
 covered by the project licence like all source. The moon is a visual metaphor
 only; the product makes no lunar-cycle claim.
 
-## 6. Restoration record (WO-01A)
+## 7. Restoration record (WO-01A)
 
 The 15 binary files (3 icons, 12 screenshots) could not be transferred through
 the text-only API connection used for the original Stage A publication and were
