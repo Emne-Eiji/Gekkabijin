@@ -1,9 +1,10 @@
 // Repository documentation consistency check (Stage A, WO-01; extended in
-// WO-01A and WO-01B). Verifies that every required document exists, that the
-// required decision identifiers, scenarios, worked examples, classification
-// states, lifecycle states and asset files are present, that removed files
-// are really gone, that internal documentation links resolve, and that the
-// living documentation carries no obsolete model references or placeholders.
+// WO-01A, WO-01B and WO-01C). Verifies that every required document exists,
+// that the required decision identifiers, scenarios, worked examples,
+// classification states, lifecycle states, boundary-precision terminology and
+// asset files are present, that removed files are really gone, that internal
+// documentation links resolve, and that the living documentation carries no
+// obsolete model references or placeholders.
 // Run: node scripts/verify-docs.mjs
 
 import { readFileSync, existsSync } from 'node:fs';
@@ -35,7 +36,7 @@ function expectAbsent(path, description) {
 // Required and forbidden files
 // ---------------------------------------------------------------------------
 
-// WO-01 §8 deliverables plus the WO-01A and WO-01B additions.
+// WO-01 §8 deliverables plus the WO-01A, WO-01B and WO-01C additions.
 const required = [
   'README.md',
   'docs/README.md',
@@ -62,6 +63,7 @@ const required = [
   'docs/reports/WO-01-STAGE-A-COMPLETION-REPORT.md',
   'docs/reports/WO-01A-COMPLETION-REPORT.md',
   'docs/reports/WO-01B-COMPLETION-REPORT.md',
+  'docs/reports/WO-01C-COMPLETION-REPORT.md',
 ];
 for (const path of required) expectFile(path, 'required deliverable');
 
@@ -95,20 +97,25 @@ for (const s of screenshots) requiredAssets.push(`docs/screenshots/${s}`);
 for (const path of requiredAssets) expectFile(path, 'asset file (see docs/ASSETS.md)');
 
 // ---------------------------------------------------------------------------
-// Decision register: D-01..D-18 and the open items
+// Decision register: D-01..D-25 and the open items
 // ---------------------------------------------------------------------------
 
 const decisions = expectFile('docs/DECISIONS.md', 'decision register');
-for (let i = 1; i <= 18; i += 1) {
+for (let i = 1; i <= 25; i += 1) {
   expectContains(decisions, `D-${String(i).padStart(2, '0')}`, 'DECISIONS.md');
 }
 expectContains(decisions, 'O-01', 'DECISIONS.md open items');
 expectContains(decisions, 'O-06', 'DECISIONS.md WO-01B open item');
+expectContains(decisions, 'O-07', 'DECISIONS.md WO-01C open item');
 expectContains(decisions, 'unclassified', 'DECISIONS.md D-13 classification states');
 expectContains(decisions, 'non-menstrual', 'DECISIONS.md D-13 classification states');
 expectContains(decisions, 'open period', 'DECISIONS.md D-15 lifecycle states');
 expectContains(decisions, 'completed period', 'DECISIONS.md D-15 lifecycle states');
 expectContains(decisions, 'preference store', 'DECISIONS.md D-16 reminder state');
+expectContains(decisions, 'BOUNDARY_PRECISION_CONFLICT', 'DECISIONS.md D-19 precision conflict');
+expectContains(decisions, 'START_AFTER_OBSERVATION', 'DECISIONS.md D-20 recovery validation');
+expectContains(decisions, 'ASSOCIATION_AMBIGUOUS', 'DECISIONS.md D-24 ambiguity flag');
+expectContains(decisions, 'Proposed (WO-01C', 'DECISIONS.md D-19…D-25 proposed in WO-01C');
 
 // ---------------------------------------------------------------------------
 // Domain model: classification states, association rules, lifecycle states,
@@ -128,8 +135,12 @@ for (const term of [
   'most recent unconsumed eligible start',
   'Menstrual observation, start only — open period',
   'medicationContext',
+  'Boundary precision',
+  'menstrualStartApprox',
+  'menstrualEndApprox',
+  'never a numeric',
 ]) {
-  expectContains(domain, term, 'DOMAIN-MODEL.md classification and lifecycle model');
+  expectContains(domain, term, 'DOMAIN-MODEL.md classification, lifecycle and precision model');
 }
 for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
   expectContains(domain, `| ${n} |`, 'DOMAIN-MODEL.md scenario table');
@@ -143,7 +154,7 @@ const calc = expectFile('docs/CALCULATION-SPEC.md', 'calculation spec');
 for (const ex of [
   'Example A', 'Example B', 'Example C', 'Example D', 'Example E',
   'Example F', 'Example G', 'Example H', 'Example I', 'Example J', 'Example K',
-  'Example L', 'Example M', 'Example N',
+  'Example L', 'Example M', 'Example N', 'Example O', 'Example P',
 ]) {
   expectContains(calc, ex, 'CALCULATION-SPEC.md');
 }
@@ -160,13 +171,25 @@ expectContains(calc, '28.25', 'CALCULATION-SPEC.md Q1');
 expectContains(calc, '32.5', 'CALCULATION-SPEC.md Q3');
 expectContains(calc, '2026-11-30 to 2026-12-05', 'CALCULATION-SPEC.md Example C window');
 expectContains(calc, '2026-10-19 to 2026-10-19', 'CALCULATION-SPEC.md Example L window');
+// WO-01C: the end-only historical-estimate rule and Example O/P arithmetic.
+expectContains(calc, 'End-only observations and the historical estimate', 'CALCULATION-SPEC.md §5.8');
+expectContains(calc, 'bit-identical', 'CALCULATION-SPEC.md Example O');
+expectContains(calc, 'Example P', 'CALCULATION-SPEC.md approximate promotion');
 
 // ---------------------------------------------------------------------------
 // Validation spec: classification rejection, medication field, coexistence
 // ---------------------------------------------------------------------------
 
 const validation = expectFile('docs/VALIDATION-SPEC.md', 'validation spec');
-for (const term of ['never coerced', 'classification/boundary conflict', 'pending', 'medicationContext']) {
+for (const term of [
+  'never coerced',
+  'classification/boundary conflict',
+  'pending',
+  'medicationContext',
+  'BOUNDARY_PRECISION_CONFLICT',
+  'START_AFTER_OBSERVATION',
+  'ASSOCIATION_AMBIGUOUS',
+]) {
   expectContains(validation, term, 'VALIDATION-SPEC.md');
 }
 
@@ -180,6 +203,7 @@ for (const s of [
   'Domain and data integrity', 'Calculation correctness', 'Date and time behaviour',
   'User interface and accessibility', 'Privacy and PWA',
   'Lifecycle, reminder and guidance cases',
+  'Boundary-confirmation cases',
 ]) {
   expectContains(tests, s, 'TEST-PLAN.md');
 }
@@ -187,12 +211,19 @@ expectContains(tests, 'No test may be reported as passing unless it was actually
 for (const id of ['DI-15', 'DI-16', 'DI-17', 'DI-18', 'CC-14', 'DI-19', 'DI-20', 'CC-15', 'CC-16', 'CC-17', 'UI-11', 'UI-12', 'UI-13', 'UI-14', 'UI-15', 'UI-16', 'HG-04']) {
   expectContains(tests, id, 'TEST-PLAN.md WO-01A/WO-01B cases');
 }
+for (const id of ['DI-21', 'DI-22', 'DI-23', 'DI-24', 'CC-18', 'CC-19', 'CC-20', 'RM-11', 'RM-12', 'RM-13', 'RM-14', 'UI-17', 'UI-18', 'UI-19', 'IN-01', 'IN-02']) {
+  expectContains(tests, id, 'TEST-PLAN.md WO-01C cases');
+}
 for (let i = 1; i <= 20; i += 1) {
   expectContains(tests, `LC-${String(i).padStart(2, '0')}`, 'TEST-PLAN.md lifecycle cases');
+}
+for (let i = 1; i <= 24; i += 1) {
+  expectContains(tests, `BC-${String(i).padStart(2, '0')}`, 'TEST-PLAN.md boundary-confirmation cases');
 }
 for (let i = 1; i <= 10; i += 1) {
   expectContains(tests, `RM-${String(i).padStart(2, '0')}`, 'TEST-PLAN.md reminder cases');
 }
+expectContains(tests, '§2d', 'TEST-PLAN.md WO-01C verification record');
 
 // ---------------------------------------------------------------------------
 // Future plan: statuses, the not-approved marking, the WO-01A log entry
@@ -201,6 +232,7 @@ for (let i = 1; i <= 10; i += 1) {
 const roadmap = expectFile('docs/future-plan/PRODUCT-ROADMAP.md', 'roadmap');
 expectContains(roadmap, 'not approved for implementation', 'ROADMAP broader journal status');
 expectContains(roadmap, 'WO-01B observation lifecycle', 'ROADMAP WO-01B foundation row');
+expectContains(roadmap, 'WO-01C boundary confirmation', 'ROADMAP WO-01C foundation row');
 const register = expectFile('docs/future-plan/IDEA-REGISTER.md', 'idea register');
 expectContains(register, 'F-001', 'IDEA-REGISTER.md');
 const log = expectFile('docs/future-plan/PROGRESS-LOG.md', 'progress log');
@@ -208,6 +240,7 @@ expectContains(log, 'WO-00 completed', 'PROGRESS-LOG.md');
 expectContains(log, 'D-05 clarification', 'PROGRESS-LOG.md');
 expectContains(log, 'WO-01A', 'PROGRESS-LOG.md WO-01A entry');
 expectContains(log, 'WO-01B', 'PROGRESS-LOG.md WO-01B entry');
+expectContains(log, 'WO-01C', 'PROGRESS-LOG.md WO-01C entry');
 
 // ---------------------------------------------------------------------------
 // WO-01B behaviour specifications: key rules of each document
@@ -220,6 +253,11 @@ for (const term of [
   'preference store',
   'Notification-independent',
   'Medication question:',
+  'boundary-confirmation questions',
+  'start-recovery question',
+  'end-confirmation question',
+  'P3 — Cap',
+  'interaction state',
 ]) {
   expectContains(reminder, term, 'REMINDER-SPEC.md');
 }
@@ -231,6 +269,8 @@ for (const term of [
   'prefers-reduced-motion',
   'Recognisable without animation',
   'legend',
+  'Confirmation-question surfaces',
+  'approximate — around',
 ]) {
   expectContains(visual, term, 'VISUAL-STATES.md');
 }
@@ -250,10 +290,14 @@ const lifecycleExamples = expectFile('docs/LIFECYCLE-EXAMPLES.md', 'lifecycle ex
 for (let i = 1; i <= 20; i += 1) {
   expectContains(lifecycleExamples, `### LC-${String(i).padStart(2, '0')} `, 'LIFECYCLE-EXAMPLES.md example headers');
 }
+for (let i = 1; i <= 24; i += 1) {
+  expectContains(lifecycleExamples, `### BC-${String(i).padStart(2, '0')} `, 'LIFECYCLE-EXAMPLES.md boundary-confirmation example headers');
+}
 for (const term of ['**Stored:**', '**Derived:**', '**Eligible:**', '**Excluded:**', '**User sees:**', '**Reminder:**']) {
   expectContains(lifecycleExamples, term, 'LIFECYCLE-EXAMPLES.md six-part statements');
 }
 expectContains(lifecycleExamples, 'is mirrored exactly in', 'LIFECYCLE-EXAMPLES.md checker-mirroring claim');
+expectContains(lifecycleExamples, 'BASE6', 'LIFECYCLE-EXAMPLES.md §2b baseline');
 
 // ---------------------------------------------------------------------------
 // Licence declarations
