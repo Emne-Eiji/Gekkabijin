@@ -1,15 +1,21 @@
 # Gekkabijin — Development Guide and Implementation Handoff
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
-**Document:** docs/HANDOFF.md (WO-01D-A edition)
+**Document:** docs/HANDOFF.md (WO-02 edition)
 **Current state:** Stage A specification work (with the WO-01A audit
 corrections, the WO-01B observation-lifecycle rules, the WO-01C
 boundary-confirmation rules and the WO-01C-A BC-19 conflict-state correction)
 has been **accepted by the product owner and published to `main`**
-(WO-01D, 2026-12-01). The WO-01D README refresh and repository artwork were
-accepted subject to the WO-01D-A decision-register correction and are
-published on `main` (WO-01D-A, 2026-12-01); the decision register records
-D-19…D-25 as Approved. No implementation stage has begun.
+(WO-01D, 2026-12-01); the WO-01D-A decision-register correction is published
+(WO-01D-A, 2026-12-01); D-01…D-25 are approved. **Stage B — the pure domain
+engine — was implemented under WO-02 (2026-12-01) on the `progress` branch:**
+the O-05 engineering-readiness package (Vitest, test tsconfig, engines field,
+Playwright tightening) plus the pure TypeScript domain layer
+(`src/domain/`: LocalDate and validation, episodes and lifecycle states,
+pairing and conflict handling, the D-02 calculation engine, boundary-question
+and reminder derivation), 335 unit tests, and a byte-identical application
+bundle. The delivery awaits the owner's review; nothing has been merged to
+`main` for it, and no later stage is authorized.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -91,6 +97,21 @@ specifications and remain in force.
     begun), and the accepted WO-01D README/artwork work was fast-forwarded
     into `main`. Documentation and publication only — no implementation, no
     behaviour change, no open item closed.
+12. **WO-02** implemented Stage B: the pure domain engine of the accepted
+    specifications. Engineering readiness (O-05) first — the Vitest unit
+    runner, `tsconfig.test.json`, the `engines` field and the Playwright
+    `reuseExistingServer: !CI` correction with before/after stale-server
+    evidence — then the domain layer: the validating `LocalDate`, record
+    validation with typed errors, episodes and the D-15 lifecycle states, the
+    D-15 most-recent-unconsumed-start pairing with the D-24 conflict rules
+    (preserved pairing, explicit resolution only), the D-02 estimate engine
+    (mean/min–max for 3–4, median/Type-7 IQR for 5–6, outward rounding), the
+    D-20/D-21 answer creation paths, and the question/reminder derivations
+    with the P1–P4 pacing rules. 335 unit tests cover LC-01…LC-20,
+    BC-01…BC-24, Examples A–P, the eligibility matrix and the date/time cases.
+    The application bundle is byte-identical to the baseline (the domain layer
+    is not imported by the UI). Delivered on `progress`; the merge to `main`
+    awaits the owner's review of the WO-02 delivery report.
 
 ## 2. Repository and workflow (D-09)
 
@@ -110,18 +131,22 @@ specifications and remain in force.
 ## 3. How to run the prototype
 
 ```bash
-npm ci                      # lockfile is the contract (Node LTS; verified on v24)
+npm ci                      # lockfile is the contract (Node >= 22; verified on v24)
 npx playwright install chromium   # once, ~126 MiB
-npm run typecheck           # tsc -b
+npm run typecheck           # tsc -b (application sources)
+npm run typecheck:tests     # tsc -p tsconfig.test.json (unit-test sources)
+npm run test:unit           # Vitest unit suite: the pure domain engine (335 tests)
 npm run build               # tsc -b && vite build
-npm run test:e2e            # 12 cases, desktop + mobile chromium
+npm run test:e2e            # 12 cases, desktop + mobile chromium (CI=1 for verification runs)
 node scripts/verify-spec-examples.mjs   # spec arithmetic + schema + eligibility checks
 node scripts/verify-docs.mjs            # documentation consistency checks
 ```
 
 The app is a demonstration skeleton: in-memory state, fictional data, fixed
 `DEMO_TODAY`. Do not enter real personal health information until the
-persistence stage ships.
+persistence stage ships. The pure domain engine (`src/domain/`) is fully
+implemented and unit-tested but not yet wired into the interface — that
+integration is the interface stage (Stage D), which remains unauthorized.
 
 ## 4. Document map
 
@@ -195,36 +220,33 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 ## 7. Current known defects to carry (all scheduled for later stages)
 
 - Two sources of truth (entries vs. cycle table) — resolved by the domain model
-  at implementation time.
+  at integration time (the pure engine is implemented and tested; the UI still
+  reads the demo selectors until Stage D).
 - Estimate anchoring by array order; duration including the open period;
-  typical-length preference presented as a model value.
-- `parseISODate` accepts invalid input (`NaN-NaN-NaN` keys possible).
+  typical-length preference presented as a model value — all resolved inside
+  `src/domain/` (implemented and tested); the UI still displays the demo
+  values until Stage D.
+- `parseISODate` accepts invalid input (`NaN-NaN-NaN` keys possible) — the
+  validating `LocalDate` constructor is implemented in `src/domain/`; the
+  demo `src/lib/dateUtils.ts` remains in use by the UI until Stage D.
 - Calendar overflow at 320 px; "View calendar" touch target under 44 px; verbose
-  live region; dialog background not inert / duplicate dialog ids.
-- tsconfig excludes tests/config; Playwright `reuseExistingServer: true`.
-- No unit-test runner wired; no engines field.
+  live region; dialog background not inert / duplicate dialog ids — interface
+  stage.
+- The four engineering-readiness gaps of the production inspection (unit-test
+  runner, test tsconfig, engines field, Playwright server reuse) were closed
+  by WO-02 WP0 (O-05, 2026-12-01).
 
 ## 8. Recommended next stage (requires a new work order)
 
-Stage A and the WO-01D README/artwork work are accepted and published on
-`main` (the decision-register correction and final publication were performed
-under WO-01D-A, 2026-12-01). Implementation still requires its own work
-order.
-
-**Stage B — domain implementation:** the pure calculation engine of
-`docs/CALCULATION-SPEC.md` with table-driven unit tests for every case in
-`docs/TEST-PLAN.md` §3–§5 and the lifecycle and boundary-confirmation cases of
-§3b–§3c — including the observation-lifecycle state derivation, the
-completed-period pairing rule (an end closes the most recent unconsumed start),
-the boundary-precision rules (approximate values never collected), the
-question-derivation and interaction-state functions, the conflict flagging and
-exclusion rules, the reminder derivation as a pure function, and the
-eligibility matrix of `docs/DOMAIN-MODEL.md` §5.1; the validating `LocalDate`
-module; no React, no storage, no UI changes. First items requiring owner
-approval (O-05): wire a unit-test runner, a test `tsconfig`, an `engines`
-field, and tighten the Playwright configuration. The visual-state markers
-(O-06), the approximate-data display question (O-07) and the medication
-question wording (HG-04) are interface-stage items with their own review
-gates. After the engine lands, the staged plan continues: persistence,
-interface connection, export/import/deletion, service worker, audit — each a
-separate work order with report-and-pause.
+Stage B (the pure domain engine) was implemented under WO-02 and delivered on
+`progress`; it awaits the owner's review and the decision to publish it to
+`main`. **Stage C — persistence** is the recommended next stage once the owner
+accepts the WO-02 delivery: the IndexedDB repository with the versioned schema
+(`docs/DOMAIN-MODEL.md` §6), migrations and failure handling, built on the
+validated `DayRecord` contract and the validation rules now implemented in
+`src/domain/`. The interface integration (Stage D: wiring `AppState` to the
+domain selectors via the repository, the O-06 marker artwork, the O-07
+approximate-display question, the HG-04 medical-language review of question
+wording), export/import/deletion, the service worker and the release audit
+each remain separate work orders with report-and-pause. Stage C and every
+later stage remain unauthorized until then.

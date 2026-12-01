@@ -88,19 +88,20 @@ The interface is organised into five sections:
 ## Current status
 
 **Gekkabijin is not yet a usable product — it is an honest prototype plus a
-completed, owner-accepted specification set.**
+completed, owner-accepted specification set and a fully tested domain engine.**
 
 | State | Content |
 |---|---|
 | **Working today** | The five-section visual prototype: all screens render with fictional demonstration data, in-memory state, light and dark themes, a responsive layout and a passing Playwright + axe accessibility suite |
-| **Specified, accepted, not implemented** | The full Stage A specification set: domain model, calculation and estimate rules, validation and conflict rules, boundary-confirmation questions and reminder lifecycle, visual states, architecture and test plan — accepted by the product owner and published on `main` |
-| **Not started** | Persistent storage, production cycle calculations, data export/import and deletion, service worker and offline operation, notifications |
+| **Implemented and unit-tested (not yet wired into the interface)** | The Stage B pure domain engine (`src/domain/`): the validating calendar-date module, record validation, lifecycle derivation, period pairing and conflict handling, the D-02 estimate calculation, and the boundary-question and reminder derivations — 335 unit tests on `progress`, awaiting owner review |
+| **Specified and owner-accepted** | The full Stage A specification set: domain model, calculation and estimate rules, validation and conflict rules, boundary-confirmation questions and reminder lifecycle, visual states, architecture and test plan — accepted by the product owner and published on `main` |
+| **Not started** | Persistent storage, the interface connection to the domain engine, data export/import and deletion, service worker and offline operation, notifications |
 
 Not implemented also means not claimed. A browser refresh resets the
 prototype's in-memory state, and the PWA manifest alone does not provide
 offline operation. **Do not enter real personal health information into the
-prototype** — persistence, validation and the production calculation engine
-arrive in later, separately authorised stages.
+prototype** — persistence, interface integration and the remaining stages
+arrive in later, separately authorised work orders.
 
 The status of every plan item is tracked in
 [`docs/future-plan/PRODUCT-ROADMAP.md`](docs/future-plan/PRODUCT-ROADMAP.md).

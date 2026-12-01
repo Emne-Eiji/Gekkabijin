@@ -125,3 +125,23 @@ vitest.config.ts
 Untracked/working tree:
  M src/domain/estimate.ts
 ?? docs/evidence/wo02-verification.txt
+
+=== FINAL WO-02 delivery gate (after documentation alignment) — 2026-12-01T13:56:15Z ===
+--- npm ci
+0
+--- typecheck
+
+--- typecheck:tests
+
+--- unit
+ Test Files  14 passed (14)
+      Tests  335 passed (335)
+--- e2e (CI=1)
+  12 passed (23.3s)
+--- build
+✓ built in 861ms
+989d43611b7484956f30fe6bab79dd7cebf1e4228ea6cc0c5eea9af6c70069cf  -
+--- spec checker
+ALL CHECKS PASSED (1119 checks)
+--- docs checker
+29 required documents, 21 asset files and 20 living documents verified (content, links, terminology, placeholders).

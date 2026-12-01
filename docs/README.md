@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
-WO-01C-A, WO-01D and WO-01D-A
+WO-01C-A, WO-01D, WO-01D-A and WO-02
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -52,10 +52,15 @@ then the documents below as needed.
   owner on 2026-12-01 (WO-01D) and published to `main`**. The WO-01D README
   refresh and repository artwork were accepted subject to the WO-01D-A
   decision-register correction and are published on `main` (WO-01D-A,
-  2026-12-01); the decision register now records D-19…D-25 as Approved. All
-  calculation, validation, reminder, question, conflict, visual-state and
-  storage behaviour described in the specifications is **not yet
-  implemented**; implementation requires a new work order (Stage B and later).
+  2026-12-01); the decision register now records D-19…D-25 as Approved.
+- **Stage B — the pure domain engine — was implemented under WO-02
+  (2026-12-01) on the `progress` branch** and awaits the owner's delivery
+  review: the O-05 engineering-readiness package and the pure TypeScript
+  domain layer (`src/domain/`) with 335 unit tests over the accepted rules,
+  examples and matrices; the application bundle is byte-identical to the
+  baseline (nothing is wired into the UI yet). The branch is **not merged to
+  `main`**. Persistence (Stage C) and every later stage remain unauthorized
+  until separately commissioned.
 - Live status of every plan item: [PRODUCT-ROADMAP.md](future-plan/PRODUCT-ROADMAP.md).
 
 ## Future product direction
@@ -92,3 +97,4 @@ specifications govern.
 | [reports/WO-01C-COMPLETION-REPORT.md](reports/WO-01C-COMPLETION-REPORT.md) | The WO-01C boundary-confirmation report: precision model, question lifecycles, conflict rules, the end-only estimate rule, fresh verification results, publication status |
 | [reports/WO-01C-A-COMPLETION-REPORT.md](reports/WO-01C-A-COMPLETION-REPORT.md) | The WO-01C-A corrective report: the BC-19 conflict-state consistency correction (preserved pairing while unresolved, explicit resolution as the only recalculation trigger), checker assertions, fresh verification results, publication status |
 | [reports/WO-01D-COMPLETION-REPORT.md](reports/WO-01D-COMPLETION-REPORT.md) | The WO-01D acceptance-and-publication report: owner acceptance of Stage A, the fast-forward publication to `main`, the README refresh, the original repository artwork, fresh verification results, delivery archive |
+| [reports/WO-02-COMPLETION-REPORT.md](reports/WO-02-COMPLETION-REPORT.md) | The WO-02 Stage B report: engineering readiness (O-05), the pure domain engine and module inventory, the traceability of decisions and specifications to implementation and tests, the full verification evidence, the independent review findings, delivery archive |

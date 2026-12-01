@@ -150,7 +150,32 @@ specification checks verify the corrected conflict-state semantics
 (BC-19/CC-21) through the checker's executable mirror; they are not evidence
 that conflict handling is implemented — WO-01C-A authorizes no implementation.
 
-## 3. Domain and data integrity (Planned — Stage B+)
+## 2f. WO-02 checks actually run after the domain-engine implementation (2026-12-01)
+
+Environment: Node v24.22.3, npm 11.19.1, git 2.47.3, Linux; Vitest 3.2.7 with
+the Chromium headless shell (build v1255). All commands were run in the
+repository after the WO-02 implementation was applied; none of the results
+below are carried over from §2e. The full outputs are preserved as
+`docs/evidence/wo02-verification.txt`.
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency install | `npm ci` | Exit 0 (lockfile extended once, deliberately, by the WP0 dev-dependency addition: vitest 3.2.7 + @types/node 24) |
+| TypeScript (application) | `npm run typecheck` | Exit 0, no diagnostics (`tsc -b`, `src` only) |
+| TypeScript (tests) | `npm run typecheck:tests` | Exit 0, no diagnostics (`tsc -p tsconfig.test.json`) |
+| Unit-test suite | `npm run test:unit` | **335 / 335 passed** across 14 files — LC-01…LC-20, BC-01…BC-24, worked Examples A–P, the §5.1 eligibility matrix, the DT-01/DT-03…DT-09 date and timezone cases, immutability and the §3–§3c/§4 matrices, against the production TypeScript implementation with independently authored expected values |
+| E2E suite | `CI=1 npm run test:e2e` | **12 / 12 passed** (fresh dev server — the WP0.4 correction prevents any stale-server reuse; includes axe zero-violation and zero-external-request checks) |
+| Production build | `npm run build` | Exit 0; bundle byte-identical to the accepted baseline (aggregate SHA-256 `989d4361…69cf` of `dist/assets/*.js|css` unchanged) — the domain layer is not imported by the application, so no runtime behaviour changed |
+| Specification checker | `node scripts/verify-spec-examples.mjs` | **1119 / 1119 checks passed** — unchanged, not weakened |
+| Documentation checker | `node scripts/verify-docs.mjs` | All checks passed — 29 required documents, 21 asset files, 20 living documents |
+| Domain purity scans | `grep` over `src/domain` | 0 React imports, 0 DOM globals (the only `window`-like name is the six-interval window, renamed `windowIntervals`), 0 storage/network/fs/console references; the single `new Date(clock)` converts a caller-supplied instant in `localTodayOf` (the documented clock seam) |
+| Git scope review | `git diff --name-only f798030 <tip>` | Only `src/domain/**`, `tests/unit/**`, `package.json`, `package-lock.json`, `playwright.config.ts`, `tsconfig.test.json`, `vitest.config.ts`, `README.md` (development section), `docs/evidence/wo02-*.txt`, `docs/TEST-PLAN.md`, `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/README.md`, `docs/future-plan/PROGRESS-LOG.md`, `docs/reports/WO-02-COMPLETION-REPORT.md` — no `src/app`, `src/components`, `src/features`, `src/styles`, `src/data`, `src/lib`, `public/`, `index.html`, `LICENSE` or `scripts/verify-spec-examples.mjs` / `tests/e2e` change |
+
+The unit suite verifies the **production implementation**; the specification
+checker remains a separate specification-level regression and was not
+replaced or weakened (its file is byte-identical to the accepted baseline).
+
+## 3. Domain and data integrity (Implemented and passing — WO-02 unit suite)
 
 | ID | Case | Spec |
 |---|---|---|
@@ -179,7 +204,7 @@ that conflict handling is implemented — WO-01C-A authorizes no implementation.
 | DI-23 | Approximate assertions never enter any calculation: eligible starts/ends, intervals, durations, estimate, cycle day all unchanged by an approximate boundary | DOM §3.7, CALC §3, LIFECYC BC-03/BC-15 |
 | DI-24 | Relationship conflicts: overlapping completed periods and recovered starts inside periods retained and flagged, excluded from durations and affected intervals; ambiguous ends held inert; two open periods never auto-closed | VAL §6, LIFECYC BC-18…BC-21 |
 
-## 3b. Lifecycle, reminder and guidance cases (Planned — staged; specification verified now by `scripts/verify-spec-examples.mjs`)
+## 3b. Lifecycle, reminder and guidance cases (Implemented and passing — WO-02 unit suite; specification also verified by `scripts/verify-spec-examples.mjs`)
 
 The twenty lifecycle examples are specified with full record sets in
 `docs/LIFECYCLE-EXAMPLES.md` and are already verified at the specification
@@ -229,7 +254,7 @@ re-verify them in the application.
 | HG-04 | All user-facing guidance wording (question, options, labels, signposting) passes an appropriate medical-language review before implementation or release — an acceptance precondition, recorded per release | HEALTH §5 |
 | HG-05 | No causal, diagnostic, normal/abnormal or reassurance language anywhere in product copy | HEALTH §4 |
 
-## 3c. Boundary-confirmation cases (Planned — staged; specification verified now by `scripts/verify-spec-examples.mjs`)
+## 3c. Boundary-confirmation cases (Implemented and passing — WO-02 unit suite; specification also verified by `scripts/verify-spec-examples.mjs`)
 
 The twenty-four boundary-confirmation examples (WO-01C §12) are specified with
 full record sets and interaction answers in `docs/LIFECYCLE-EXAMPLES.md` §4
@@ -267,7 +292,7 @@ application.
 | IN-01 | The eight interaction situations map to exactly one stored interaction state each; the priority order (conflict > start > end > catch-up) holds at every journal event | REM §5, LIFECYC §4 (situations) |
 | IN-02 | Epoch rules: an edit that changes a boundary value re-arms pacing and grants at most one backstop while preserving the lifetime cap | REM §6, LIFECYC BC-24 |
 
-## 4. Calculation correctness (Planned — Stage B+)
+## 4. Calculation correctness (Implemented and passing — WO-02 unit suite)
 
 | ID | Case | Spec |
 |---|---|---|
@@ -293,7 +318,7 @@ application.
 | CC-20 | Flagged (conflicted) periods: durations excluded and the intervals anchored at flagged starts excluded from the estimate window; the estimate recomputes from unflagged starts | VAL §6, LIFECYC BC-18/BC-19 |
 | CC-21 | Unresolved-conflict pairing invariants (BC-19): conflict detection preserves the original completed-period association — no re-pairing of the existing end to the recovered start, no spuriously open start; the recovered start sets no interval, cycle day or estimate anchor while unresolved; the derivation never mutates records; after the user's explicit resolution, durations, intervals and the estimate recompute from the resolved records | VAL §6, DOM §4.2, CALC §4 step 1, LIFECYC BC-19 |
 
-## 5. Date and time behaviour (Planned — Stage B+)
+## 5. Date and time behaviour (Implemented and passing — WO-02 unit suite; DT-01/DT-02 device-side remain interface-stage)
 
 | ID | Case |
 |---|---|
@@ -355,15 +380,23 @@ Viewports: 320, 390, 820 (tablet), 1280–1440 (desktop).
 
 ## 8. Known suite gaps (recorded for the next stage)
 
-- `tsconfig.json` includes only `src`; the test file, Playwright and Vite
-  configurations are outside type checking (type errors in tests currently surface
-  as runtime failures).
-- `playwright.config.ts` sets `reuseExistingServer: true`, which can let a stale
-  dev server satisfy the webServer check and mask a regression.
-- No unit-test runner is wired into `package.json` (Stage A is documentation-only;
-  wiring one is a small code change requiring owner approval).
+- ~~`tsconfig.json` includes only `src`; the test file, Playwright and Vite
+  configurations are outside type checking~~ **Closed by WO-02 WP0.2**
+  (2026-12-01): `tsconfig.test.json` type-checks `src`, `tests/unit` and
+  `vitest.config.ts` via `npm run typecheck:tests`, while the production
+  `tsc -b` program still includes `src` only.
+- ~~`playwright.config.ts` sets `reuseExistingServer: true`, which can let a
+  stale dev server satisfy the webServer check and mask a regression~~
+  **Closed by WO-02 WP0.4** (2026-12-01): `reuseExistingServer` is now
+  `!process.env.CI`; verification runs use `CI=1` so a fresh server always
+  starts (before/after evidence: `docs/evidence/wo02-playwright-*.txt`).
+- ~~No unit-test runner is wired into `package.json`~~ **Closed by WO-02
+  WP0.1/WP0.3** (2026-12-01, the O-05 engineering-readiness package):
+  Vitest 3.2.7 wired with `test:unit` / `typecheck:tests` scripts and an
+  `engines.node >= 22.0.0` declaration; 335 unit tests pass.
 - No project against the production build; no visual-regression comparison; no
-  real-device testing; no screen-reader pass; flakiness unmeasured.
+  real-device testing; no screen-reader pass; flakiness unmeasured. (These
+  remain open; they belong to the interface and release-audit stages.)
 
 These are recommendations for the next work order, not silent changes.
 

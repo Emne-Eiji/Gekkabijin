@@ -1,0 +1,108 @@
+WO-02 independent review — preserved verbatim from the reviewer's report
+(2026-12-01). The reviewer was an isolated agent instance with direct access
+to the specifications, the diff and the tests, and no access to the
+implementation agent's reasoning or summaries.
+
+VERDICT: approve-with-findings — three low-severity findings; no critical,
+high or medium defects. Every worked example, lifecycle/boundary example and
+eligibility rule re-derived by hand matches the implementation. All required
+commands pass.
+
+COMMAND RESULTS (re-run by the reviewer):
+- npm run typecheck: exit 0, no diagnostics
+- npm run typecheck:tests: exit 0, no diagnostics
+- npm run test:unit: 14 files / 335 tests, all passed (re-run twice, plus
+  once with a temporary reviewer scratch test, removed afterwards — tree
+  confirmed clean)
+- node scripts/verify-spec-examples.mjs | tail -1: ALL CHECKS PASSED (1119 checks)
+- node scripts/verify-docs.mjs | tail -1: 29 required documents, 21 asset
+  files and 20 living documents verified
+
+FINDINGS:
+
+1. LOW — src/domain/types.ts:30-33 and src/domain/answers.ts:31-36 — error
+   code ANSWER_INAPPLICABLE is outside the VALIDATION-SPEC §7 taxonomy. The
+   guard itself implements D-20/D-21 ("a start answer never writes over an
+   existing assertion") and contradicts no example. Suggested correction:
+   record the code in VALIDATION-SPEC §7 via a docs amendment (preferred,
+   since the guard is correct), or map the rejection to an existing
+   documented code.
+
+2. LOW — src/domain/questions.ts:311-312 — the earlier-period resolution
+   prompt can be triggered by a pending (unassociated) start assertion.
+   Mitigating: scripts/verify-spec-examples.mjs:616-617 has the identical
+   guard, so the production matches the executable mirror exactly; no worked
+   example exercises this input. Suggested correction: add the association
+   check in a later work order together with the checker (they must change
+   together).
+
+3. LOW (specification-wording tension, not an implementation deviation) —
+   cycle-day anchoring while a relationship conflict is open. DOMAIN-MODEL
+   §5.1 qualification 5 says conflicted periods are "all 'No' in every
+   column"; the implementation computes the cycle day from the preserved
+   view without filtering conflictedStarts, which the more specific rules
+   require: D-24 enumerates the exclusions as durations and estimate-window
+   intervals (cycle day is not listed) and BC-19 explicitly requires cycle
+   day 5 anchored at the flagged, preserved start. Suggested correction: a
+   future docs pass should qualify the §5.1 row-5 wording. No code change
+   needed.
+
+No critical/high/medium findings. None of the hunted defect classes were
+found: no off-by-one in inclusive duration; the pairing never closes an
+earlier start before a later one; endQuestionDue target order is exactly
+REMINDER-SPEC §3.3's; P1->P2->P3 order with P4 suppression matches the
+checker; the start-question retry budget is exactly one later opportunity;
+no approximate field is read by any calculation path; the estimate anchor is
+never flagged or pending; no mutation of readonly inputs (all .sort() calls
+operate on fresh arrays — confirmed by grep and by the frozen-fixture
+tests).
+
+VERIFIED-OK (personally re-derived / re-computed):
+- Examples A-P recomputed by hand and executed against the production
+  functions: mean 29 / window 11-29..12-03 (A); median 29, Q1 28 / Q3 30
+  (B); median 30, Type-7 Q1 28.25 / Q3 32.5 -> floor 28 / ceil 33 (C);
+  half-up ties 29.5->30 and 28.5->29 (D); six-of-eight window with 30.5->31,
+  29.25->29, 31.75->32, window 12-01..12-04 (E); mean 27.67->28 with order
+  independence (F); D-08 statuses (H); durations mean 4.5->5 (I); 2 intervals
+  -> insufficient (J); pending/non-menstrual starts never anchor, cycle day
+  30, promotion recomputes (K); open start contributes interval 28 and
+  anchors (L); end-only moves nothing (M); completion changes durations only
+  (N); BASE6 estimate bit-identical, cycle day 28 (O); approximate inert,
+  promotion -> 26.25->26, range 21-28, anchor 09-14, window 10-05..10-12,
+  centre 10-10 (P).
+- Pairing walkthroughs on LC-09/LC-10/BC-18/BC-19/BC-21 record sets: BC-18
+  step 2 pairs 10-20->10-19 (2 days) then 10-22->09-21 (32 days), both
+  flagged, durations [4,4,3,4], intervals [28,28,28], estimate anchored
+  08-24, both overlap pairs still in completedPeriods while
+  durationStatistics.periodCount is 4; BC-19 unresolved view preserves the
+  original pairing (no spurious open start, cycle day 5 on 2026-09-25, not
+  3), estimate anchored 08-24; explicit resolution recomputes durations
+  [4,4,3,4,4] and intervals [28,28,28,28]; BC-21 heldEnds -> BASE's 4
+  periods, both starts open, LC-09 estimate.
+- Eligibility matrix §5.1 (9 rows incl. extension rows) plus qualifications
+  1-4 and the 8 WO-01A checks derived from the view and compared with the
+  matrix as written.
+- Validation §2-§4/§7: all date rules, classification rejection without
+  coercion, BOUNDARY_PRECISION_CONFLICT, FIELD_TYPE flags, notes 2000 /
+  medicationContext 300 / custom-symptom 12-per-day and 60-char / 16 KB
+  limits, DUPLICATE_DATE, START_AFTER_OBSERVATION, END_BEFORE_START.
+- Question lifecycle: BC-01..BC-24 plus the eight interaction situations
+  with literal expectations; enum domains match the accepted baseline sets.
+- Purity/immutability: the only clock use in src/domain is localTodayOf
+  (the documented seam); every deterministic function receives today
+  explicitly; frozen-record tests pass; snapshots bit-identical.
+- Architecture boundaries: no imports in src/domain outside the module
+  itself; no domain import in the application; tsconfig includes src only;
+  scripts/verify-spec-examples.mjs and tests/e2e unchanged; src/app,
+  src/components, src/features, src/styles, public/, index.html untouched.
+- Test quality: expected values are independently authored literals; the
+  only same-function comparisons are the invariance requirements
+  themselves; table-driven it.each used in localDate/estimate/validation
+  and the matrix loop; all 20 LC and all 24 BC examples present; Examples
+  A-P covered; DT-01/DT-03..DT-09 covered with real TZ switching.
+
+Next actions (owner/maintainer, non-blocking): (a) decide finding 1 —
+document ANSWER_INAPPLICABLE in VALIDATION-SPEC §7; (b) schedule the
+finding-2 association check as a paired change to production + checker;
+(c) clarify the DOMAIN-MODEL §5.1 row-5 wording against D-24/BC-19 in the
+next documentation pass.

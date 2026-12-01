@@ -253,3 +253,42 @@ evidence lives in stage reports under `docs/reports/`.
   the post-correction state, not a weakened check); no other check was
   weakened or removed. Open items O-01, O-05, O-06 and O-07 remain open.
 
+
+## 2026-12-01 — WO-02: Stage B, the pure domain engine (delivered on `progress`)
+
+- The owner authorized WO-02 (engineering readiness as the mandatory first
+  package, the pure TypeScript domain engine, comprehensive automated testing,
+  an independent review and a delivery report). Baseline `f798030` verified
+  (both branches; clean tree) before any change.
+- O-05 was executed as WP0: Vitest 3.2.7 wired as the unit-test runner
+  (dev-dependency only), `tsconfig.test.json` separating test type checking
+  from the production program, `engines.node >= 22.0.0` declared from the
+  dependency evidence (Vite 6 `^18 || ^20 || >=22`; Playwright `>=20`; Node
+  18/20 end-of-life), and the Playwright `reuseExistingServer: !CI`
+  correction with before/after stale-server evidence.
+- The domain layer was implemented in `src/domain/` (eleven modules):
+  validating `LocalDate` and calendar arithmetic; the schema-version-1
+  `DayRecord` validation with typed errors; episodes and the D-15 lifecycle
+  states; the D-15 most-recent-unconsumed-start pairing with the D-24
+  conflict rules (preserved pairing while unresolved, explicit user
+  resolution as the only recalculation trigger, ambiguous ends held); the
+  D-02 estimate engine (mean + min–max for 3–4 intervals, median + Type-7
+  IQR for 5–6, three-interval threshold, half-up centre rounding, outward
+  bounds, most-recent-eligible-start anchor) and D-08 window status; the
+  D-20/D-21 answer creation paths; and the boundary-question and reminder
+  derivations with the P1–P4 pacing rules, interaction-state isolation and
+  notification independence.
+- 335 unit tests (14 files) cover LC-01…LC-20, BC-01…BC-24, worked Examples
+  A–P, the DOMAIN-MODEL §5.1 eligibility matrix, the WO-01A eligibility
+  checks, and the DT date/time cases, with independently authored expected
+  values. The specification checker is unchanged (1119/1119) and the
+  application bundle is byte-identical to the accepted baseline.
+- An independent review approved the delivery with three low-severity
+  findings (an error code outside the VALIDATION-SPEC §7 table; a
+  resolution-opportunity guard that matches the checker exactly but not the
+  stricter reading of REMINDER-SPEC §6; a DOMAIN-MODEL §5.1 wording tension
+  with D-24) — all reported with proposed dispositions in
+  `docs/reports/WO-02-COMPLETION-REPORT.md`, none blocking.
+- Open items after WO-02: O-01, O-06 and O-07 (O-05 resolved). Stage C and
+  later remain unauthorized; the `progress` branch awaits the owner's review
+  and is NOT merged to `main`.
