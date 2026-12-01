@@ -335,7 +335,7 @@ Each question and follow-up moves through derived states:
 **The eight interaction situations the model must distinguish (WO-01C §6):**
 
 | # | Situation | Interaction state stored | Effect on questions |
-|---|---|---|
+|---|---|---|---|
 | 1 | No boundary information supplied | `not-asked` or `asked-pending` for the start question | Start question eligible (once, plus one retry); end question eligible per P1 unknown-start pacing |
 | 2 | Start confirmed, end unknown | start: `answered-terminal` | End question runs its full lifecycle (§3.3) |
 | 3 | End confirmed, start unknown | end: `answered-terminal` (completed or end-only) | Recovery question eligible once, unless suppressed |
