@@ -1,0 +1,4 @@
+  ✓  11 [mobile-chromium] › tests/e2e/app.spec.ts:69:1 › does not request external application assets or personal-data endpoints (748ms)
+  ✓  12 [mobile-chromium] › tests/e2e/app.spec.ts:85:1 › practical accessibility smoke checks on primary sections (3.6s)
+
+  12 passed (18.8s)

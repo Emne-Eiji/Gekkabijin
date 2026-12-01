@@ -109,8 +109,12 @@ The status of every plan item is tracked in
 
 Verified against this repository.
 
-**Prerequisites:** a currently supported Node.js LTS release compatible with
-Vite 6, and npm. (The recorded verification environment used Node 24.)
+**Prerequisites:** Node.js **>= 22.0.0** and npm. The supported range is
+declared in `package.json` (`engines.node`) and reflects the dependency tree:
+Vite 6 requires `^18 || ^20 || >=22`, Playwright requires `>=20`, and Node 18
+and 20 are end-of-life at the time of writing — so the supported set is every
+currently supported Node line (22, 24, …). The recorded verification
+environment used Node 24.
 
 ```bash
 # Install the exact locked dependency set
@@ -123,11 +127,14 @@ npx playwright install chromium
 **Everyday commands:**
 
 ```bash
-npm run dev          # development server at http://localhost:5173
-npm run typecheck    # TypeScript project check (tsc -b)
-npm run build        # production build (tsc -b && vite build)
-npm run test:e2e     # Playwright suite (desktop + mobile Chromium)
-npm run screenshots  # regenerate viewport screenshots into docs/screenshots/
+npm run dev                  # development server at http://localhost:5173
+npm run typecheck            # TypeScript project check (tsc -b)
+npm run typecheck:tests      # type check of the unit-test suite
+npm run build                # production build (tsc -b && vite build)
+npm run test:unit            # Vitest unit suite (pure domain engine)
+npm run test:unit:watch      # Vitest in watch mode
+npm run test:e2e             # Playwright suite (desktop + mobile Chromium)
+npm run screenshots          # regenerate viewport screenshots into docs/screenshots/
 
 node scripts/verify-spec-examples.mjs   # spec arithmetic + schema + eligibility checks
 node scripts/verify-docs.mjs            # documentation consistency checks
@@ -135,6 +142,11 @@ node scripts/verify-docs.mjs            # documentation consistency checks
 
 `npm run test:e2e` starts the Vite development server through the Playwright
 configuration unless a compatible server is already listening on port 5173.
+For verification runs, set `CI=1` (for example `CI=1 npm run test:e2e`): the
+configuration then never reuses an existing server and always starts a fresh
+development server, so a stale process on port 5173 cannot silently satisfy
+the readiness check and conceal a regression (Vite's `strictPort` makes a
+port conflict fail loudly).
 Review `scripts/capture-screenshots.mjs` before running the screenshot task;
 generated screenshots should not overwrite approved reference evidence
 without review.
