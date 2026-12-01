@@ -2,9 +2,9 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/DOMAIN-MODEL.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections and observation-lifecycle rules applied (WO-01A, WO-01B); awaiting product-owner acceptance
-**Governing decisions:** D-01, D-03, D-04, D-05 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 … D-18 (owner-approved in WO-01B)
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
+**Status:** Stage A specification with the WO-01C boundary-confirmation and incomplete-record follow-up rules applied; awaiting product-owner acceptance
+**Governing decisions:** D-01, D-03, D-04, D-05 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 … D-18 (owner-approved in WO-01B); D-19 … D-25 (proposed in WO-01C, awaiting owner acceptance)
 
 ---
 
@@ -19,10 +19,18 @@ Since WO-01B, this document also defines the **observation lifecycle**: the four
 states a menstrual observation can take as the user learns or records its
 boundaries, and the calculation-specific eligibility of each state (§3.6, §5).
 
+Since WO-01C, it additionally defines **boundary precision** (§3.7): the
+difference between an exact boundary, an approximate boundary, a boundary the
+user does not remember, and one not yet confirmed — and the rules that keep
+them distinguishable — together with the **association rules** for boundary
+assertions created through the confirmation questions (§3.3, §3.4) and the
+relationship-conflict rules for recovered or corrected boundaries
+(`docs/VALIDATION-SPEC.md` §6).
+
 ## 2. Core principle (D-05)
 
 > **Bleeding is an observation. Menstruation is a classification. They are not
-> interchangeable.**
+interchangeable.**
 
 The model must distinguish four record kinds:
 
@@ -65,7 +73,12 @@ influence estimates.
 Classification and lifecycle are separate dimensions (D-15): an observation is
 first classified or not (§3.2), and independently of that, its period boundaries
 are known, partially known or unknown (§3.6). Neither dimension is ever inferred
-from the other.
+from the other. WO-01C adds a third, equally independent dimension: **boundary
+precision** (§3.7) — whether an asserted boundary is exact or approximate, and
+whether a missing boundary is unknown or merely not yet confirmed. Precision is
+never inferred from the classification, the lifecycle state, the flow value, the
+date, or any surrounding record; approximate and exact information are never
+interchangeable (D-19, proposed).
 
 ## 3. Record concepts
 
@@ -139,6 +152,35 @@ The user's explicit statement that a menstrual period began on a date.
   assertion are both explicit claims stored on the day record, whenever that record
   was written.
 
+**Creation paths (WO-01C, D-20 — proposed):** a start assertion enters the store
+through exactly three paths, and all three produce the same stored fact:
+
+1. **Direct marking** — the user marks a start on a day record (the original flow).
+2. **The start-confirmation answer "Yes, it started today"** — asked when a
+   menstrual-classified bleeding observation is recorded (`docs/REMINDER-SPEC.md`
+   §3.1); the answer creates an exact start assertion on that date for that
+   period, marks the period start-confirmed and open, and permanently suppresses
+   the same start question for that period.
+3. **The start-recovery answer "No, it started earlier" + an exact date**
+   (`docs/REMINDER-SPEC.md` §3.2) — the answer creates an exact start assertion on
+   the entered earlier date. The entered date must be a real calendar date on or
+   before the recording date; a later date is a validation error, and the same
+   date resolves to the "started today" path after an explicit confirmation. If
+   the earlier date carries no bleeding observation, the assertion is **pending**
+   per the association rule above until the user records and classifies that day
+   (the interface may offer, never require, completing it).
+
+**Association and duplicate protection (WO-01C):** every boundary assertion is
+associated with exactly one period. Association precedence: the user's explicit
+selection (when the interface presents a choice) > the currently open period
+context > an ambiguity flag (`docs/VALIDATION-SPEC.md` §6), which retains the
+assertion inert and asks the user to clarify. A date that already carries a start
+assertion never receives a second one; a same-date duplicate observation is an
+edit of the same day record (one record per date, D-04), and the start question
+is not re-asked for a date that already carries a start assertion or for a day
+that continues a known-open period. A start answer never writes over an existing
+assertion; changing one is an explicit user correction (§8).
+
 ### 3.4 Explicit menstrual-period end assertion
 
 The user's explicit statement that a menstrual period ended on a date.
@@ -156,6 +198,17 @@ The user's explicit statement that a menstrual period ended on a date.
   *completed* and to enter duration statistics (§3.6, state D).
 - A period with no associated end assertion is an open record: retained,
   displayed, excluded from duration statistics (§3.6, state C).
+
+**Creation paths (WO-01C, D-21 — proposed):** an end assertion enters the store
+through exactly two paths, both producing the same stored fact: direct marking,
+and the end-confirmation answer "Yes, today is the last day" (`docs/REMINDER-SPEC.md`
+§3.3), which creates an exact end assertion on the recorded date and closes the
+relevant period when the boundary association is unambiguous (the pairing rule of
+§4.2, with an ambiguity flag otherwise). The answers "No, my period is continuing"
+and "I'm not sure" create **no assertion at all** — they are interaction state
+(`docs/REMINDER-SPEC.md` §5) and never records. A completed period is never asked
+the same end-confirmation question again; re-opening one requires an explicit
+correction (§8).
 
 ### 3.5 Daily journal content
 
@@ -247,6 +300,51 @@ inert. A **missing journal day** is never interpreted as anything (§4.1). These
 rows of the eligibility matrix (§5) are not lifecycle states of a menstrual
 observation; they are the alternative record kinds the model keeps apart.
 
+## 3.7 Boundary precision (D-19, proposed in WO-01C)
+
+A boundary is not merely present or absent: the model distinguishes **four
+knowledge states**, which are never treated as interchangeable:
+
+| Knowledge state | Meaning | Representation |
+|---|---|---|
+| **Exact** | The user asserts this date precisely | `menstrualStart: true` / `menstrualEnd: true` (the original assertion fields) |
+| **Approximate** | The user supplies a date but flags it as approximate ("around this date") | `menstrualStartApprox: true` / `menstrualEndApprox: true` (§6) |
+| **Unknown** | The user answered that they do not remember, or never knew | No assertion; the recovery question is permanently suppressed for that period |
+| **Not yet confirmed** | No assertion and no answer yet; the confirmation question is still open | No assertion; the question may be asked per `docs/REMINDER-SPEC.md` §3 |
+
+Rules:
+
+- An **approximate boundary is retained and displayed, but is never a numeric
+calculation input** (D-19, proposed, pending owner acceptance — the alternative
+of letting approximate data widen displayed ranges is open item O-07). It is
+never an eligible start (no interval, no cycle day, no estimate anchor) and
+never an eligible end (it completes no period and contributes no duration).
+It follows the same association rule as an exact assertion (D-14): associated
+when the same date carries a menstrual classification; pending or conflicted
+otherwise — and even an associated approximate assertion stays calculation-inert.
+- An approximate boundary is displayed with an explicit qualifier (for example,
+"start recorded as approximate — around 2026-09-15"; `docs/VISUAL-STATES.md` §4)
+and is never silently rendered as, or converted into, an exact date.
+- Approximate information is **provenance-preserving**: it records what the user
+actually remembers. Silently treating it as exact would manufacture certainty
+the user never claimed; discarding it would lose real information. It is kept,
+shown, and excluded from arithmetic.
+- An approximate assertion never overwrites an existing exact assertion; the
+reverse direction is an explicit user correction ("I now know the exact date"),
+a normal edit that re-derives everything (§8) and promotes the boundary to
+exact eligibility.
+- "Unknown" and "not yet confirmed" are different facts: the first is an answer
+(the question will not be asked again for that period), the second an open
+question (which the interaction policy may present, at most within its caps —
+`docs/REMINDER-SPEC.md` §3, §6). Both leave the record exactly as it is; a
+boundary is never guessed, defaulted, or fabricated to move a record out of
+either state.
+- The lifecycle states of §3.6 are defined by **exact** boundaries. An episode
+with an approximate start and no exact boundaries is displayed as an
+incomplete observation carrying approximate start information (state A/B
+presentation plus the approximate qualifier); it anchors nothing until the user
+confirms an exact start.
+
 ## 4. Derived concepts
 
 Derived data is computed from records on demand, is always reproducible, and is
@@ -289,7 +387,13 @@ term is unified to *completed period* by WO-01B, D-15.)
 - An eligible end may close a period whose start lies in an earlier episode; the
   pairing follows the explicit assertions, and the resulting duration is the
   user's own recorded claim. Conflicts are handled by the flagging rules of
-  `docs/VALIDATION-SPEC.md` §6, never by silent repair.
+  `docs/VALIDATION-SPEC.md` §6, never by silent repair. WO-01C extends those
+  rules to recovered and corrected boundaries: a recovered start that falls
+  within an existing completed period, a recovered end that creates overlapping
+  completed periods, and any ambiguous association are flagged as relationship
+  conflicts — retained, excluded from the affected statistics until the user
+  resolves them, and never silently re-paired, moved or discarded (D-24,
+  proposed).
 
 ### 4.3 Incomplete menstrual observations and open periods
 
@@ -377,10 +481,25 @@ Qualifications (explicit, not weakenings):
 5. Extension rows (same rules, retained and inert — D-14): a boundary assertion on
    an **unclassified** observation or an **observation-less date** (pending), a
    boundary assertion on an explicitly **non-menstrual** observation (conflicted),
-   and a **journal-only day** (symptoms, mood, notes) are all "No" in every column.
+   a **journal-only day** (symptoms, mood, notes), an **approximate start**
+   (`menstrualStartApprox`, §3.7 — retained, displayed, never an anchor), an
+   **approximate end** (`menstrualEndApprox` — retained, displayed, completes
+   nothing), and **periods flagged as relationship-conflicted** (recovered or
+   overlapping boundaries; `docs/VALIDATION-SPEC.md` §6) are all "No" in every
+   column until the user corrects or resolves them.
 6. The derivation steps that collect eligible inputs are specified in
    `docs/CALCULATION-SPEC.md` §3–4; the twenty validated lifecycle examples are in
-   `docs/LIFECYCLE-EXAMPLES.md`.
+   `docs/LIFECYCLE-EXAMPLES.md` §3, and the twenty-four boundary-confirmation
+   examples (WO-01C) are in its §4.
+7. **Precision qualification (D-19, proposed):** only **exact** boundary assertions
+   are ever calculation inputs. An approximate start never anchors; an approximate
+   end never completes a period or contributes a duration. Approximate
+   information is retained and displayed with its qualifier, never converted.
+8. **End-only qualification (D-23, proposed):** an end-only observation never
+   invalidates an otherwise valid historical start-based estimate — the estimate,
+   anchored at the most recent eligible start, remains available and unchanged —
+   but it never supplies a new cycle-start anchor or a duration
+   (`docs/CALCULATION-SPEC.md` §5.8).
 
 ### 5.2 State families and their single sources of truth (WO-01B §8)
 
@@ -389,16 +508,17 @@ place, none of them stored fields:
 
 | State family | Definition | Source of truth |
 |---|---|---|
-| Cycle-start eligibility | Whether a record's start may anchor intervals, the cycle day or an estimate | Derived from records (classification + start assertions; §3.3, §5.1) |
+| Cycle-start eligibility | Whether a record's start may anchor intervals, the cycle day or an estimate | Derived from records (classification + exact start assertions; §3.3, §3.7, §5.1) |
 | Completed-period eligibility | Whether a start-and-end pair forms a completed period | Derived from records (§4.2) |
-| Period-duration eligibility | Whether a period contributes to duration statistics | Identical to completed-period eligibility (only completed periods contribute; §4.2–4.3) |
-| Reminder state | Whether an optional follow-up is due, dismissed or answered | Derived presentation state from record dates, plus a non-record preference store for dismissals (`docs/REMINDER-SPEC.md` §4–5); never a `DayRecord` field; never alters records |
-| Visual presentation state | How a record is rendered (open, incomplete, unclassified, non-menstrual, completed) | Derived from the record and lifecycle state (`docs/VISUAL-STATES.md`); no stored field |
+| Period-duration eligibility | Whether a period contributes to duration statistics | Identical to completed-period eligibility, minus periods flagged as relationship-conflicted (only completed, conflict-free periods contribute; §4.2–4.3) |
+| Reminder and interaction state | Whether an optional follow-up or confirmation question is due, answered, dismissed or suppressed | Derived presentation state from record dates, plus a non-record preference/interaction store for dismissals **and answers** (`docs/REMINDER-SPEC.md` §5–6); never a `DayRecord` field; never alters records |
+| Visual presentation state | How a record is rendered (open, incomplete, unclassified, non-menstrual, completed, approximate-qualified) | Derived from the record and lifecycle state (`docs/VISUAL-STATES.md`); no stored field |
 
-Because every family is derived from the records (or, for dismissals, held in a
-separate preference store outside the record schema), no second source of truth
-can arise, and a dismissed reminder can never alter a classification or boundary
-assertion (§8).
+Because every family is derived from the records (or, for dismissals and
+interaction answers, held in a separate store outside the record schema), no
+second source of truth can arise, and a dismissed reminder, an "I don't
+remember" or a "still continuing" answer can never alter a classification or
+boundary assertion (§8).
 
 ## 6. Storage model (schema version 1 preview)
 
@@ -416,11 +536,19 @@ DayRecord {
                                  // default state and is distinct from an explicit
                                  // 'non-menstrual' classification
   }
-  menstrualStart?: true        // explicit start assertion on this date; calculation
-                                 // input only when associated (D-14, §3.3)
-  menstrualEnd?: true          // explicit end assertion on this date; completes a
+  menstrualStart?: true        // explicit EXACT start assertion on this date;
+                                 // calculation input only when associated (D-14, §3.3)
+  menstrualStartApprox?: true  // explicit APPROXIMATE start assertion (D-19,
+                                 // proposed; WO-01C): retained and displayed with
+                                 // an approximate qualifier, never a calculation
+                                 // input; mutually exclusive with menstrualStart
+  menstrualEnd?: true          // explicit EXACT end assertion on this date; completes a
                                  // period only when associated (D-14, §3.4); never
                                  // a cycle-start input (D-15)
+  menstrualEndApprox?: true    // explicit APPROXIMATE end assertion (D-19,
+                                 // proposed; WO-01C): retained and displayed, never
+                                 // completes a period, never a duration input;
+                                 // mutually exclusive with menstrualEnd
   journal?: {
     moods, energy, pain, symptoms, customSymptoms, notes
     medicationContext?: string // optional, free text, ≤ 300 characters (D-18);
@@ -449,7 +577,15 @@ Rules:
   observation explicitly classified non-menstrual is flagged as a conflict and
   excluded from calculations until corrected. Overlapping completed periods are
   accepted but flagged as conflicted and excluded from statistics until corrected
-  (engineering default; see `docs/VALIDATION-SPEC.md` §6).
+  (engineering default; see `docs/VALIDATION-SPEC.md` §6). Exact and approximate
+  assertions of the same boundary are mutually exclusive on a record
+  (`BOUNDARY_PRECISION_CONFLICT`, `docs/VALIDATION-SPEC.md` §3); an approximate
+  assertion never replaces an exact one without an explicit user correction.
+- Interaction answers ("it started earlier", "I don't remember", "it's
+  continuing", "I'm not sure") and question presentations are **never stored in
+  a `DayRecord`** — they live in the preference/interaction store keyed by
+  (period, question, epoch) and are inputs to the follow-up derivation only
+  (D-22, proposed; `docs/REMINDER-SPEC.md` §5).
 - `medicationContext` is the only health-context field in schema version 1
   (D-18). It is user-entered free text with a length limit, stored like any other
   journal fact. It is never required to save a day, never analysed, never shown as
@@ -465,10 +601,12 @@ Rules:
   destructive step. `updatedAt` is an instant used for ordering and multi-tab
   last-write resolution; the record deliberately stores no timezone name or offset
   (an offset can reveal location and is not needed for any calculation).
-- Preferences stored separately: theme, show-estimates, reminder dismissals. **No
-  reminder state is ever written into a `DayRecord`, and no reminder ever writes a
-  boundary assertion, classification or any record (D-16). Typical cycle/period
-  length preferences are removed entirely (D-03).**
+- Preferences stored separately: theme, show-estimates, reminder dismissals and
+  the boundary-confirmation interaction answers. **No reminder state, question
+  answer or presentation record is ever written into a `DayRecord`, and no
+  reminder or question ever writes a boundary assertion, classification or any
+  record (D-16, D-22). Typical cycle/period length preferences are removed
+  entirely (D-03).**
 
 Extensibility (future, not current scope): the classification domain can later
 acquire additional explicit categories (contraceptive-related, illness-related,
@@ -504,8 +642,11 @@ statistically eligible, and what the user is told):
 
 The twenty WO-01B lifecycle examples — one for each state, correction and
 reminder path — extend this table with full record sets, derivation results,
-eligibility statements, user-visible behaviour and reminder applicability; see
-`docs/LIFECYCLE-EXAMPLES.md`.
+eligibility statements, user-visible behaviour and reminder applicability; the
+twenty-four WO-01C boundary-confirmation examples (BC-01…BC-24) — one per
+required scenario of WO-01C §12 — extend it with the confirmation-question
+lifecycles, precision handling, conflict handling and the end-only historical-estimate
+behaviour; see `docs/LIFECYCLE-EXAMPLES.md`.
 
 ## 8. Corrections and deletion
 
@@ -519,11 +660,23 @@ eligibility statements, user-visible behaviour and reminder applicability; see
   stores and reports success or failure honestly (future stage).
 - Estimates are never stored as records, so deleting records never leaves an
   orphaned estimate.
-- **Reminders, follow-ups and any medication question never create, edit or remove
-  a record, classification or boundary assertion (D-16).** Only the user's explicit
-  action changes records; ignoring or dismissing a follow-up leaves every record
-  exactly as it was. Dismissing a reminder is stored in the preference store, never
-  in a `DayRecord` (§5.2, §6).
+- **Corrections between precision states are explicit** (§3.7): confirming an
+  approximate boundary as exact ("I now know the exact date") promotes it to
+  exact eligibility and recomputes every derived value; replacing an exact
+  assertion with an approximate one is likewise an explicit correction, never a
+  silent conversion. Correcting an exact date to another exact date re-validates
+  the record against every boundary-consistency and relationship rule and
+  recomputes; a corrected boundary that would conflict with other records is
+  flagged and held for clarification, never silently accepted and never refused
+  without explanation (`docs/VALIDATION-SPEC.md` §6).
+- **Reminders, follow-ups, confirmation questions and any medication question
+  never create, edit or remove a record, classification or boundary assertion
+  (D-16, D-22).** Only the user's explicit action changes records; ignoring,
+  dismissing or *answering* a follow-up leaves every record exactly as it was —
+  answers that carry information ("it started earlier", "I don't remember",
+  "it's continuing", "I'm not sure") are stored as interaction state in the
+  preference store, never in a `DayRecord` (§5.2, §6). Dismissing a reminder is
+  likewise stored in the preference store (§5.2, §6).
 
 ## 9. Baseline mapping (what changes at implementation time)
 
@@ -542,7 +695,15 @@ eligibility statements, user-visible behaviour and reminder applicability; see
   classification from bleeding characteristics, dates, gaps, surrounding
   observations, or boundary assertions.
 - No inference of missing days, missing boundaries, or causes; no automatic
-  creation of boundary assertions by reminders or any other mechanism.
+  creation of boundary assertions by reminders, questions or any other mechanism.
+- No silent conversion between boundary knowledge states (§3.7): exact never
+  silently becomes approximate, approximate never silently becomes exact, and no
+  boundary is ever fabricated to move a record out of "unknown" or "not yet
+  confirmed".
+- No use of end dates, approximate dates, interaction answers, reminder timing or
+  journal gaps as cycle-estimation evidence; any proposal to use additional
+  estimation evidence requires a separate specification, justification and owner
+  approval (D-23; open item O-07 for approximate data).
 - No medical semantics: no normal/abnormal labelling, no diagnosis, no ovulation or
   fertility or pregnancy inference; no inference that medication or contraception
   caused an observed change (`docs/HEALTH-GUIDANCE.md`).
@@ -552,11 +713,15 @@ eligibility statements, user-visible behaviour and reminder applicability; see
 ## 11. Traceability
 
 - Scenarios 1–12: `docs/TEST-PLAN.md` §3 mirrors each as a test case; the twenty
-  WO-01B lifecycle examples: `docs/LIFECYCLE-EXAMPLES.md` (validated by
-  `scripts/verify-spec-examples.mjs`).
-- Calculation rules: `docs/CALCULATION-SPEC.md`.
-- Reminder and follow-up lifecycle: `docs/REMINDER-SPEC.md`.
-- Visual states and their accessibility requirements: `docs/VISUAL-STATES.md`.
+  WO-01B lifecycle examples: `docs/LIFECYCLE-EXAMPLES.md` §3; the twenty-four
+  WO-01C boundary-confirmation examples: `docs/LIFECYCLE-EXAMPLES.md` §4 (all
+  mirrored and asserted in `scripts/verify-spec-examples.mjs`).
+- Calculation rules: `docs/CALCULATION-SPEC.md` (§5.8 for the end-only historical
+  estimate rule; worked Examples O and P for the WO-01C arithmetic).
+- Reminder, confirmation-question and follow-up lifecycle: `docs/REMINDER-SPEC.md`.
+- Visual states, question surfaces and their accessibility requirements:
+  `docs/VISUAL-STATES.md`.
 - Medication and health-context guidance: `docs/HEALTH-GUIDANCE.md`.
-- Validation of every input boundary: `docs/VALIDATION-SPEC.md`.
+- Validation of every input boundary, precision and relationship conflict:
+  `docs/VALIDATION-SPEC.md`.
 - Future expansion: `docs/future-plan/`.
