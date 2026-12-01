@@ -26,7 +26,11 @@ export type ValidationErrorCode =
   | 'START_AFTER_OBSERVATION'
   | 'BOUNDARY_PRECISION_CONFLICT'
   | 'ENUM_INVALID'
-  | 'CONTENT_LIMIT';
+  | 'CONTENT_LIMIT'
+  /** A question-answer creation path was invoked where its qualifying
+   *  precondition does not hold (the question derivation is the gate;
+   *  answers never overwrite existing assertions — D-20/D-21). */
+  | 'ANSWER_INAPPLICABLE';
 
 /** A typed, actionable validation failure. The code is the contract; the
  *  message is human-readable and names what to fix. */
