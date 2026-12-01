@@ -1,13 +1,15 @@
 # Gekkabijin — Development Guide and Implementation Handoff
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
-**Document:** docs/HANDOFF.md (WO-01D edition)
+**Document:** docs/HANDOFF.md (WO-01D-A edition)
 **Current state:** Stage A specification work (with the WO-01A audit
 corrections, the WO-01B observation-lifecycle rules, the WO-01C
 boundary-confirmation rules and the WO-01C-A BC-19 conflict-state correction)
 has been **accepted by the product owner and published to `main`**
-(WO-01D, 2026-12-01); the WO-01D README refresh and repository artwork are on
-`progress` pending owner review. No implementation stage has begun.
+(WO-01D, 2026-12-01). The WO-01D README refresh and repository artwork were
+accepted subject to the WO-01D-A decision-register correction and are
+published on `main` (WO-01D-A, 2026-12-01); the decision register records
+D-19…D-25 as Approved. No implementation stage has begun.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -77,10 +79,18 @@ specifications and remain in force.
     `main` (publication only — no implementation, no behaviour change),
     refreshed the public README with real screenshots, and added the original
     repository presentation artwork (`docs/assets/`: hero, emblem, social
-    preview) drawn from the preserved visual identity. The README and
-    artwork remain on `progress` pending owner review; the decision register
-    still records D-19…D-25 as proposed pending an owner-directed register
-    update (see the WO-01D completion report).
+    preview) drawn from the preserved visual identity. At the close of WO-01D
+    the README and artwork were left on `progress` pending owner review, and
+    the decision register still recorded D-19…D-25 as proposed pending an
+    owner-directed register update (see the WO-01D completion report).
+11. **WO-01D-A** corrected the decision register to match the owner's
+    acceptance: D-19…D-25 are recorded as **Approved** (owner acceptance of
+    Stage A under WO-01D, 2026-12-01; register corrected under WO-01D-A), the
+    specification status headers and the living documentation were aligned
+    (specifications accepted and published on `main`; implementation not yet
+    begun), and the accepted WO-01D README/artwork work was fast-forwarded
+    into `main`. Documentation and publication only — no implementation, no
+    behaviour change, no open item closed.
 
 ## 2. Repository and workflow (D-09)
 
@@ -129,7 +139,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/LIFECYCLE-EXAMPLES.md` | The twenty validated lifecycle examples (LC-01…LC-20) and the twenty-four boundary-confirmation examples (BC-01…BC-24) with record sets, interaction answers and reminder eligibility |
 | `docs/VALIDATION-SPEC.md` | Input boundaries, precision rules, duplicate rejection, import pipeline, conflict rules, error taxonomy |
 | `docs/TEST-PLAN.md` | Status convention, verified baseline results, full planned case matrix |
-| `docs/DECISIONS.md` | D-01…D-18 approved, D-19…D-25 proposed (WO-01C), carried-forward approvals, open decisions O-01…O-07 |
+| `docs/DECISIONS.md` | D-01…D-25 approved (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), carried-forward approvals, open decisions O-01…O-07 |
 | `docs/ASSETS.md` | Asset inventory: artwork, icons, screenshots, fonts, licences |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
@@ -196,8 +206,9 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 
 ## 8. Recommended next stage (requires a new work order)
 
-Stage A is accepted and published; the README/artwork refresh of WO-01D is on
-`progress` awaiting owner review. Implementation still requires its own work
+Stage A and the WO-01D README/artwork work are accepted and published on
+`main` (the decision-register correction and final publication were performed
+under WO-01D-A, 2026-12-01). Implementation still requires its own work
 order.
 
 **Stage B — domain implementation:** the pure calculation engine of

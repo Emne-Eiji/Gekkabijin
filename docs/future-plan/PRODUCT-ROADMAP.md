@@ -18,7 +18,8 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 | WO-01B observation lifecycle: lifecycle states and eligibility matrix, reminder lifecycle, visual states, health-context guidance, twenty validated lifecycle examples | Completed — accepted by the owner (WO-01D) and published on `main` |
 | WO-01C boundary confirmation: boundary precision (exact / approximate / unknown / not-yet-confirmed), confirmation and recovery question lifecycles, interaction-state model, relationship-conflict rules, end-only historical estimate, twenty-four validated boundary-confirmation examples | Completed — accepted with decisions D-19…D-25 (WO-01D, 2026-12-01) and published on `main` |
 | WO-01C-A BC-19 conflict-state correction | Completed — accepted by the owner (WO-01D) and published on `main` |
-| WO-01D acceptance and publication: Stage A fast-forward to `main`, README refresh with screenshots, original repository artwork | Completed — publication accepted; README/artwork on `progress` pending owner review |
+| WO-01D acceptance and publication: Stage A fast-forward to `main`, README refresh with screenshots, original repository artwork | Completed — accepted and published on `main` (WO-01D-A, 2026-12-01) |
+| WO-01D-A decision-register correction: D-19…D-25 recorded as Approved, living documentation aligned, final fast-forward publication of the accepted work | Completed — accepted and published on `main` (2026-12-01) |
 | Future-plan folder (this folder) | Completed |
 
 ## 2. Current approved implementation stages (each begins only via a work order)

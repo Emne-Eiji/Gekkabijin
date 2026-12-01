@@ -197,7 +197,7 @@ entry points:
 - [`docs/CALCULATION-SPEC.md`](docs/CALCULATION-SPEC.md) — date semantics,
   statistics and estimate rules with worked examples
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — the decision register: approved
-  decisions, proposals and open items
+  decisions and open items
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — the contributor guide: workflow,
   binding preservation contract and operating rules
 - [`docs/ASSETS.md`](docs/ASSETS.md) — provenance and licence status of every

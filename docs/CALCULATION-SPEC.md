@@ -3,8 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/CALCULATION-SPEC.md
 **Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
-**Status:** Stage A specification with the WO-01C boundary-precision and end-only historical-estimate rules applied; awaiting product-owner acceptance
-**Governing decisions:** D-02, D-05, D-08 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 (owner-approved in WO-01B); D-19, D-23 (proposed in WO-01C, awaiting owner acceptance)
+**Status:** Stage A specification with the WO-01C boundary-precision and end-only historical-estimate rules applied; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Governing decisions:** D-02, D-05, D-08 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 (owner-approved in WO-01B); D-19, D-23 (approved in WO-01C; owner acceptance WO-01D, 2026-12-01)
 
 All worked-example arithmetic and every domain-record example in this document is
 reproduced by `scripts/verify-spec-examples.mjs`, which also validates each example
@@ -83,7 +83,7 @@ associated with that classification. Concretely:
   recorded on a date that also carries a bleeding observation classified
   `menstrual`. Only eligible starts may anchor a cycle interval, an estimate, or
   the cycle day. An approximate start assertion (`menstrualStartApprox: true`,
-  D-19 proposed) is retained and displayed but is **never** collected as a
+  D-19) is retained and displayed but is **never** collected as a
   calculation input; the same applies to approximate ends (§3.5 of the domain
   model, `docs/DOMAIN-MODEL.md` §3.7). Approximate information never widens,
   shifts or otherwise influences a numeric estimate (pending owner approval of
@@ -103,7 +103,7 @@ associated with that classification. Concretely:
   therefore duration statistics — requires an eligible end. A period does not need
   a known end date for its start to anchor cycle calculations.
 - **An end-only observation never invalidates an otherwise valid historical
-  start-based estimate (D-23, proposed).** When the existing history meets the
+  start-based estimate (D-23).** When the existing history meets the
   D-02 threshold, the estimate remains available and **unchanged** — still
   anchored to the most recent eligible start — after an end-only observation is
   recorded. The estimate is derived from historical eligible start-to-start
@@ -140,7 +140,7 @@ paraphrase cannot be audited:
    with a menstrual-classified observation (D-14), ordered by date. Start
    assertions on unclassified observations, non-menstrual observations, or
    observation-less dates are not collected; approximate start assertions
-   (`menstrualStartApprox`, D-19 proposed) are not collected either — they are
+   (`menstrualStartApprox`, D-19) are not collected either — they are
    retained and displayed, but never numeric inputs. Nor is a start assertion
    collected while it participates in an unresolved relationship conflict as
    the recovered, conflicting assertion (flagged `conflicted`,
@@ -230,7 +230,7 @@ Insufficient data states are shown when fewer than two completed periods exist.
 (Statistic choice for durations is an engineering default; the owner may revise at
 any stage.)
 
-### 5.8 End-only observations and the historical estimate (D-23, proposed in WO-01C)
+### 5.8 End-only observations and the historical estimate (D-23, WO-01C)
 
 A user may have six to eight previous full cycles with reliable, explicitly
 asserted start dates, then record a menstrual event with an explicitly confirmed

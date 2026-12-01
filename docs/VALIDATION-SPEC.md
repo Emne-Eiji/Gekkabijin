@@ -3,8 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/VALIDATION-SPEC.md
 **Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
-**Status:** Stage A specification with the WO-01C precision and relationship-conflict rules applied; awaiting product-owner acceptance
-**Governing decisions:** D-04 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15, D-18 (owner-approved in WO-01B); D-19, D-21, D-24 (proposed in WO-01C, awaiting owner acceptance)
+**Status:** Stage A specification with the WO-01C precision and relationship-conflict rules applied; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Governing decisions:** D-04 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15, D-18 (owner-approved in WO-01B); D-19, D-21, D-24 (approved in WO-01C; owner acceptance WO-01D, 2026-12-01)
 
 ---
 
@@ -80,7 +80,7 @@ domain stage.
 - Two explicit starts close together are **allowed** (short intervals are real
   physiology and are the user's data); they form a short interval, not an error.
 
-**Boundary precision (D-19, proposed in WO-01C):** the schema distinguishes exact
+**Boundary precision (D-19, WO-01C):** the schema distinguishes exact
 and approximate assertions per boundary (`menstrualStart` /
 `menstrualStartApprox`, `menstrualEnd` / `menstrualEndApprox`;
 `docs/DOMAIN-MODEL.md` §3.7, §6):
@@ -184,7 +184,7 @@ Observations, classifications and boundary assertions coexist by design:
   above states: reminder and interaction state lives in the preference store, not
   in records (`docs/REMINDER-SPEC.md` §5–6, `docs/DOMAIN-MODEL.md` §5.2).
 
-**Validation errors versus unresolved relationships (WO-01C, D-24 — proposed).**
+**Validation errors versus unresolved relationships (WO-01C, D-24).**
 The rules above mix two distinct categories, which the application must also
 distinguish in its behaviour and messaging:
 
@@ -193,7 +193,7 @@ distinguish in its behaviour and messaging:
 | **Validation error** | The input contradicts itself or a structural rule (bad date format, invalid enum, duplicate create, `END_BEFORE_START`, `START_AFTER_OBSERVATION`, `BOUNDARY_PRECISION_CONFLICT`) | Rejected at the input boundary with an actionable error; nothing is written; the user is invited to correct the input |
 | **Unresolved relationship** | Every observation and assertion is individually valid, but their mutual relationships are contradictory or ambiguous (recovered start inside an existing period, overlapping completed periods, a new start while an earlier period is open with an ambiguous end, an assertion that cannot be unambiguously associated with a period) | **Retained** in the store, flagged as `conflicted`/`ASSOCIATION_AMBIGUOUS`, excluded from the affected statistics until the user resolves them, and surfaced with a plain-language clarification prompt (never a blocking error) |
 
-**WO-01C conflict rules (D-24 — proposed).** For each case, the application
+**WO-01C conflict rules (D-24).** For each case, the application
 preserves the observations and asks the user to clarify; it never silently
 closes an earlier period, moves a boundary, discards an observation, or picks a
 convenient interpretation:

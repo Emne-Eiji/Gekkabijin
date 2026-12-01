@@ -36,8 +36,8 @@ function expectAbsent(path, description) {
 // Required and forbidden files
 // ---------------------------------------------------------------------------
 
-// WO-01 §8 deliverables plus the WO-01A, WO-01B, WO-01C, WO-01C-A and
-// WO-01D additions.
+// WO-01 §8 deliverables plus the WO-01A, WO-01B, WO-01C, WO-01C-A,
+// WO-01D and WO-01D-A additions.
 const required = [
   'README.md',
   'docs/README.md',
@@ -67,6 +67,7 @@ const required = [
   'docs/reports/WO-01C-COMPLETION-REPORT.md',
   'docs/reports/WO-01C-A-COMPLETION-REPORT.md',
   'docs/reports/WO-01D-COMPLETION-REPORT.md',
+  'docs/reports/WO-01D-A-COMPLETION-REPORT.md',
 ];
 for (const path of required) expectFile(path, 'required deliverable');
 
@@ -125,7 +126,8 @@ expectContains(decisions, 'preference store', 'DECISIONS.md D-16 reminder state'
 expectContains(decisions, 'BOUNDARY_PRECISION_CONFLICT', 'DECISIONS.md D-19 precision conflict');
 expectContains(decisions, 'START_AFTER_OBSERVATION', 'DECISIONS.md D-20 recovery validation');
 expectContains(decisions, 'ASSOCIATION_AMBIGUOUS', 'DECISIONS.md D-24 ambiguity flag');
-expectContains(decisions, 'Proposed (WO-01C', 'DECISIONS.md D-19…D-25 proposed in WO-01C');
+expectContains(decisions, 'Approved (WO-01C', 'DECISIONS.md D-19…D-25 approved in WO-01C');
+expectContains(decisions, 'owner acceptance with Stage A under WO-01D, 2026-12-01', 'DECISIONS.md D-19…D-25 owner acceptance source and date');
 
 // ---------------------------------------------------------------------------
 // Domain model: classification states, association rules, lifecycle states,
@@ -253,6 +255,7 @@ expectContains(log, 'WO-01A', 'PROGRESS-LOG.md WO-01A entry');
 expectContains(log, 'WO-01B', 'PROGRESS-LOG.md WO-01B entry');
 expectContains(log, 'WO-01C', 'PROGRESS-LOG.md WO-01C entry');
 expectContains(log, 'WO-01D', 'PROGRESS-LOG.md WO-01D entry');
+expectContains(log, 'WO-01D-A', 'PROGRESS-LOG.md WO-01D-A entry');
 
 // ---------------------------------------------------------------------------
 // WO-01B behaviour specifications: key rules of each document

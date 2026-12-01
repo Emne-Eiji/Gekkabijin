@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/HEALTH-GUIDANCE.md
 **Stage:** A (WO-01B, work package 4) — specification only; no medication subsystem, no guidance-content implementation, and no UI implementation is authorized by this document
-**Status:** Stage A specification; awaiting product-owner acceptance
+**Status:** Stage A specification; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
 **Governing decisions:** D-18 (approved in WO-01B); D-05 (WO-01); D-13, D-14 (WO-01A); lifecycle states per D-15 (`docs/DOMAIN-MODEL.md` §3.6)
 
 ---

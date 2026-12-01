@@ -226,3 +226,30 @@ evidence lives in stage reports under `docs/reports/`.
   specification checkers, artwork and link checks); exact commands and
   results are recorded in
   `docs/reports/WO-01D-COMPLETION-REPORT.md`.
+
+## 2026-12-01 — WO-01D-A: decision-register acceptance correction and final publication
+
+- The inconsistency between the owner's formal acceptance and the decision
+  register was corrected. The owner had accepted WO-01 Stage A — including
+  decisions D-19…D-25 — under WO-01D (2026-12-01), but the register still
+  described those decisions as proposed and awaiting acceptance. WO-01D-A
+  recorded them as **Approved**, each citing the WO-01D owner acceptance of
+  2026-12-01 as the approval authority and source, with every decision's
+  substantive wording preserved unchanged.
+- The specification status headers and the living documentation were aligned
+  with the three distinct statuses: decisions D-19…D-25 approved; Stage A
+  specifications accepted and published on `main`; and no implementation
+  begun — Stage B remains unauthorized until a separate work order. Historical
+  reports and earlier progress-log entries were left accurate to their
+  original publication context.
+- The owner approved the WO-01D README and artwork direction subject to this
+  correction; after the correction and a full verification pass, the completed
+  WO-01D work (README refresh, original artwork, asset inventory,
+  documentation updates) and the WO-01D-A correction were published to `main`
+  by fast-forward only. No application source, runtime behaviour, calculation,
+  domain or validation rule changed.
+- The documentation checker's decision-register assertion was updated to
+  assert the corrected Approved status (an equivalent-strength assertion of
+  the post-correction state, not a weakened check); no other check was
+  weakened or removed. Open items O-01, O-05, O-06 and O-07 remain open.
+

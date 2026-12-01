@@ -3,8 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/VISUAL-STATES.md
 **Stage:** A (WO-01B work package 3, extended by WO-01C) — specification and visual-state definition only; this document does not authorize changing application source
-**Status:** Stage A specification with the WO-01C question-surface and approximate-boundary display rules applied; awaiting product-owner acceptance
-**Governing decisions:** D-17 (approved in WO-01B); D-06, D-05 (WO-01); D-13, D-14 (WO-01A); D-15 (WO-01B); D-19, D-21, D-22, D-25 (proposed in WO-01C, awaiting owner acceptance); preservation contract: `docs/HANDOFF.md` §5
+**Status:** Stage A specification with the WO-01C question-surface and approximate-boundary display rules applied; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Governing decisions:** D-17 (approved in WO-01B); D-06, D-05 (WO-01); D-13, D-14 (WO-01A); D-15 (WO-01B); D-19, D-21, D-22, D-25 (approved in WO-01C; owner acceptance WO-01D, 2026-12-01); preservation contract: `docs/HANDOFF.md` §5
 
 ---
 
@@ -120,7 +120,7 @@ from both completed periods and the active open-period marker:
 
 The boundary-confirmation questions of `docs/REMINDER-SPEC.md` §3 are part of
 the product's calm, non-intrusive character. Their presentation rules (D-21,
-D-22, D-25 — proposed):
+D-22, D-25):
 
 - **Inline, not modal.** Questions render as calm, dismissible inline cards or
   panels (in the log flow for at-entry questions, in the Today view for

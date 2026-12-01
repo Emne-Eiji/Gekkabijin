@@ -3,8 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/DOMAIN-MODEL.md
 **Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
-**Status:** Stage A specification with the WO-01C boundary-confirmation and incomplete-record follow-up rules applied; awaiting product-owner acceptance
-**Governing decisions:** D-01, D-03, D-04, D-05 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 … D-18 (owner-approved in WO-01B); D-19 … D-25 (proposed in WO-01C, awaiting owner acceptance)
+**Status:** Stage A specification with the WO-01C boundary-confirmation and incomplete-record follow-up rules applied; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Governing decisions:** D-01, D-03, D-04, D-05 (owner-approved in WO-01); D-13, D-14 (owner-approved in WO-01A); D-15 … D-18 (owner-approved in WO-01B); D-19 … D-25 (approved in WO-01C; owner acceptance WO-01D, 2026-12-01)
 
 ---
 
@@ -78,7 +78,7 @@ precision** (§3.7) — whether an asserted boundary is exact or approximate, an
 whether a missing boundary is unknown or merely not yet confirmed. Precision is
 never inferred from the classification, the lifecycle state, the flow value, the
 date, or any surrounding record; approximate and exact information are never
-interchangeable (D-19, proposed).
+interchangeable (D-19).
 
 ## 3. Record concepts
 
@@ -152,7 +152,7 @@ The user's explicit statement that a menstrual period began on a date.
   assertion are both explicit claims stored on the day record, whenever that record
   was written.
 
-**Creation paths (WO-01C, D-20 — proposed):** a start assertion enters the store
+**Creation paths (WO-01C, D-20):** a start assertion enters the store
 through exactly three paths, and all three produce the same stored fact:
 
 1. **Direct marking** — the user marks a start on a day record (the original flow).
@@ -199,7 +199,7 @@ The user's explicit statement that a menstrual period ended on a date.
 - A period with no associated end assertion is an open record: retained,
   displayed, excluded from duration statistics (§3.6, state C).
 
-**Creation paths (WO-01C, D-21 — proposed):** an end assertion enters the store
+**Creation paths (WO-01C, D-21):** an end assertion enters the store
 through exactly two paths, both producing the same stored fact: direct marking,
 and the end-confirmation answer "Yes, today is the last day" (`docs/REMINDER-SPEC.md`
 §3.3), which creates an exact end assertion on the recorded date and closes the
@@ -300,7 +300,7 @@ inert. A **missing journal day** is never interpreted as anything (§4.1). These
 rows of the eligibility matrix (§5) are not lifecycle states of a menstrual
 observation; they are the alternative record kinds the model keeps apart.
 
-## 3.7 Boundary precision (D-19, proposed in WO-01C)
+## 3.7 Boundary precision (D-19, WO-01C)
 
 A boundary is not merely present or absent: the model distinguishes **four
 knowledge states**, which are never treated as interchangeable:
@@ -315,8 +315,8 @@ knowledge states**, which are never treated as interchangeable:
 Rules:
 
 - An **approximate boundary is retained and displayed, but is never a numeric
-calculation input** (D-19, proposed, pending owner acceptance — the alternative
-of letting approximate data widen displayed ranges is open item O-07). It is
+calculation input** (D-19 — the alternative of letting approximate data widen
+displayed ranges is open item O-07). It is
 never an eligible start (no interval, no cycle day, no estimate anchor) and
 never an eligible end (it completes no period and contributes no duration).
 It follows the same association rule as an exact assertion (D-14): associated
@@ -397,7 +397,7 @@ term is unified to *completed period* by WO-01B, D-15.)
   recovered end that creates overlapping completed periods, and any ambiguous
   association are flagged as relationship conflicts — retained, excluded from
   the affected statistics until the user resolves them, and never silently
-  re-paired, moved or discarded (D-24, proposed).
+  re-paired, moved or discarded (D-24).
 
 ### 4.3 Incomplete menstrual observations and open periods
 
@@ -495,11 +495,11 @@ Qualifications (explicit, not weakenings):
    `docs/CALCULATION-SPEC.md` §3–4; the twenty validated lifecycle examples are in
    `docs/LIFECYCLE-EXAMPLES.md` §3, and the twenty-four boundary-confirmation
    examples (WO-01C) are in its §4.
-7. **Precision qualification (D-19, proposed):** only **exact** boundary assertions
+7. **Precision qualification (D-19):** only **exact** boundary assertions
    are ever calculation inputs. An approximate start never anchors; an approximate
    end never completes a period or contributes a duration. Approximate
    information is retained and displayed with its qualifier, never converted.
-8. **End-only qualification (D-23, proposed):** an end-only observation never
+8. **End-only qualification (D-23):** an end-only observation never
    invalidates an otherwise valid historical start-based estimate — the estimate,
    anchored at the most recent eligible start, remains available and unchanged —
    but it never supplies a new cycle-start anchor or a duration
@@ -543,14 +543,14 @@ DayRecord {
   menstrualStart?: true        // explicit EXACT start assertion on this date;
                                  // calculation input only when associated (D-14, §3.3)
   menstrualStartApprox?: true  // explicit APPROXIMATE start assertion (D-19,
-                                 // proposed; WO-01C): retained and displayed with
+                                 // WO-01C): retained and displayed with
                                  // an approximate qualifier, never a calculation
                                  // input; mutually exclusive with menstrualStart
   menstrualEnd?: true          // explicit EXACT end assertion on this date; completes a
                                  // period only when associated (D-14, §3.4); never
                                  // a cycle-start input (D-15)
   menstrualEndApprox?: true    // explicit APPROXIMATE end assertion (D-19,
-                                 // proposed; WO-01C): retained and displayed, never
+                                 // WO-01C): retained and displayed, never
                                  // completes a period, never a duration input;
                                  // mutually exclusive with menstrualEnd
   journal?: {
@@ -589,7 +589,7 @@ Rules:
   continuing", "I'm not sure") and question presentations are **never stored in
   a `DayRecord`** — they live in the preference/interaction store keyed by
   (period, question, epoch) and are inputs to the follow-up derivation only
-  (D-22, proposed; `docs/REMINDER-SPEC.md` §5).
+  (D-22; `docs/REMINDER-SPEC.md` §5).
 - `medicationContext` is the only health-context field in schema version 1
   (D-18). It is user-entered free text with a length limit, stored like any other
   journal fact. It is never required to save a day, never analysed, never shown as

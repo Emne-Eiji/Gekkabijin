@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
-WO-01C-A and WO-01D
+WO-01C-A, WO-01D and WO-01D-A
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -15,7 +15,7 @@ then the documents below as needed.
 | Document | Content |
 |---|---|
 | [README.md](../README.md) | Product overview, principles, current status, development setup, licence |
-| [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-18, the WO-01C proposals D-19…D-25, carried-forward approvals P-01…P-08, open decisions O-01…O-07, and the rejected/superseded list |
+| [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-25 (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), carried-forward approvals P-01…P-08, open decisions O-01…O-07, and the rejected/superseded list |
 | [HANDOFF.md](HANDOFF.md) | Contributor guide: project history, repository workflow, binding preservation contract, operating rules, known defects, next-stage recommendation |
 
 ## Architecture and domain specifications
@@ -49,12 +49,13 @@ then the documents below as needed.
   service worker. See [README.md § Current status](../README.md).
 - Stage A (with the WO-01A, WO-01B and WO-01C corrections and extensions, and
   the WO-01C-A BC-19 conflict-state correction) was **accepted by the product
-  owner on 2026-12-01 (WO-01D) and published to `main`**. The repository
-  presentation artwork and the README refresh from WO-01D are on `progress`
-  pending owner review. All calculation, validation, reminder, question,
-  conflict, visual-state and storage behaviour described in the
-  specifications is **not yet implemented**; implementation requires a new
-  work order (Stage B and later).
+  owner on 2026-12-01 (WO-01D) and published to `main`**. The WO-01D README
+  refresh and repository artwork were accepted subject to the WO-01D-A
+  decision-register correction and are published on `main` (WO-01D-A,
+  2026-12-01); the decision register now records D-19…D-25 as Approved. All
+  calculation, validation, reminder, question, conflict, visual-state and
+  storage behaviour described in the specifications is **not yet
+  implemented**; implementation requires a new work order (Stage B and later).
 - Live status of every plan item: [PRODUCT-ROADMAP.md](future-plan/PRODUCT-ROADMAP.md).
 
 ## Future product direction

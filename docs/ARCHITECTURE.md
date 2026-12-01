@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ARCHITECTURE.md
 **Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); awaiting product-owner acceptance
+**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
 **Precedence:** The work orders govern. Where earlier reports or proposals conflict with the approved decisions, the decisions (`docs/DECISIONS.md`) win.
 
 ---
@@ -16,7 +16,8 @@ the rules that keep the product local-first and private, and the disposition of 
 existing module (preserve / extend / replace / retire).
 
 Nothing in this document authorizes code changes. Implementation begins only under a
-future work order, after owner acceptance of Stage A.
+future work order; Stage A has been accepted (WO-01D, 2026-12-01), and no
+implementation work order has been issued.
 
 ## 2. Product context
 

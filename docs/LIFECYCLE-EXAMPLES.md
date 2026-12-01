@@ -3,8 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/LIFECYCLE-EXAMPLES.md
 **Stage:** A (WO-01B work package 7, extended by WO-01C) — specification examples; no implementation is authorized by this document
-**Status:** Stage A specification with the WO-01C boundary-confirmation examples applied; awaiting product-owner acceptance
-**Governing decisions:** D-15, D-16, D-17, D-18 (approved in WO-01B); D-13, D-14 (WO-01A); D-02, D-05, D-08 (WO-01); D-19…D-25 (proposed in WO-01C, awaiting owner acceptance)
+**Status:** Stage A specification with the WO-01C boundary-confirmation examples applied; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Governing decisions:** D-15, D-16, D-17, D-18 (approved in WO-01B); D-13, D-14 (WO-01A); D-02, D-05, D-08 (WO-01); D-19…D-25 (approved in WO-01C; owner acceptance WO-01D, 2026-12-01)
 
 ---
 

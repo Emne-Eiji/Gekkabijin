@@ -3,8 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/REMINDER-SPEC.md
 **Stage:** A (WO-01B work package 2, extended by WO-01C) — specification only; no reminder, notification, question or scheduling implementation is authorized by this document
-**Status:** Stage A specification with the WO-01C boundary-confirmation and event-driven follow-up rules applied; awaiting product-owner acceptance
-**Governing decisions:** D-16 (approved in WO-01B); D-13, D-14 (WO-01A); D-02, D-05, D-08 (WO-01); lifecycle states per D-15 (`docs/DOMAIN-MODEL.md` §3.6); boundary precision per D-19 and the confirmation-question lifecycle per D-20…D-22, D-25 (proposed in WO-01C, awaiting owner acceptance)
+**Status:** Stage A specification with the WO-01C boundary-confirmation and event-driven follow-up rules applied; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Governing decisions:** D-16 (approved in WO-01B); D-13, D-14 (WO-01A); D-02, D-05, D-08 (WO-01); lifecycle states per D-15 (`docs/DOMAIN-MODEL.md` §3.6); boundary precision per D-19 and the confirmation-question lifecycle per D-20…D-22, D-25 (approved in WO-01C; owner acceptance WO-01D, 2026-12-01)
 
 ---
 
@@ -67,11 +67,11 @@ specification; both are mirrored and asserted in
 8. **Completeness only.** Follow-ups concern record completeness. No reminder
    is derived from estimates, cycle statistics, or any medical interpretation
    of the data.
-9. **Event-driven first (WO-01C, D-21/D-22 — proposed).** Boundary questions
+9. **Event-driven first (WO-01C, D-21/D-22).** Boundary questions
    prefer journal events — recording, editing or classifying an observation —
    over calendar timers. The calendar windows of §4 are backstops for questions
    that no journal event has answered, not the primary mechanism.
-10. **One question, one state (WO-01C, D-22 — proposed).** Each question for
+10. **One question, one state (WO-01C, D-22).** Each question for
     each period has exactly one interaction state, keyed by (period, question,
     epoch). A question presented anywhere (event card, catch-up, notification
     mirror) is the *same* presentation counted once; the application never
@@ -79,7 +79,7 @@ specification; both are mirrored and asserted in
 
 ## 3. The boundary-confirmation questions (WO-01C)
 
-### 3.1 The start-confirmation question (D-20 — proposed)
+### 3.1 The start-confirmation question (D-20)
 
 **When.** Presented at the moment a bleeding observation is classified
 `menstrual` (at creation, or at the edit that sets the classification) — a
@@ -113,7 +113,7 @@ purposes (one later opportunity), and — as always — the user may mark a star
 directly on the record at any time; that is a user-initiated edit, not an
 answer.
 
-### 3.2 The start-recovery question (D-20 — proposed)
+### 3.2 The start-recovery question (D-20)
 
 **When.** Presented **immediately** after the answer "No, it started earlier"
 — in the same interaction, never deferred to a later reminder (the moment the
@@ -140,7 +140,7 @@ follow-up above); after "I don't remember" it is never repeated, and the
 catch-up content of §4.1 must not re-invite a start date for that period
 (the end question may still be asked per its own pacing).
 
-### 3.3 The end-confirmation question (D-21 — proposed)
+### 3.3 The end-confirmation question (D-21)
 
 **Who gets it.** An **open period** (exact start confirmed, no exact end —
 lifecycle state C), and — with the adjusted pacing below — a boundary-less
@@ -433,7 +433,7 @@ Rules:
   on-device; no follow-up information is transmitted, logged remotely, or
   included in URLs (D-07/P-05).
 
-## 7. Notifications and channels (D-25 — proposed in WO-01C)
+## 7. Notifications and channels (D-25, WO-01C)
 
 - **In-app is the contract.** The in-app follow-up (event card or catch-up
   list) is the always-available channel; every requirement of this document
