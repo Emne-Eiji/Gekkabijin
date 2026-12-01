@@ -868,7 +868,7 @@ defaults per `docs/REMINDER-SPEC.md` §3.3.
   example no unflagged open period remains either); the conflict-resolution
   prompt takes precedence (§3.4 priority 1).
 
-### BC-19 — a recovered historical start strictly inside a completed period (D-24)
+### BC-19 — a recovered historical start strictly inside a completed period: the pairing is preserved until the user resolves (D-24)
 
 - **Stored (step 1):** BASE, plus a completed period — 2026-09-21 … 09-24
   bleeding `menstrual` with **start 2026-09-21** and **end 2026-09-24**.
@@ -876,26 +876,55 @@ defaults per `docs/REMINDER-SPEC.md` §3.3.
   start date **2026-09-23** — strictly inside the existing completed period
   [2026-09-21, 2026-09-24]. The assertion is added to the 2026-09-23 record
   (`menstrualStart: true`).
-- **Derived (step 2):** the new assertion is **retained**; the affected
-  periods are flagged `conflicted`: the original period (now re-paired so
-  that the end 2026-09-24 closes the recovered start 2026-09-23, forming
-  2026-09-23 → 2026-09-24) and the start 2026-09-21 (now open). Both
-  affected periods are **excluded from duration statistics** (durations
-  remain [4, 4, 3, 4]); the intervals anchored at the flagged starts
-  (2026-09-21, 2026-09-23) are excluded from the estimate window — the
-  estimate is computed from BASE's four starts: intervals [28, 28, 28],
-  window 2026-09-21 to 2026-09-21, centre 2026-09-21, anchor 2026-08-24.
+- **Derived (step 2, conflict detected and unresolved):** the new assertion
+  is **retained** with its provenance and flagged `conflicted`, together with
+  the affected completed-period association. **The original pairing is
+  preserved** (`docs/DOMAIN-MODEL.md` §4.2): the end 2026-09-24 still closes
+  the original start 2026-09-21 — detection never re-pairs the end with the
+  recovered start, never leaves 2026-09-21 open, and never forms
+  2026-09-23 → 2026-09-24. The recovered start pairs with nothing and anchors
+  nothing while flagged (no interval, no cycle-day change — on 2026-09-25 the
+  cycle day is 5, anchored at 2026-09-21 exactly as before the recovery, not
+  day 3 from the recovered date — and no estimate influence). The affected
+  pairing is **excluded from duration statistics** (durations remain
+  [4, 4, 3, 4]); the intervals anchored at the flagged starts (2026-09-21,
+  2026-09-23) are excluded from the estimate window — the estimate is
+  computed from BASE's four starts: intervals [28, 28, 28], window
+  2026-09-21 to 2026-09-21, centre 2026-09-21, anchor 2026-08-24. Detection,
+  flagging, user resolution and recalculation remain distinct operations: no
+  validation or calculation routine resolves the conflict as a side effect,
+  and the derivation changes no stored record.
+- **Event (step 3, explicit resolution):** the user resolves the conflict in
+  the resolution prompt — one of the three existing options
+  (`docs/VALIDATION-SPEC.md` §6): correct the recovered date, **remove the
+  recovered assertion** (chosen here; the 2026-09-23 observation and its
+  journal content are kept), or reclassify the observation. The removal is an
+  explicit correction (`docs/DOMAIN-MODEL.md` §8); no option is selected for
+  the user, and nothing is re-associated until the user acts.
+- **Derived (after step 3):** the conflict clears and every derived value
+  recomputes from the resolved records: the completed period is
+  2026-09-21 → 2026-09-24 (4 days) and **re-enters duration statistics** —
+  durations [4, 4, 3, 4, 4]; eligible starts are BASE's four plus
+  2026-09-21: intervals [28, 28, 28, 28], mean 28, range 28–28, anchor
+  2026-09-21 — window 2026-10-19 to 2026-10-19, centre 2026-10-19. The other
+  resolution options recalculate likewise from whichever records they leave
+  in force (`docs/CALCULATION-SPEC.md` §4 step 1).
 - **Eligible:** BASE's records only, until the user resolves (correct the
-  recovered date, remove it, or reclassify).
-- **Excluded:** the recovered start anchors nothing while flagged; the
-  original start's interval is excluded; neither period contributes a
-  duration.
-- **User sees:** a conflict notice explaining that both facts are kept and
-  which statistics are paused; the original start is never silently moved or
-  deleted.
-- **Reminder:** the conflict-resolution prompt takes precedence; no generic
-  boundary question is presented for the affected periods while unresolved
-  (P4).
+  recovered date, remove it, or reclassify); after resolution, the resolved
+  records per the derivation above.
+- **Excluded:** while unresolved, the recovered start anchors nothing (no
+  interval, no cycle-day change, no estimate influence) and the affected
+  pairing contributes no duration; the existing end is never re-paired to
+  the recovered start; no record is silently re-paired, moved, discarded or
+  completed.
+- **User sees:** a conflict notice explaining that both facts are kept, that
+  nothing has been re-paired or changed yet, and which statistics are paused;
+  then the resolution prompt with the three existing options; the original
+  start is never silently moved or deleted.
+- **Reminder:** while unresolved, the conflict-resolution prompt takes
+  precedence at every relevant event (§3.4 priority 1) and no generic
+  boundary question is presented for the affected periods (P4); after
+  resolution, questions and pacing resume from the resolved records.
 
 ### BC-20 — a new confirmed start while a previous period remains open: never auto-closed (D-24; LC-09)
 

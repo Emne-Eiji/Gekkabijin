@@ -1,11 +1,12 @@
 # Gekkabijin — Development Guide and Implementation Handoff
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
-**Document:** docs/HANDOFF.md (WO-01C edition)
+**Document:** docs/HANDOFF.md (WO-01C-A edition)
 **Current state:** Stage A specification work (with the WO-01A audit
-corrections, the WO-01B observation-lifecycle rules and the WO-01C
-boundary-confirmation rules applied) on branch `progress`, awaiting
-product-owner acceptance. No implementation stage has begun.
+corrections, the WO-01B observation-lifecycle rules, the WO-01C
+boundary-confirmation rules and the WO-01C-A BC-19 conflict-state correction
+applied) on branch `progress`, awaiting product-owner acceptance. No
+implementation stage has begun.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -47,7 +48,7 @@ specifications and remain in force.
    reminder and follow-up lifecycle, visual-state differentiation, optional
    medication-context guidance, twenty validated lifecycle examples, and the
    checker extensions that assert all of them.
-8. **WO-01C** (this edition) specified boundary confirmation and precision:
+8. **WO-01C** specified boundary confirmation and precision:
    the four boundary knowledge states (exact, approximate, unknown,
    not-yet-confirmed) with approximate values never entering arithmetic
    (D-19); the creation paths for start and end assertions through the
@@ -58,6 +59,17 @@ specifications and remain in force.
    notification independence and non-intrusion (D-25); twenty-four validated
    boundary-confirmation examples and the checker extensions that assert them
    all.
+9. **WO-01C-A** corrected the one material contradiction an independent
+   review of WO-01C found: lifecycle example BC-19 described the existing
+   end as already re-paired to a recovered start before the user resolved the
+   conflict. The correction states one consistent lifecycle: while the
+   conflict is unresolved the original pairing is preserved (the end keeps
+   closing the original start; the recovered start pairs with nothing and
+   anchors nothing); the user's explicit resolution (correct, remove or
+   reclassify) is the only transition that permits reassociation and
+   recalculation; the domain, validation and calculation specifications and
+   the checker (`scripts/verify-spec-examples.mjs`, CC-21 invariants) now
+   agree on the unresolved and resolved states.
 
 ## 2. Repository and workflow (D-09)
 

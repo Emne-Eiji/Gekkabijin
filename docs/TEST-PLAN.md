@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/TEST-PLAN.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no tests are implemented or run by this document beyond the checks recorded in §2, §2b, §2c and §2d
-**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); awaiting product-owner acceptance
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C, corrected by WO-01C-A) — specification only; no tests are implemented or run by this document beyond the checks recorded in §2, §2b, §2c, §2d and §2e
+**Status:** Stage A audit corrections, observation-lifecycle rules, boundary-confirmation rules and the BC-19 conflict-state correction applied (WO-01A, WO-01B, WO-01C, WO-01C-A); awaiting product-owner acceptance
 
 ---
 
@@ -125,6 +125,31 @@ they are not evidence that questions, precision fields or conflict handling
 are implemented — WO-01C authorizes no implementation. Not performed: no
 real-device, screen-reader, cross-browser or notification-channel testing.
 
+## 2e. WO-01C-A checks actually run after the BC-19 conflict-state correction (2026-12-01)
+
+Environment: Node v24.22.3, npm 11.19.1, git 2.47.3, Linux; Playwright 1.65.1
+with the Chromium headless shell (build v1255). All commands were run in the
+repository after the BC-19 correction was applied; none of the results below
+are carried over from §2d. The full checker output of this run is preserved as
+`docs/evidence/wo01ca-spec-checker-last-run.txt`.
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency install | `npm ci` | Exit 0; lockfile SHA-256 unchanged (`d8494559…b625`) |
+| TypeScript | `npm run typecheck` | Exit 0, no diagnostics |
+| Production build | `npm run build` | Exit 0 (clean `dist/`); 612 KB; JS 193.84 kB (60.32 gzip); CSS 31.26 kB (6.18 gzip) — identical to the recorded baseline sizes |
+| E2E suite | `npm run test:e2e` | **12 / 12 passed** in 24.3 s (6 cases × desktop/mobile Chromium; includes axe zero-violation checks and the zero-external-request check) — regression evidence that the application source remains unchanged |
+| Spec arithmetic, schema, eligibility, lifecycle, reminders, precision, questions and conflicts | `node scripts/verify-spec-examples.mjs` | **1119 / 1119 checks passed** (up from 1091) — every §2d capability re-verified plus the rewritten BC-19 (preserved pairing while unresolved, no re-pairing, cycle-day and estimate invariance, read-only derivation, the step-3 explicit resolution with recomputed durations, intervals and estimate) and the `pairingWithoutStarts` unresolved-conflict derivation view; zero failures |
+| Documentation consistency | `node scripts/verify-docs.mjs` | All checks passed — 27 required documents (including the WO-01C-A completion report), 18 asset files and 20 living documents verified (content, links, terminology, decision IDs D-01…D-25, open item O-07, twenty LC and twenty-four BC example headers, placeholder scan) |
+| Git scope review | `git diff --name-only 3787052 <work-order tip>` | Only files under `docs/` and the two documentation checkers under `scripts/` changed; no file under `src/`, `tests/` or `public/`, and no `package.json`, `package-lock.json`, `LICENSE`, `index.html` or build/test configuration file was modified |
+
+Limits stated honestly: single e2e run (retries: 0); mobile projects ran in
+desktop Chromium with a mobile viewport, not on a real device; no
+screen-reader pass; the network check covers development-navigation only. The
+specification checks verify the corrected conflict-state semantics
+(BC-19/CC-21) through the checker's executable mirror; they are not evidence
+that conflict handling is implemented — WO-01C-A authorizes no implementation.
+
 ## 3. Domain and data integrity (Planned — Stage B+)
 
 | ID | Case | Spec |
@@ -233,7 +258,7 @@ application.
 | BC-16 | `BOUNDARY_PRECISION_CONFLICT` and the approximate-flag type rule; different boundaries coexist | VAL §3, LIFECYC BC-16 |
 | BC-17 | `START_AFTER_OBSERVATION`; the same-date resolution to "started today" after confirmation | VAL §3, LIFECYC BC-17 |
 | BC-18 | Recovered end creating overlapping completed periods: both flagged, both excluded from durations; flagged intervals excluded from the estimate window; P4 suppression | VAL §6, LIFECYC BC-18 |
-| BC-19 | Recovered start strictly inside a completed period: retained, flagged, excluded; original start never moved or deleted | VAL §6, LIFECYC BC-19 |
+| BC-19 | Recovered start strictly inside a completed period: retained and flagged; the original pairing is preserved while unresolved (no re-pairing before resolution); the recovered start anchors nothing; explicit resolution (correct, remove or reclassify) is the only recalculation trigger; original start never moved or deleted | VAL §6, DOM §4.2, LIFECYC BC-19 |
 | BC-20 | New start while a previous period remains open: resolution opportunity once; never auto-closed; LC-09 derivations | REM §6, LIFECYC BC-20 |
 | BC-21 | Ambiguous end association: `ASSOCIATION_AMBIGUOUS`, held calculation-inert, clarification prompt; P4 for both candidate periods | VAL §6, LIFECYC BC-21 |
 | BC-22 | End-only observation over six full historical cycles: estimate bit-identical; basis names the historical starts, never the end | CALC §5.8, LIFECYC BC-22 |
@@ -266,6 +291,7 @@ application.
 | CC-18 | Approximate boundaries never widen, shift or otherwise influence a numeric estimate; only exact assertions are collected | CALC §3–4, §7-P, DOM §3.7 |
 | CC-19 | The end-only historical estimate: bit-identical before and after an end-only observation over sufficient history; anchored at the most recent eligible start | CALC §5.8, §7-O |
 | CC-20 | Flagged (conflicted) periods: durations excluded and the intervals anchored at flagged starts excluded from the estimate window; the estimate recomputes from unflagged starts | VAL §6, LIFECYC BC-18/BC-19 |
+| CC-21 | Unresolved-conflict pairing invariants (BC-19): conflict detection preserves the original completed-period association — no re-pairing of the existing end to the recovered start, no spuriously open start; the recovered start sets no interval, cycle day or estimate anchor while unresolved; the derivation never mutates records; after the user's explicit resolution, durations, intervals and the estimate recompute from the resolved records | VAL §6, DOM §4.2, CALC §4 step 1, LIFECYC BC-19 |
 
 ## 5. Date and time behaviour (Planned — Stage B+)
 
@@ -355,3 +381,4 @@ These are recommendations for the next work order, not silent changes.
 - Verification of the WO-01A corrections in §2b: `docs/reports/WO-01A-COMPLETION-REPORT.md`.
 - Verification of the WO-01B corrections in §2c: `docs/reports/WO-01B-COMPLETION-REPORT.md`.
 - Verification of the WO-01C work in §2d: `docs/reports/WO-01C-COMPLETION-REPORT.md`.
+- Verification of the WO-01C-A correction (BC-19 conflict-state consistency) in §2e: `docs/reports/WO-01C-A-COMPLETION-REPORT.md`.

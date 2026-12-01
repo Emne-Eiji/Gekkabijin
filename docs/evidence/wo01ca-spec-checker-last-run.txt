@@ -1,0 +1,1272 @@
+
+Example A — four intervals: arithmetic mean and min-max range
+  method=mean-and-min-max centre(raw)=29 range(raw)=27..31
+  ok   centre date: "2026-12-01"
+  ok   window: ["2026-11-29","2026-12-03"]
+  ok   based on: 4
+
+Example B — five intervals: median and Type-7 IQR
+  method=median-and-type7-iqr centre(raw)=29 Q1=28 Q3=30
+  ok   centre date: "2026-12-01"
+  ok   window: ["2026-11-30","2026-12-02"]
+  ok   based on: 5
+
+Example C — six intervals: median and Type-7 IQR
+  method=median-and-type7-iqr centre(raw)=30 Q1=28.25 Q3=32.5
+  ok   median raw: 30
+  ok   Q1 raw (Type-7): 28.25
+  ok   Q3 raw (Type-7): 32.5
+  ok   centre date: "2026-12-02"
+  ok   window: ["2026-11-30","2026-12-05"]
+  ok   based on: 6
+
+Example D — exact half-day centre ties resolve toward the later date
+  ok   median 29.5 rounds to 30 days: 30
+  ok   mean 28.5 rounds to 29 days: 29
+  ok   tie centre date (median case): "2026-12-02"
+  ok   tie centre date (mean case): "2026-12-01"
+
+Example E — more than six intervals: only the most recent six count
+  ok   window size: 6
+  ok   median of last six (30.5) rounds to 31: 31
+  ok   centre date: "2026-12-03"
+  ok   window: ["2026-12-01","2026-12-04"]
+
+Example F — non-menstrual spotting never enters the calculation
+  ok   Example F: record 2026-07-15 is schema-valid: true
+  ok   Example F: record 2026-08-12 is schema-valid: true
+  ok   Example F: record 2026-09-09 is schema-valid: true
+  ok   Example F: record 2026-10-06 is schema-valid: true
+  ok   Example F: record 2026-09-20 is schema-valid: true
+  ok   Example F: record 2026-10-28 is schema-valid: true
+  ok   eligible starts (spotting and unclassified excluded): ["2026-07-15","2026-08-12","2026-09-09","2026-10-06"]
+  ok   interval values: [28,28,27]
+  ok   centre date: "2026-11-03"
+  ok   window: ["2026-11-02","2026-11-03"]
+  ok   mean 27.67 rounds to 28: 28
+  ok   shuffled records, same intervals: [28,28,27]
+  ok   shuffled records, same estimate: {"status":"estimate","method":"mean-and-min-max","basedOn":3,"centreRaw":27.666666666666668,"lowerRaw":27,"upperRaw":28,"centreDays":28,"lowerDays":27,"upperDays":28,"centreDate":"2026-11-03","windowStart":"2026-11-02","windowEnd":"2026-11-03"}
+
+Example G — bleeding recorded without known start or end
+  ok   Example G: record 2026-11-20 is schema-valid: true
+  ok   Example G: record 2026-11-21 is schema-valid: true
+  ok   Example G: record 2026-11-22 is schema-valid: true
+  ok   Example G: record 2026-11-23 is schema-valid: true
+  ok   episodes (display only): [["2026-11-20","2026-11-23"]]
+  ok   no eligible start: []
+  ok   no eligible end: []
+  ok   no intervals: []
+  ok   no completed periods: []
+  ok   no cycle day: null
+  ok   no estimate: "insufficient-history"
+
+Example H — window status per D-08
+  ok   before the window: "upcoming"
+  ok   inside the window (start already passed): "current"
+  ok   on the final day: "current"
+  ok   after the final day: "expired"
+
+Example I — period-duration statistics use completed periods only
+  ok   Example I: record 2026-10-06 is schema-valid: true
+  ok   Example I: record 2026-10-09 is schema-valid: true
+  ok   Example I: record 2026-11-02 is schema-valid: true
+  ok   Example I: record 2026-11-06 is schema-valid: true
+  ok   Example I: record 2026-11-28 is schema-valid: true
+  ok   completed periods exclude the open one: [{"start":"2026-10-06","end":"2026-10-09","durationDays":4},{"start":"2026-11-02","end":"2026-11-06","durationDays":5}]
+  ok   durations: [4,5]
+  ok   mean 4.5 rounds to 5 (half-day ties round up): 5
+  ok   range: [4,5]
+
+Example J — below the three-interval threshold
+  ok   status: "insufficient-history"
+  ok   based on: 2
+
+Example K — a start assertion without a menstrual classification never anchors
+  ok   Example K: record 2026-07-15 is schema-valid: true
+  ok   Example K: record 2026-08-12 is schema-valid: true
+  ok   Example K: record 2026-09-09 is schema-valid: true
+  ok   Example K: record 2026-10-06 is schema-valid: true
+  ok   Example K: record 2026-10-07 is schema-valid: true
+  ok   eligible starts unchanged by pending and conflicted assertions: ["2026-07-15","2026-08-12","2026-09-09"]
+  ok   pending assertions retained (inert): ["2026-10-06"]
+  ok   conflicted assertion flagged: ["2026-10-07"]
+  ok   intervals below threshold: [28,28]
+  ok   no estimate: "insufficient-history"
+  ok   no cycle day before any eligible start: null
+  ok   the pending start does not move the cycle-day anchor (day 30 from 2026-09-09): 30
+  ok   after classification, the start becomes eligible: ["2026-07-15","2026-08-12","2026-09-09","2026-10-06"]
+  ok   intervals become [28, 28, 27]: [28,28,27]
+  ok   estimate matches Example F: ["2026-11-03","2026-11-02","2026-11-03"]
+  ok   demoted start no longer anchors: ["2026-07-15","2026-08-12","2026-09-09"]
+  ok   demoted start is now conflicted: ["2026-10-06","2026-10-07"]
+
+Baseline history (BASE) — derivations shared by Examples L-N and the lifecycle examples
+  ok   BASE: record 2026-06-01 is schema-valid: true
+  ok   BASE: record 2026-06-02 is schema-valid: true
+  ok   BASE: record 2026-06-03 is schema-valid: true
+  ok   BASE: record 2026-06-04 is schema-valid: true
+  ok   BASE: record 2026-06-29 is schema-valid: true
+  ok   BASE: record 2026-06-30 is schema-valid: true
+  ok   BASE: record 2026-07-01 is schema-valid: true
+  ok   BASE: record 2026-07-02 is schema-valid: true
+  ok   BASE: record 2026-07-27 is schema-valid: true
+  ok   BASE: record 2026-07-28 is schema-valid: true
+  ok   BASE: record 2026-07-29 is schema-valid: true
+  ok   BASE: record 2026-08-24 is schema-valid: true
+  ok   BASE: record 2026-08-25 is schema-valid: true
+  ok   BASE: record 2026-08-26 is schema-valid: true
+  ok   BASE: record 2026-08-27 is schema-valid: true
+  ok   eligible starts: ["2026-06-01","2026-06-29","2026-07-27","2026-08-24"]
+  ok   intervals: [28,28,28]
+  ok   completed periods: [{"start":"2026-06-01","end":"2026-06-04","durationDays":4},{"start":"2026-06-29","end":"2026-07-02","durationDays":4},{"start":"2026-07-27","end":"2026-07-29","durationDays":3},{"start":"2026-08-24","end":"2026-08-27","durationDays":4}]
+  ok   no open periods: []
+  ok   estimate window: ["2026-09-21","2026-09-21"]
+  ok   estimate centre: "2026-09-21"
+  ok   all BASE episodes are in lifecycle state D: ["completed","completed","completed","completed"]
+  ok   BASE generates no reminders: []
+
+Baseline history (BASE6) — derivations shared by Example O and BC-22
+  ok   BASE6: record 2026-04-06 is schema-valid: true
+  ok   BASE6: record 2026-04-07 is schema-valid: true
+  ok   BASE6: record 2026-04-08 is schema-valid: true
+  ok   BASE6: record 2026-04-09 is schema-valid: true
+  ok   BASE6: record 2026-05-04 is schema-valid: true
+  ok   BASE6: record 2026-05-05 is schema-valid: true
+  ok   BASE6: record 2026-05-06 is schema-valid: true
+  ok   BASE6: record 2026-05-07 is schema-valid: true
+  ok   BASE6: record 2026-06-01 is schema-valid: true
+  ok   BASE6: record 2026-06-02 is schema-valid: true
+  ok   BASE6: record 2026-06-03 is schema-valid: true
+  ok   BASE6: record 2026-06-04 is schema-valid: true
+  ok   BASE6: record 2026-06-29 is schema-valid: true
+  ok   BASE6: record 2026-06-30 is schema-valid: true
+  ok   BASE6: record 2026-07-01 is schema-valid: true
+  ok   BASE6: record 2026-07-02 is schema-valid: true
+  ok   BASE6: record 2026-07-27 is schema-valid: true
+  ok   BASE6: record 2026-07-28 is schema-valid: true
+  ok   BASE6: record 2026-07-29 is schema-valid: true
+  ok   BASE6: record 2026-08-24 is schema-valid: true
+  ok   BASE6: record 2026-08-25 is schema-valid: true
+  ok   BASE6: record 2026-08-26 is schema-valid: true
+  ok   BASE6: record 2026-08-27 is schema-valid: true
+  ok   eligible starts: ["2026-04-06","2026-05-04","2026-06-01","2026-06-29","2026-07-27","2026-08-24"]
+  ok   intervals: [28,28,28,28,28]
+  ok   completed-period durations: [4,4,4,4,3,4]
+  ok   no open periods: []
+  ok   estimate window: ["2026-09-21","2026-09-21"]
+  ok   estimate centre: "2026-09-21"
+  ok   BASE6 generates no reminders: []
+
+Example L — an open period (start only) anchors the cycle but not duration statistics (D-15)
+  ok   Example L: record 2026-06-01 is schema-valid: true
+  ok   Example L: record 2026-06-02 is schema-valid: true
+  ok   Example L: record 2026-06-03 is schema-valid: true
+  ok   Example L: record 2026-06-04 is schema-valid: true
+  ok   Example L: record 2026-06-29 is schema-valid: true
+  ok   Example L: record 2026-06-30 is schema-valid: true
+  ok   Example L: record 2026-07-01 is schema-valid: true
+  ok   Example L: record 2026-07-02 is schema-valid: true
+  ok   Example L: record 2026-07-27 is schema-valid: true
+  ok   Example L: record 2026-07-28 is schema-valid: true
+  ok   Example L: record 2026-07-29 is schema-valid: true
+  ok   Example L: record 2026-08-24 is schema-valid: true
+  ok   Example L: record 2026-08-25 is schema-valid: true
+  ok   Example L: record 2026-08-26 is schema-valid: true
+  ok   Example L: record 2026-08-27 is schema-valid: true
+  ok   Example L: record 2026-09-21 is schema-valid: true
+  ok   Example L: record 2026-09-22 is schema-valid: true
+  ok   Example L: record 2026-09-23 is schema-valid: true
+  ok   the open period start is collected like any eligible start: ["2026-06-01","2026-06-29","2026-07-27","2026-08-24","2026-09-21"]
+  ok   intervals include the open period: [28,28,28,28]
+  ok   open periods: ["2026-09-21"]
+  ok   centre date: "2026-10-19"
+  ok   window: ["2026-10-19","2026-10-19"]
+  ok   cycle day 3 on 2026-09-23 (from the open period start): 3
+  ok   duration statistics unchanged (the open period is excluded): [4,4,3,4]
+  ok   lifecycle state of the September episode: "start-only"
+
+Example M — an end-only observation never anchors (D-15)
+  ok   Example M: record 2026-06-01 is schema-valid: true
+  ok   Example M: record 2026-06-02 is schema-valid: true
+  ok   Example M: record 2026-06-03 is schema-valid: true
+  ok   Example M: record 2026-06-04 is schema-valid: true
+  ok   Example M: record 2026-06-29 is schema-valid: true
+  ok   Example M: record 2026-06-30 is schema-valid: true
+  ok   Example M: record 2026-07-01 is schema-valid: true
+  ok   Example M: record 2026-07-02 is schema-valid: true
+  ok   Example M: record 2026-07-27 is schema-valid: true
+  ok   Example M: record 2026-07-28 is schema-valid: true
+  ok   Example M: record 2026-07-29 is schema-valid: true
+  ok   Example M: record 2026-08-24 is schema-valid: true
+  ok   Example M: record 2026-08-25 is schema-valid: true
+  ok   Example M: record 2026-08-26 is schema-valid: true
+  ok   Example M: record 2026-08-27 is schema-valid: true
+  ok   Example M: record 2026-09-18 is schema-valid: true
+  ok   Example M: record 2026-09-19 is schema-valid: true
+  ok   Example M: record 2026-09-20 is schema-valid: true
+  ok   eligible starts unchanged by the end-only observation: ["2026-06-01","2026-06-29","2026-07-27","2026-08-24"]
+  ok   intervals unchanged: [28,28,28]
+  ok   estimate unchanged (anchored at 2026-08-24): ["2026-09-21","2026-09-21","2026-09-21"]
+  ok   durations unchanged (an end-only observation is not a completed period): [4,4,3,4]
+  ok   cycle day 30 on 2026-09-22 (the end assertion moves no anchor): 30
+  ok   the end completes nothing (no unconsumed start precedes it): 4
+  ok   lifecycle state of the end-only episode: "end-only"
+
+Example N — completing an open period recomputes durations only
+  ok   Example N: record 2026-06-01 is schema-valid: true
+  ok   Example N: record 2026-06-02 is schema-valid: true
+  ok   Example N: record 2026-06-03 is schema-valid: true
+  ok   Example N: record 2026-06-04 is schema-valid: true
+  ok   Example N: record 2026-06-29 is schema-valid: true
+  ok   Example N: record 2026-06-30 is schema-valid: true
+  ok   Example N: record 2026-07-01 is schema-valid: true
+  ok   Example N: record 2026-07-02 is schema-valid: true
+  ok   Example N: record 2026-07-27 is schema-valid: true
+  ok   Example N: record 2026-07-28 is schema-valid: true
+  ok   Example N: record 2026-07-29 is schema-valid: true
+  ok   Example N: record 2026-08-24 is schema-valid: true
+  ok   Example N: record 2026-08-25 is schema-valid: true
+  ok   Example N: record 2026-08-26 is schema-valid: true
+  ok   Example N: record 2026-08-27 is schema-valid: true
+  ok   Example N: record 2026-09-21 is schema-valid: true
+  ok   Example N: record 2026-09-22 is schema-valid: true
+  ok   Example N: record 2026-09-23 is schema-valid: true
+  ok   Example N: record 2026-09-24 is schema-valid: true
+  ok   completed periods include the newly closed period: [{"start":"2026-06-01","end":"2026-06-04","durationDays":4},{"start":"2026-06-29","end":"2026-07-02","durationDays":4},{"start":"2026-07-27","end":"2026-07-29","durationDays":3},{"start":"2026-08-24","end":"2026-08-27","durationDays":4},{"start":"2026-09-21","end":"2026-09-24","durationDays":4}]
+  ok   durations: [4,4,3,4,4]
+  ok   mean 3.8 rounds to 4: 4
+  ok   range: [3,4]
+  ok   intervals unchanged by completion: [28,28,28,28]
+  ok   estimate unchanged by completion: "2026-10-19"
+  ok   no open periods remain: []
+
+Example O — an end-only observation with six historical full cycles leaves the historical estimate unchanged (D-23)
+  ok   Example O: record 2026-04-06 is schema-valid: true
+  ok   Example O: record 2026-04-07 is schema-valid: true
+  ok   Example O: record 2026-04-08 is schema-valid: true
+  ok   Example O: record 2026-04-09 is schema-valid: true
+  ok   Example O: record 2026-05-04 is schema-valid: true
+  ok   Example O: record 2026-05-05 is schema-valid: true
+  ok   Example O: record 2026-05-06 is schema-valid: true
+  ok   Example O: record 2026-05-07 is schema-valid: true
+  ok   Example O: record 2026-06-01 is schema-valid: true
+  ok   Example O: record 2026-06-02 is schema-valid: true
+  ok   Example O: record 2026-06-03 is schema-valid: true
+  ok   Example O: record 2026-06-04 is schema-valid: true
+  ok   Example O: record 2026-06-29 is schema-valid: true
+  ok   Example O: record 2026-06-30 is schema-valid: true
+  ok   Example O: record 2026-07-01 is schema-valid: true
+  ok   Example O: record 2026-07-02 is schema-valid: true
+  ok   Example O: record 2026-07-27 is schema-valid: true
+  ok   Example O: record 2026-07-28 is schema-valid: true
+  ok   Example O: record 2026-07-29 is schema-valid: true
+  ok   Example O: record 2026-08-24 is schema-valid: true
+  ok   Example O: record 2026-08-25 is schema-valid: true
+  ok   Example O: record 2026-08-26 is schema-valid: true
+  ok   Example O: record 2026-08-27 is schema-valid: true
+  ok   Example O: record 2026-09-18 is schema-valid: true
+  ok   Example O: record 2026-09-19 is schema-valid: true
+  ok   Example O: record 2026-09-20 is schema-valid: true
+  ok   eligible starts unchanged by the end-only observation: ["2026-04-06","2026-05-04","2026-06-01","2026-06-29","2026-07-27","2026-08-24"]
+  ok   intervals remain [28, 28, 28, 28, 28]: [28,28,28,28,28]
+  ok   estimate bit-identical before and after the end-only observation: "{\"status\":\"estimate\",\"method\":\"median-and-type7-iqr\",\"basedOn\":5,\"centreRaw\":28,\"lowerRaw\":28,\"upperRaw\":28,\"centreDays\":28,\"lowerDays\":28,\"upperDays\":28,\"centreDate\":\"2026-09-21\",\"windowStart\":\"2026-09-21\",\"windowEnd\":\"2026-09-21\"}"
+  ok   estimate window and centre: ["2026-09-21","2026-09-21","2026-09-21"]
+  ok   estimate method (five intervals → median path): "median-and-type7-iqr"
+  ok   durations unchanged (the end completes nothing — every baseline start is closed): [4,4,4,4,3,4]
+  ok   cycle day 28 on 2026-09-20 (from 2026-08-24; the end moves no anchor): 28
+  ok   the end-only event is not a completed period: "end-only"
+  ok   recovery question eligible from 2026-09-24 (4-7 days after the end): ["end-only:2026-09-18:2026-09-20"]
+
+Example P — an approximate start never anchors; confirming it as exact promotes it (D-19)
+  ok   Example P: record 2026-06-01 is schema-valid: true
+  ok   Example P: record 2026-06-02 is schema-valid: true
+  ok   Example P: record 2026-06-03 is schema-valid: true
+  ok   Example P: record 2026-06-04 is schema-valid: true
+  ok   Example P: record 2026-06-29 is schema-valid: true
+  ok   Example P: record 2026-06-30 is schema-valid: true
+  ok   Example P: record 2026-07-01 is schema-valid: true
+  ok   Example P: record 2026-07-02 is schema-valid: true
+  ok   Example P: record 2026-07-27 is schema-valid: true
+  ok   Example P: record 2026-07-28 is schema-valid: true
+  ok   Example P: record 2026-07-29 is schema-valid: true
+  ok   Example P: record 2026-08-24 is schema-valid: true
+  ok   Example P: record 2026-08-25 is schema-valid: true
+  ok   Example P: record 2026-08-26 is schema-valid: true
+  ok   Example P: record 2026-08-27 is schema-valid: true
+  ok   Example P: record 2026-09-14 is schema-valid: true
+  ok   Example P: record 2026-09-15 is schema-valid: true
+  ok   Example P: record 2026-09-16 is schema-valid: true
+  ok   the approximate start is retained: ["2026-09-14"]
+  ok   eligible starts unchanged (the approximate start is never collected): ["2026-06-01","2026-06-29","2026-07-27","2026-08-24"]
+  ok   intervals remain [28, 28, 28]: [28,28,28]
+  ok   estimate unchanged: window and centre: ["2026-09-21","2026-09-21","2026-09-21"]
+  ok   durations remain [4, 4, 3, 4]: [4,4,3,4]
+  ok   the episode presents as an incomplete observation (no exact boundaries): "no-boundaries"
+  ok   Example P (promoted): record 2026-06-01 is schema-valid: true
+  ok   Example P (promoted): record 2026-06-02 is schema-valid: true
+  ok   Example P (promoted): record 2026-06-03 is schema-valid: true
+  ok   Example P (promoted): record 2026-06-04 is schema-valid: true
+  ok   Example P (promoted): record 2026-06-29 is schema-valid: true
+  ok   Example P (promoted): record 2026-06-30 is schema-valid: true
+  ok   Example P (promoted): record 2026-07-01 is schema-valid: true
+  ok   Example P (promoted): record 2026-07-02 is schema-valid: true
+  ok   Example P (promoted): record 2026-07-27 is schema-valid: true
+  ok   Example P (promoted): record 2026-07-28 is schema-valid: true
+  ok   Example P (promoted): record 2026-07-29 is schema-valid: true
+  ok   Example P (promoted): record 2026-08-24 is schema-valid: true
+  ok   Example P (promoted): record 2026-08-25 is schema-valid: true
+  ok   Example P (promoted): record 2026-08-26 is schema-valid: true
+  ok   Example P (promoted): record 2026-08-27 is schema-valid: true
+  ok   Example P (promoted): record 2026-09-14 is schema-valid: true
+  ok   Example P (promoted): record 2026-09-15 is schema-valid: true
+  ok   Example P (promoted): record 2026-09-16 is schema-valid: true
+  ok   eligible starts become five: ["2026-06-01","2026-06-29","2026-07-27","2026-08-24","2026-09-14"]
+  ok   intervals become [28, 28, 28, 21]: [28,28,28,21]
+  ok   mean 26.25 rounds to 26: 26
+  ok   range 21-28: ["2026-10-05","2026-10-12"]
+  ok   centre date: "2026-10-10"
+  ok   durations unchanged by promotion: [4,4,3,4]
+  ok   exact + approximate on one record is rejected: [false,"BOUNDARY_PRECISION_CONFLICT"]
+
+Eligibility check 1 — an unclassified bleeding observation cannot create a cycle start
+  ok   EC-1: record 2026-09-10 is schema-valid: true
+  ok   EC-1: record 2026-09-11 is schema-valid: true
+  ok   no eligible start from unclassified observations: []
+  ok   no anchor for cycle day: null
+  ok   no intervals: []
+
+Eligibility check 2 — an explicitly non-menstrual observation cannot create a cycle start
+  ok   EC-2: record 2026-09-10 is schema-valid: true
+  ok   no eligible start from a non-menstrual observation (even with a start assertion): []
+  ok   the start assertion is flagged as a conflict: ["2026-09-10"]
+  ok   no cycle day: null
+
+Eligibility check 3 — a start assertion without an explicitly classified menstrual event cannot create a cycle start
+  ok   EC-3: record 2026-09-10 is schema-valid: true
+  ok   EC-3: record 2026-09-10 is schema-valid: true
+  ok   start with no bleeding observation is not eligible: []
+  ok   start on an unclassified observation is not eligible: []
+  ok   both are retained as pending: ["2026-09-10","2026-09-10"]
+
+Eligibility check 4 — an explicitly classified menstrual start establishes an eligible anchor
+  ok   EC-4: record 2026-09-10 is schema-valid: true
+  ok   EC-4: record 2026-09-11 is schema-valid: true
+  ok   EC-4: record 2026-09-12 is schema-valid: true
+  ok   eligible start exists: ["2026-09-10"]
+  ok   cycle day 3 on 2026-09-12: 3
+  ok   episode derived: [["2026-09-10","2026-09-12"]]
+
+Eligibility check 5 — a partial menstrual observation is retained but is not a complete period
+  ok   EC-5: record 2026-11-20 is schema-valid: true
+  ok   EC-5: record 2026-11-21 is schema-valid: true
+  ok   observation retained as an episode: [["2026-11-20","2026-11-21"]]
+  ok   no completed period without boundary assertions: []
+  ok   duration statistics insufficient (0 periods): 0
+
+Eligibility check 6 — missing dates never create synthetic observations or cycle starts
+  ok   EC-6: record 2026-11-20 is schema-valid: true
+  ok   EC-6: record 2026-11-21 is schema-valid: true
+  ok   EC-6: record 2026-11-23 is schema-valid: true
+  ok   EC-6: record 2026-11-24 is schema-valid: true
+  ok   the gap breaks the run into two episodes (no bridging): [["2026-11-20","2026-11-21"],["2026-11-23","2026-11-24"]]
+  ok   no synthetic record on the missing day: false
+  ok   missing day creates no start: []
+
+Eligibility check 7 — invalid classification values and malformed records are rejected
+  ok   rejected: {"date":"2026-10-28","bleeding":{"flow":"spotting","classification":"s: false
+  ok     reason is ENUM_INVALID: "ENUM_INVALID"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"2026-10-28","bleeding":{"flow":"spotting","menstrual":false}}: false
+  ok     reason is FIELD_UNKNOWN: "FIELD_UNKNOWN"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"2026-10-28","bleeding":{"flow":"spotting","classification":tr: false
+  ok     reason is ENUM_INVALID: "ENUM_INVALID"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"2026-10-28","bleeding":"spotting"}: false
+  ok     reason is FIELD_TYPE: "FIELD_TYPE"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"2026-10-28","bleeding":{"flow":"torrential","classification":: false
+  ok     reason is ENUM_INVALID: "ENUM_INVALID"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"2026-10-28","bleeding":{"flow":"spotting","classification":"m: false
+  ok     reason is FIELD_TYPE: "FIELD_TYPE"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"2026-02-30","bleeding":{"classification":"menstrual"}}: false
+  ok     reason is DATE_CALENDAR: "DATE_CALENDAR"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"2026-13-01","bleeding":{"classification":"menstrual"}}: false
+  ok     reason is DATE_CALENDAR: "DATE_CALENDAR"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"26-10-28","bleeding":{"classification":"menstrual"}}: false
+  ok     reason is DATE_FORMAT: "DATE_FORMAT"
+  ok     no value is produced (nothing to coerce): false
+  ok   rejected: {"date":"2026-10-28","bleeding":{"classification":"menstrual"},"menstr: false
+  ok     reason is FIELD_UNKNOWN: "FIELD_UNKNOWN"
+  ok     no value is produced (nothing to coerce): false
+
+Eligibility check 8 — correcting or removing an eligible observation changes derived calculations
+  ok   EC-8: record 2026-07-15 is schema-valid: true
+  ok   EC-8: record 2026-08-12 is schema-valid: true
+  ok   EC-8: record 2026-09-09 is schema-valid: true
+  ok   EC-8: record 2026-10-06 is schema-valid: true
+  ok   baseline intervals: [28,28,27]
+  ok   baseline estimate exists: "estimate"
+  ok   after reclassification: fewer intervals: [28,28]
+  ok   after reclassification: estimate gone: "insufficient-history"
+  ok   after adding a start: intervals recomputed: [28,28,27,28]
+  ok   after adding a start: mean 27.75 rounds to 28: 28
+  ok   after adding a start: window and centre re-anchored: ["2026-11-30","2026-12-01","2026-12-01"]
+  ok   after deletion: intervals recomputed from remaining starts: [56,27]
+  ok   after deletion: estimate gone: "insufficient-history"
+
+Eligibility matrix conformance — the WO-01B required baseline (DOMAIN-MODEL.md §5.1)
+  ok   matrix row: menstrual observation, no start or end (state A): {"anchor":false,"interval":false,"cycleDay":false,"estimate":false,"duration":false}
+  ok   matrix row: menstrual observation, end only (state B): {"anchor":false,"interval":false,"cycleDay":false,"estimate":false,"duration":false}
+  ok   matrix row: menstrual observation, start only (state C) — anchor, interval, cycle day, estimate; no duration: {"anchor":true,"interval":true,"cycleDay":true,"estimate":true,"duration":false}
+  ok   matrix row: completed menstrual period (state D): {"anchor":true,"interval":true,"cycleDay":true,"estimate":true,"duration":true}
+  ok   matrix row: unclassified bleeding (with a start assertion — pending, D-14): {"anchor":false,"interval":false,"cycleDay":false,"estimate":false,"duration":false}
+  ok   matrix row: explicitly non-menstrual bleeding (with a start assertion — conflicted, D-14): {"anchor":false,"interval":false,"cycleDay":false,"estimate":false,"duration":false}
+  ok   matrix row: missing journal day (never interpreted as anything): {"anchor":false,"interval":false,"cycleDay":false,"estimate":false,"duration":false}
+  ok   matrix row: pending boundary assertion on an observation-less date (extension row): {"anchor":false,"interval":false,"cycleDay":false,"estimate":false,"duration":false}
+  ok   matrix row: journal-only day (extension row): {"anchor":false,"interval":false,"cycleDay":false,"estimate":false,"duration":false}
+
+LC-01 — menstrual observation, no start or end (state A)
+  ok   LC-01: record 2026-09-20 is schema-valid: true
+  ok   LC-01: record 2026-09-21 is schema-valid: true
+  ok   LC-01: record 2026-09-22 is schema-valid: true
+  ok   LC-01: record 2026-09-23 is schema-valid: true
+  ok   episode (display only): [["2026-09-20","2026-09-23"]]
+  ok   lifecycle state: ["no-boundaries"]
+  ok   no eligible start: []
+  ok   no eligible end: []
+  ok   no intervals: []
+  ok   no completed periods: []
+  ok   no open periods: []
+  ok   no cycle day: null
+  ok   no estimate: "insufficient-history"
+  ok   follow-up not yet due three days after the observation: []
+  ok   follow-up due in the 4-7 day window (2026-09-27 to 2026-09-30): [{"type":"incomplete-observation","key":"incomplete:2026-09-20:2026-09-23","dueFrom":"2026-09-27","windowEnd":"2026-09-30","question":"continued-ended-or-single-day"}]
+  ok   medication question applicable (incomplete observation): ["medication:2026-09-20:2026-09-23"]
+
+LC-02 — menstrual observation, end known, start unknown (state B)
+  ok   LC-02: record 2026-09-20 is schema-valid: true
+  ok   LC-02: record 2026-09-21 is schema-valid: true
+  ok   LC-02: record 2026-09-22 is schema-valid: true
+  ok   lifecycle state: ["end-only"]
+  ok   eligible end recorded and retained: ["2026-09-22"]
+  ok   no eligible start (the end is never a substitute): []
+  ok   the end completes nothing (no unconsumed start at or before it): []
+  ok   no intervals: []
+  ok   no cycle day: null
+  ok   no estimate: "insufficient-history"
+  ok   optional end-only follow-up due from 2026-09-26: [{"type":"end-only","key":"end-only:2026-09-20:2026-09-22","dueFrom":"2026-09-26","question":"when-did-it-begin"}]
+  ok   medication question applicable (incomplete observation): ["medication:2026-09-20:2026-09-22"]
+
+LC-03 — menstrual observation, start known, end unknown (state C, open period)
+  ok   LC-03: record 2026-09-20 is schema-valid: true
+  ok   LC-03: record 2026-09-21 is schema-valid: true
+  ok   LC-03: record 2026-09-22 is schema-valid: true
+  ok   lifecycle state (open period): ["start-only"]
+  ok   eligible start exists: ["2026-09-20"]
+  ok   cycle day 3 on 2026-09-22: 3
+  ok   open period: ["2026-09-20"]
+  ok   no intervals yet (no subsequent eligible start): []
+  ok   not a completed period: []
+  ok   no estimate (insufficient history, not a state defect): "insufficient-history"
+  ok   check-in not yet due on day 6: []
+  ok   check-in due from 2026-09-27 (start + 7): [{"type":"open-period","key":"open:2026-09-20","dueFrom":"2026-09-27","question":"has-the-bleeding-ended"}]
+  ok   medication question not applicable (open period, multi-day): []
+
+LC-04 — completed menstrual period, start and end known (state D)
+  ok   LC-04: record 2026-09-20 is schema-valid: true
+  ok   LC-04: record 2026-09-21 is schema-valid: true
+  ok   LC-04: record 2026-09-22 is schema-valid: true
+  ok   lifecycle state: ["completed"]
+  ok   completed period with inclusive duration 3: [{"start":"2026-09-20","end":"2026-09-22","durationDays":3}]
+  ok   eligible start anchors the cycle day: 3
+  ok   no open periods: []
+  ok   no intervals yet: []
+  ok   no estimate (insufficient history): "insufficient-history"
+  ok   no follow-ups for a completed period: []
+  ok   medication question not applicable (multi-day completed observation): []
+
+LC-05 — unclassified observation with a start assertion (pending)
+  ok   LC-05: record 2026-10-05 is schema-valid: true
+  ok   pending assertion retained: ["2026-10-05"]
+  ok   no eligible start: []
+  ok   nothing derived: [[],[],null]
+  ok   no follow-up (unclassified records generate none): []
+
+LC-06 — explicitly non-menstrual observation with a start assertion (conflicted)
+  ok   LC-06: record 2026-10-06 is schema-valid: true
+  ok   conflict flagged, retained, never deleted: ["2026-10-06"]
+  ok   no eligible start: []
+  ok   no follow-up: []
+
+LC-07 — observation-less start assertion (pending)
+  ok   LC-07: record 2026-10-07 is schema-valid: true
+  ok   pending assertion retained: ["2026-10-07"]
+  ok   anchors nothing: []
+  ok   no follow-up: []
+
+LC-08 — observation-less end assertion (pending)
+  ok   LC-08: record 2026-10-08 is schema-valid: true
+  ok   pending assertion retained: ["2026-10-08"]
+  ok   completes nothing: []
+  ok   no follow-up: []
+
+LC-09 — a start-only period followed by a later eligible start
+  ok   LC-09: record 2026-06-01 is schema-valid: true
+  ok   LC-09: record 2026-06-02 is schema-valid: true
+  ok   LC-09: record 2026-06-03 is schema-valid: true
+  ok   LC-09: record 2026-06-04 is schema-valid: true
+  ok   LC-09: record 2026-06-29 is schema-valid: true
+  ok   LC-09: record 2026-06-30 is schema-valid: true
+  ok   LC-09: record 2026-07-01 is schema-valid: true
+  ok   LC-09: record 2026-07-02 is schema-valid: true
+  ok   LC-09: record 2026-07-27 is schema-valid: true
+  ok   LC-09: record 2026-07-28 is schema-valid: true
+  ok   LC-09: record 2026-07-29 is schema-valid: true
+  ok   LC-09: record 2026-08-24 is schema-valid: true
+  ok   LC-09: record 2026-08-25 is schema-valid: true
+  ok   LC-09: record 2026-08-26 is schema-valid: true
+  ok   LC-09: record 2026-08-27 is schema-valid: true
+  ok   LC-09: record 2026-09-21 is schema-valid: true
+  ok   LC-09: record 2026-09-22 is schema-valid: true
+  ok   LC-09: record 2026-09-23 is schema-valid: true
+  ok   LC-09: record 2026-10-19 is schema-valid: true
+  ok   LC-09: record 2026-10-20 is schema-valid: true
+  ok   both open-period starts are collected: ["2026-06-01","2026-06-29","2026-07-27","2026-08-24","2026-09-21","2026-10-19"]
+  ok   intervals from the two open periods: [28,28,28,28,28]
+  ok   open periods (neither has an end): ["2026-09-21","2026-10-19"]
+  ok   completed periods are BASE only: [4,4,3,4]
+  ok   estimate (five intervals, median path): centre: "2026-11-16"
+  ok   estimate window: ["2026-11-16","2026-11-16"]
+  ok   cycle day 3 on 2026-10-21: 3
+  ok   the September open period check-in is due; the October one is not yet: ["open:2026-09-21"]
+
+LC-10 — a start-only period followed by a later completed period
+  ok   LC-10: record 2026-06-01 is schema-valid: true
+  ok   LC-10: record 2026-06-02 is schema-valid: true
+  ok   LC-10: record 2026-06-03 is schema-valid: true
+  ok   LC-10: record 2026-06-04 is schema-valid: true
+  ok   LC-10: record 2026-06-29 is schema-valid: true
+  ok   LC-10: record 2026-06-30 is schema-valid: true
+  ok   LC-10: record 2026-07-01 is schema-valid: true
+  ok   LC-10: record 2026-07-02 is schema-valid: true
+  ok   LC-10: record 2026-07-27 is schema-valid: true
+  ok   LC-10: record 2026-07-28 is schema-valid: true
+  ok   LC-10: record 2026-07-29 is schema-valid: true
+  ok   LC-10: record 2026-08-24 is schema-valid: true
+  ok   LC-10: record 2026-08-25 is schema-valid: true
+  ok   LC-10: record 2026-08-26 is schema-valid: true
+  ok   LC-10: record 2026-08-27 is schema-valid: true
+  ok   LC-10: record 2026-09-21 is schema-valid: true
+  ok   LC-10: record 2026-09-22 is schema-valid: true
+  ok   LC-10: record 2026-09-23 is schema-valid: true
+  ok   LC-10: record 2026-10-19 is schema-valid: true
+  ok   LC-10: record 2026-10-20 is schema-valid: true
+  ok   LC-10: record 2026-10-21 is schema-valid: true
+  ok   LC-10: record 2026-10-22 is schema-valid: true
+  ok   intervals as in LC-09: [28,28,28,28,28]
+  ok   the end assertion pairs with the most recent unconsumed start (2026-10-19): {"start":"2026-10-19","end":"2026-10-22","durationDays":4}
+  ok   the September start-only period remains open (never mis-paired, never completed): ["2026-09-21"]
+  ok   no completed period starts at 2026-09-21: false
+  ok   durations: only the completed period contributes: [4,4,3,4,4]
+  ok   duration mean 3.8 rounds to 4: 4
+  ok   estimate as LC-09: "2026-11-16"
+  ok   only the September open period generates a check-in: ["open:2026-09-21"]
+
+LC-11 — an end-only observation with sufficient prior cycle history
+  ok   LC-11: record 2026-06-01 is schema-valid: true
+  ok   LC-11: record 2026-06-02 is schema-valid: true
+  ok   LC-11: record 2026-06-03 is schema-valid: true
+  ok   LC-11: record 2026-06-04 is schema-valid: true
+  ok   LC-11: record 2026-06-29 is schema-valid: true
+  ok   LC-11: record 2026-06-30 is schema-valid: true
+  ok   LC-11: record 2026-07-01 is schema-valid: true
+  ok   LC-11: record 2026-07-02 is schema-valid: true
+  ok   LC-11: record 2026-07-27 is schema-valid: true
+  ok   LC-11: record 2026-07-28 is schema-valid: true
+  ok   LC-11: record 2026-07-29 is schema-valid: true
+  ok   LC-11: record 2026-08-24 is schema-valid: true
+  ok   LC-11: record 2026-08-25 is schema-valid: true
+  ok   LC-11: record 2026-08-26 is schema-valid: true
+  ok   LC-11: record 2026-08-27 is schema-valid: true
+  ok   LC-11: record 2026-10-05 is schema-valid: true
+  ok   LC-11: record 2026-10-06 is schema-valid: true
+  ok   intervals unchanged: [28,28,28]
+  ok   estimate unchanged (anchored at 2026-08-24): ["2026-09-21","2026-09-21","2026-09-21"]
+  ok   completed periods unchanged (the new end completes nothing): [4,4,3,4]
+  ok   cycle day 45 on 2026-10-07 (the end moves no anchor): 45
+  ok   lifecycle state of the new episode: "end-only"
+  ok   end-only follow-up due from 2026-10-10: ["end-only:2026-10-05:2026-10-06"]
+
+LC-12 — an end-only observation without sufficient prior history
+  ok   LC-12: record 2026-10-05 is schema-valid: true
+  ok   singleton episode, end-only: [{"episodeStart":"2026-10-05","episodeEnd":"2026-10-05","start":null,"end":"2026-10-05","state":"end-only"}]
+  ok   no eligible start: []
+  ok   completes nothing: []
+  ok   no estimate: "insufficient-history"
+  ok   end-only follow-up due from 2026-10-09: ["end-only:2026-10-05:2026-10-05"]
+  ok   medication question applicable (single-day and incomplete): ["medication:2026-10-05:2026-10-05"]
+
+LC-13 — an ignored 4-7 day follow-up (state A)
+  ok   LC-13: record 2026-09-20 is schema-valid: true
+  ok   LC-13: record 2026-09-21 is schema-valid: true
+  ok   LC-13: record 2026-09-22 is schema-valid: true
+  ok   LC-13: record 2026-09-23 is schema-valid: true
+  ok   follow-up due in the window: ["incomplete:2026-09-20:2026-09-23"]
+  ok   presenting the follow-up changed no record: "[{\"date\":\"2026-09-20\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-21\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-22\",\"bleeding\":{\"flow\":\"light\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-23\",\"bleeding\":{\"flow\":\"light\",\"classification\":\"menstrual\"}}]"
+  ok   after dismissal the follow-up is not re-presented: []
+  ok   and still no record changed: "[{\"date\":\"2026-09-20\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-21\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-22\",\"bleeding\":{\"flow\":\"light\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-23\",\"bleeding\":{\"flow\":\"light\",\"classification\":\"menstrual\"}}]"
+  ok   no boundary assertion was created (reminders never write records): true
+  ok   still nothing eligible: [[],[],[]]
+
+LC-14 — an ignored seven-day open-period follow-up (state C)
+  ok   LC-14: record 2026-09-20 is schema-valid: true
+  ok   LC-14: record 2026-09-21 is schema-valid: true
+  ok   LC-14: record 2026-09-22 is schema-valid: true
+  ok   check-in due from 2026-09-27: ["open:2026-09-20"]
+  ok   after dismissal: not re-presented: []
+  ok   no record changed by the dismissal: "[{\"date\":\"2026-09-20\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"},\"menstrualStart\":true},{\"date\":\"2026-09-21\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-22\",\"bleeding\":{\"flow\":\"light\",\"classification\":\"menstrual\"}}]"
+  ok   no end assertion was created: true
+  ok   the start remains a valid anchor (cycle day 12 on 2026-10-01): 12
+  ok   still excluded from duration statistics: []
+  ok   still an open period: ["2026-09-20"]
+
+LC-15 — correcting a previously incomplete observation
+  ok   LC-15 step 0: record 2026-09-20 is schema-valid: true
+  ok   LC-15 step 0: record 2026-09-21 is schema-valid: true
+  ok   LC-15 step 0: record 2026-09-22 is schema-valid: true
+  ok   LC-15 step 0: record 2026-09-23 is schema-valid: true
+  ok   step 0: state A: ["no-boundaries"]
+  ok   LC-15 step 1: record 2026-09-20 is schema-valid: true
+  ok   LC-15 step 1: record 2026-09-21 is schema-valid: true
+  ok   LC-15 step 1: record 2026-09-22 is schema-valid: true
+  ok   LC-15 step 1: record 2026-09-23 is schema-valid: true
+  ok   step 1: state C (open period): ["start-only"]
+  ok   step 1: eligible start now exists: ["2026-09-20"]
+  ok   step 1: cycle day 12 on 2026-10-01: 12
+  ok   step 1: still no completed period: []
+  ok   step 1: the incomplete follow-up is superseded; the open check-in is due from 2026-09-27: ["open:2026-09-20"]
+  ok   LC-15 step 2: record 2026-09-20 is schema-valid: true
+  ok   LC-15 step 2: record 2026-09-21 is schema-valid: true
+  ok   LC-15 step 2: record 2026-09-22 is schema-valid: true
+  ok   LC-15 step 2: record 2026-09-23 is schema-valid: true
+  ok   step 2: state D (completed): ["completed"]
+  ok   step 2: completed period of 4 days: [{"start":"2026-09-20","end":"2026-09-23","durationDays":4}]
+  ok   step 2: no open period remains: []
+  ok   step 2: estimate still unavailable (zero intervals): "insufficient-history"
+  ok   step 2: no follow-ups remain: []
+
+LC-16 — adding a historical start assertion
+  ok   LC-16: record 2026-06-01 is schema-valid: true
+  ok   LC-16: record 2026-06-02 is schema-valid: true
+  ok   LC-16: record 2026-06-03 is schema-valid: true
+  ok   LC-16: record 2026-06-04 is schema-valid: true
+  ok   LC-16: record 2026-06-29 is schema-valid: true
+  ok   LC-16: record 2026-06-30 is schema-valid: true
+  ok   LC-16: record 2026-07-01 is schema-valid: true
+  ok   LC-16: record 2026-07-02 is schema-valid: true
+  ok   LC-16: record 2026-07-27 is schema-valid: true
+  ok   LC-16: record 2026-07-28 is schema-valid: true
+  ok   LC-16: record 2026-07-29 is schema-valid: true
+  ok   LC-16: record 2026-08-24 is schema-valid: true
+  ok   LC-16: record 2026-08-25 is schema-valid: true
+  ok   LC-16: record 2026-08-26 is schema-valid: true
+  ok   LC-16: record 2026-08-27 is schema-valid: true
+  ok   LC-16: record 2026-09-14 is schema-valid: true
+  ok   LC-16: record 2026-09-15 is schema-valid: true
+  ok   LC-16: record 2026-09-16 is schema-valid: true
+  ok   the historical start is collected like any other: ["2026-06-01","2026-06-29","2026-07-27","2026-08-24","2026-09-14"]
+  ok   intervals recomputed: [28,28,28,21]
+  ok   mean 26.25 rounds to 26: 26
+  ok   range 21-28: ["2026-10-05","2026-10-12"]
+  ok   centre date: "2026-10-10"
+  ok   durations unchanged (the historical period is open): [4,4,3,4]
+  ok   cycle day 18 on 2026-10-01 (from the historical start): 18
+  ok   the newly added open period check-in is due under the standard rule: ["open:2026-09-14"]
+
+LC-17 — reminder dismissal followed by a later edit
+  ok   dismissed check-in is not presented: []
+  ok   dismissal changed no record (it is preference state, not record state): "[{\"date\":\"2026-09-20\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"},\"menstrualStart\":true},{\"date\":\"2026-09-21\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-22\",\"bleeding\":{\"flow\":\"light\",\"classification\":\"menstrual\"}}]"
+  ok   LC-17: record 2026-09-20 is schema-valid: true
+  ok   LC-17: record 2026-09-21 is schema-valid: true
+  ok   LC-17: record 2026-09-22 is schema-valid: true
+  ok   LC-17: record 2026-09-23 is schema-valid: true
+  ok   LC-17: record 2026-09-24 is schema-valid: true
+  ok   the later edit completes the period: [{"start":"2026-09-20","end":"2026-09-24","durationDays":5}]
+  ok   no open period remains (the dismissed check-in is superseded, not re-shown): []
+  ok   cycle day 13 on 2026-10-02: 13
+  ok   no follow-ups after completion: []
+
+LC-18 — a user who never enables browser notifications
+  ok   LC-18: record 2026-09-20 is schema-valid: true
+  ok   LC-18: record 2026-09-21 is schema-valid: true
+  ok   LC-18: record 2026-09-22 is schema-valid: true
+  ok   the in-app check-in is derived identically with no notification channel: ["open-period"]
+  ok   cycle day, periods and open state identical to LC-03: [3,[],["2026-09-20"]]
+  ok   no record is written by presentation: true
+
+LC-19 — application reopened after the reminder date
+  ok   LC-19: record 2026-09-20 is schema-valid: true
+  ok   LC-19: record 2026-09-21 is schema-valid: true
+  ok   LC-19: record 2026-09-22 is schema-valid: true
+  ok   the check-in that became due on 2026-09-27 is presented once, in-app, at the next open: [{"type":"open-period","key":"open:2026-09-20","dueFrom":"2026-09-27","question":"has-the-bleeding-ended"}]
+  ok   the passage of time created no end assertion: true
+  ok   the start remains the anchor (cycle day 16 on 2026-10-05): 16
+  ok   still no completed periods: []
+  ok   still an open period: ["2026-09-20"]
+
+LC-20 — a missing journal day between observations
+  ok   LC-20: record 2026-09-20 is schema-valid: true
+  ok   LC-20: record 2026-09-21 is schema-valid: true
+  ok   LC-20: record 2026-09-23 is schema-valid: true
+  ok   LC-20: record 2026-09-24 is schema-valid: true
+  ok   the gap breaks the run into two episodes (no bridging): [["2026-09-20","2026-09-21"],["2026-09-23","2026-09-24"]]
+  ok   no synthetic record on the missing day: false
+  ok   nothing eligible: [[],[],[],[]]
+  ok   each incomplete episode has its own follow-up window: ["incomplete:2026-09-20:2026-09-21","incomplete:2026-09-23:2026-09-24"]
+  ok   on 2026-09-26 only the first episode window has opened: ["incomplete:2026-09-20:2026-09-21"]
+
+The eight interaction situations the model must distinguish (WO-01C §6)
+  ok   1: start question eligible; suppressed once the retry budget is spent: [true,true,false]
+  ok   2: start suppressed; end question eligible at start + 3: [false,false,true]
+  ok   3: the end-only record gets the recovery question (not the end question); suppressed after "I don't remember": [false,["end-only"],[]]
+  ok   4: end question deferred to a new event at >= 2026-09-26: [false,true]
+  ok   5: start question suppressed for the period; the other boundary unaffected: [false,true]
+  ok   6: boundary question closed; the approximate assertion never collected: [["2026-09-14"],4]
+  ok   7: no questions for a completed period: [false,false,[]]
+  ok   8: the conflict-resolution prompt takes precedence over generic questions: ["conflict-open","conflict-resolution"]
+
+BC-01 — the start question answered "Yes, it started today" (D-20)
+  ok   BC-01 (before the answer): record 2026-09-21 is schema-valid: true
+  ok   BC-01 (before the answer): record 2026-09-22 is schema-valid: true
+  ok   BC-01 (before the answer): record 2026-09-23 is schema-valid: true
+  ok   the start question is due at the recording event: {"due":true,"reason":"start-question-eligible","key":"2026-09-21:start"}
+  ok   BC-01 (after the answer): record 2026-09-21 is schema-valid: true
+  ok   BC-01 (after the answer): record 2026-09-22 is schema-valid: true
+  ok   BC-01 (after the answer): record 2026-09-23 is schema-valid: true
+  ok   the answer wrote exactly one exact start assertion: "{\"date\":\"2026-09-21\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"},\"menstrualStart\":true}"
+  ok   the question is never re-asked — the later days continue a known-open period: ["day-continues-a-known-open-period","day-continues-a-known-open-period"]
+  ok   episode and eligible start: [[["2026-09-21","2026-09-23"]],["2026-09-21"]]
+  ok   open period, cycle day 3 on 2026-09-23, nothing completed: [["2026-09-21"],3,[]]
+  ok   the end question is not yet eligible on 09-22 or 09-23 (P1: start + 3 = 09-24): ["premature-p1","premature-p1",true]
+  ok   the calendar backstop check-in opens 2026-09-28 (start + 7): ["open:2026-09-21"]
+
+BC-02 — "No, it started earlier" with an exact recovered date (D-20)
+  ok   recovered date accepted (real, on or before the recording date): {"ok":true,"resolvesTo":"earlier-date"}
+  ok   BC-02 (pending window): record 2026-09-14 is schema-valid: true
+  ok   the recovered assertion is pending until the day is recorded and classified: ["2026-09-14"]
+  ok   BC-02: record 2026-06-01 is schema-valid: true
+  ok   BC-02: record 2026-06-02 is schema-valid: true
+  ok   BC-02: record 2026-06-03 is schema-valid: true
+  ok   BC-02: record 2026-06-04 is schema-valid: true
+  ok   BC-02: record 2026-06-29 is schema-valid: true
+  ok   BC-02: record 2026-06-30 is schema-valid: true
+  ok   BC-02: record 2026-07-01 is schema-valid: true
+  ok   BC-02: record 2026-07-02 is schema-valid: true
+  ok   BC-02: record 2026-07-27 is schema-valid: true
+  ok   BC-02: record 2026-07-28 is schema-valid: true
+  ok   BC-02: record 2026-07-29 is schema-valid: true
+  ok   BC-02: record 2026-08-24 is schema-valid: true
+  ok   BC-02: record 2026-08-25 is schema-valid: true
+  ok   BC-02: record 2026-08-26 is schema-valid: true
+  ok   BC-02: record 2026-08-27 is schema-valid: true
+  ok   BC-02: record 2026-09-14 is schema-valid: true
+  ok   BC-02: record 2026-09-15 is schema-valid: true
+  ok   BC-02: record 2026-09-16 is schema-valid: true
+  ok   BC-02: record 2026-09-21 is schema-valid: true
+  ok   BC-02: record 2026-09-22 is schema-valid: true
+  ok   BC-02: record 2026-09-23 is schema-valid: true
+  ok   eligible starts and intervals as LC-16: [["2026-06-01","2026-06-29","2026-07-27","2026-08-24","2026-09-14"],[28,28,28,21]]
+  ok   estimate recomputed (mean 26.25 → 26; range 21–28; anchor 2026-09-14): [26,"2026-10-05","2026-10-12","2026-10-10"]
+  ok   durations unchanged (the historical period is open): [4,4,3,4]
+  ok   cycle day 18 on 2026-10-01 (from the recovered start): 18
+  ok   the start question is suppressed for the episode that was answered about: "question-suppressed-for-this-period"
+  ok   end-question pacing is measured from the recovered start (first eligible at 2026-09-17): ["premature-p1",true]
+  ok   the backstop check-in from the recovered start + 7 = 2026-09-21: ["open:2026-09-14"]
+
+BC-03 — "No, it started earlier" with an approximate date (D-19, D-20)
+  ok   BC-03: record 2026-06-01 is schema-valid: true
+  ok   BC-03: record 2026-06-02 is schema-valid: true
+  ok   BC-03: record 2026-06-03 is schema-valid: true
+  ok   BC-03: record 2026-06-04 is schema-valid: true
+  ok   BC-03: record 2026-06-29 is schema-valid: true
+  ok   BC-03: record 2026-06-30 is schema-valid: true
+  ok   BC-03: record 2026-07-01 is schema-valid: true
+  ok   BC-03: record 2026-07-02 is schema-valid: true
+  ok   BC-03: record 2026-07-27 is schema-valid: true
+  ok   BC-03: record 2026-07-28 is schema-valid: true
+  ok   BC-03: record 2026-07-29 is schema-valid: true
+  ok   BC-03: record 2026-08-24 is schema-valid: true
+  ok   BC-03: record 2026-08-25 is schema-valid: true
+  ok   BC-03: record 2026-08-26 is schema-valid: true
+  ok   BC-03: record 2026-08-27 is schema-valid: true
+  ok   BC-03: record 2026-09-14 is schema-valid: true
+  ok   BC-03: record 2026-09-15 is schema-valid: true
+  ok   BC-03: record 2026-09-16 is schema-valid: true
+  ok   the approximate start is retained: ["2026-09-14"]
+  ok   eligible starts remain BASE's four (the approximate date is never collected): ["2026-06-01","2026-06-29","2026-07-27","2026-08-24"]
+  ok   intervals remain [28, 28, 28]: [28,28,28]
+  ok   the estimate is unchanged (anchored at 2026-08-24): ["2026-09-21","2026-09-21","2026-09-21"]
+  ok   durations remain [4, 4, 3, 4]: [4,4,3,4]
+  ok   no numeric value anywhere uses 2026-09-14: false
+  ok   the episode presents as an incomplete observation (no exact boundaries): "no-boundaries"
+  ok   the state-A catch-up (window 2026-09-20 … 09-23) concerns the end only: [{"type":"incomplete-observation","key":"incomplete:2026-09-14:2026-09-16","dueFrom":"2026-09-20","windowEnd":"2026-09-23","question":"ended-only"}]
+  ok   the end question follows standard pacing from the approximate start (2026-09-14 + 3 = 2026-09-17): ["premature-p1",true]
+
+BC-04 — "No, it started earlier" then "I don't remember" (D-20)
+  ok   BC-04: record 2026-09-21 is schema-valid: true
+  ok   BC-04: record 2026-09-22 is schema-valid: true
+  ok   BC-04: record 2026-09-23 is schema-valid: true
+  ok   no boundary assertion was ever created: true
+  ok   nothing derived (state A): [[],[],[],null]
+  ok   the start question is permanently suppressed for the episode: "question-suppressed-for-this-period"
+  ok   the catch-up in the 4–7-day window must not re-invite a start date (end-only content): [{"type":"incomplete-observation","key":"incomplete:2026-09-21:2026-09-23","dueFrom":"2026-09-27","windowEnd":"2026-09-30","question":"ended-only"}]
+  ok   the medication question may accompany it (incomplete observation): ["medication:2026-09-21:2026-09-23"]
+
+BC-05 — "I'm not sure" at the event; exactly one later retry (D-20)
+  ok   BC-05 step 1: record 2026-09-21 is schema-valid: true
+  ok   event 1: the start question is due: true
+  ok   not repeated at the same event: "not-repeated-at-this-event"
+  ok   BC-05 step 2: record 2026-09-21 is schema-valid: true
+  ok   BC-05 step 2: record 2026-09-22 is schema-valid: true
+  ok   event 2 (the next eligible journal event): the one retry is presented: true
+  ok   BC-05 step 3: record 2026-09-21 is schema-valid: true
+  ok   BC-05 step 3: record 2026-09-22 is schema-valid: true
+  ok   BC-05 step 3: record 2026-09-23 is schema-valid: true
+  ok   event 3: the retry budget is exhausted — the question is suppressed: "retry-budget-exhausted"
+  ok   no step wrote any boundary assertion (state A throughout): true
+  ok   records bit-identical after every presentation: "[{\"date\":\"2026-09-21\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-22\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-23\",\"bleeding\":{\"flow\":\"light\",\"classification\":\"menstrual\"}}]"
+  ok   the state-A catch-up is unaffected by the start question's retirement: [["incomplete:2026-09-21:2026-09-23","continued-ended-or-single-day"]]
+  ok   the medication question remains independently applicable: ["medication:2026-09-21:2026-09-23"]
+
+BC-06 — a continuation day of a known-open period is not asked the start question
+  ok   BC-06 (continuation): record 2026-09-20 is schema-valid: true
+  ok   BC-06 (continuation): record 2026-09-21 is schema-valid: true
+  ok   BC-06 (continuation): record 2026-09-22 is schema-valid: true
+  ok   BC-06 (continuation): record 2026-09-23 is schema-valid: true
+  ok   2026-09-23 is exactly one day after the episode's last recorded day: no start question: "day-continues-a-known-open-period"
+  ok   episode extends; cycle day 4 on 2026-09-23: [[["2026-09-20","2026-09-23"]],4]
+  ok   BC-06 (gap): record 2026-09-20 is schema-valid: true
+  ok   BC-06 (gap): record 2026-09-21 is schema-valid: true
+  ok   BC-06 (gap): record 2026-09-22 is schema-valid: true
+  ok   BC-06 (gap): record 2026-09-24 is schema-valid: true
+  ok   2026-09-24 (two days after the last recorded day) does not continue the episode: the start question is eligible: true
+  ok   the gap splits the episodes (no bridging): [["2026-09-20","2026-09-22"],["2026-09-24","2026-09-24"]]
+
+BC-07 — a date already carrying a start assertion never re-asks; a same-date duplicate is an edit (D-04)
+  ok   BC-07: record 2026-09-20 is schema-valid: true
+  ok   BC-07: record 2026-09-21 is schema-valid: true
+  ok   a second create for the date is rejected DUPLICATE_DATE: {"ok":false,"code":"DUPLICATE_DATE","message":"A record for 2026-09-20 already exists."}
+  ok   BC-07 (edited): record 2026-09-20 is schema-valid: true
+  ok   BC-07 (edited): record 2026-09-21 is schema-valid: true
+  ok   the edit (adding a symptom) changes no derivation: [["2026-09-20"],["2026-09-20"]]
+  ok   no start question for a date that already carries a start assertion: "date-already-carries-a-start-assertion"
+  ok   the start assertion is never double-counted: ["2026-09-20"]
+
+BC-08 — the three-day initial threshold (P1), mechanically verifiable
+  ok   BC-08: record 2026-09-20 is schema-valid: true
+  ok   BC-08: record 2026-09-21 is schema-valid: true
+  ok   BC-08: record 2026-09-22 is schema-valid: true
+  ok   BC-08: record 2026-09-23 is schema-valid: true
+  ok   BC-08: record 2026-09-24 is schema-valid: true
+  ok   a single date comparison per event (event date >= start + 3 = 2026-09-23): [["premature-p1",false],["premature-p1",false],["end-question-eligible",true],["end-question-eligible",true]]
+  ok   the threshold is pure calendar arithmetic (stable under travel/DST by construction): "2026-09-23"
+  ok   the calendar backstop still applies (start + 7 = 2026-09-27): ["open:2026-09-20"]
+
+BC-09 — the end question answered "Yes, today is the last day" (D-21)
+  ok   the end question is eligible at the 2026-09-24 event (P1 satisfied): true
+  ok   BC-09 (after the answer): record 2026-09-20 is schema-valid: true
+  ok   BC-09 (after the answer): record 2026-09-21 is schema-valid: true
+  ok   BC-09 (after the answer): record 2026-09-22 is schema-valid: true
+  ok   BC-09 (after the answer): record 2026-09-23 is schema-valid: true
+  ok   BC-09 (after the answer): record 2026-09-24 is schema-valid: true
+  ok   the period closes with an inclusive duration of 5 days: [{"start":"2026-09-20","end":"2026-09-24","durationDays":5}]
+  ok   no open periods remain; cycle day 5 on 2026-09-24: [[],5]
+  ok   the end assertion never becomes a cycle-start input (D-15): ["2026-09-20"]
+  ok   the end question is permanently suppressed for the completed period: "no-relevant-open-period-or-episode"
+  ok   no follow-ups after completion: []
+
+BC-10 — "No, my period is continuing": no assertion; spacing (P2)
+  ok   BC-10: record 2026-09-20 is schema-valid: true
+  ok   BC-10: record 2026-09-21 is schema-valid: true
+  ok   BC-10: record 2026-09-22 is schema-valid: true
+  ok   BC-10: record 2026-09-23 is schema-valid: true
+  ok   BC-10: record 2026-09-24 is schema-valid: true
+  ok   BC-10: record 2026-09-25 is schema-valid: true
+  ok   the answer created no assertion (the record set has no end assertion): true
+  ok   the question is not repeated at the very next bleeding entry (2026-09-25): "spacing-p2"
+  ok   the next enquiry is eligible from 2026-09-26 (answer + 2) at a new event: true
+  ok   the open period and cycle day are unaffected (day 6 on 2026-09-25): [["2026-09-20"],6]
+  ok   the backstop check-in is suppressed for this epoch once the event presentation occurred: []
+  ok   no duration is inferred from the answer or the logged-day count: []
+
+BC-11 — "I'm not sure" on the end question is a distinct state with the same pacing
+  ok   the two states are stored distinctly (an unsure user did not affirm continuation): false
+  ok   identical pacing: not due 2026-09-25, due 2026-09-26 in both cases: ["spacing-p2","spacing-p2",true,true]
+  ok   neither answer wrote a record (interaction state only, never a DayRecord): true
+
+BC-12 — the three-presentation cap (P3)
+  ok   BC-12: record 2026-09-20 is schema-valid: true
+  ok   BC-12: record 2026-09-21 is schema-valid: true
+  ok   BC-12: record 2026-09-22 is schema-valid: true
+  ok   BC-12: record 2026-09-23 is schema-valid: true
+  ok   BC-12: record 2026-09-24 is schema-valid: true
+  ok   BC-12: record 2026-09-25 is schema-valid: true
+  ok   BC-12: record 2026-09-26 is schema-valid: true
+  ok   BC-12: record 2026-09-27 is schema-valid: true
+  ok   BC-12: record 2026-09-28 is schema-valid: true
+  ok   BC-12: record 2026-09-29 is schema-valid: true
+  ok   BC-12: record 2026-09-30 is schema-valid: true
+  ok   each presentation satisfies P1 and P2: eligible at 09-23, 09-25, 09-27: [true,true,true]
+  ok   at the 2026-09-29 event no end question appears (cap exhausted for the period's lifetime): "cap-p3"
+  ok   the period remains open and its start remains a valid anchor (day 10 on 2026-09-29): [["2026-09-20"],10,true]
+  ok   the backstop is likewise suppressed once the presentation count is reached: []
+
+BC-13 — unknown-start pacing: two recorded days, measured from the first recorded day (P1, second limb)
+  ok   event day 1 (only one recorded menstrual day): not eligible: ["no-relevant-open-period-or-episode"]
+  ok   events at first + 1 and first + 2: not eligible (premature): ["premature-p1","premature-p1"]
+  ok   event at first + 3 with >= 2 recorded days: eligible: true
+  ok   a single-day observation never receives the end question (fewer than two recorded menstrual days): ["no-relevant-open-period-or-episode","no-relevant-open-period-or-episode"]
+  ok   its follow-up is the state-A catch-up (window 2026-10-09 … 10-12): [["incomplete:2026-10-05:2026-10-05","continued-ended-or-single-day"]]
+  ok   plus the medication question (single-day and incomplete): ["medication:2026-10-05:2026-10-05"]
+
+BC-14 — an end-only record receives the recovery question, never the end question
+  ok   BC-14: record 2026-10-05 is schema-valid: true
+  ok   BC-14: record 2026-10-06 is schema-valid: true
+  ok   the end question is ineligible by construction (the end is already known): ["no-relevant-open-period-or-episode","no-relevant-open-period-or-episode"]
+  ok   the recovery question accompanies the 4–7-day window after the recorded end: [{"type":"end-only","key":"end-only:2026-10-05:2026-10-06","dueFrom":"2026-10-10","question":"when-did-it-begin"}]
+  ok   state B everywhere: the end completes nothing and nothing anchors: [["end-only"],[],[]]
+
+BC-15 — an approximate boundary is retained, displayed and never numeric; confirming it promotes (D-19; Example P)
+  ok   BC-15 (step 1): record 2026-06-01 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-06-02 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-06-03 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-06-04 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-06-29 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-06-30 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-07-01 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-07-02 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-07-27 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-07-28 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-07-29 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-08-24 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-08-25 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-08-26 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-08-27 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-09-14 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-09-15 is schema-valid: true
+  ok   BC-15 (step 1): record 2026-09-16 is schema-valid: true
+  ok   step 1: eligible starts, intervals and estimate exactly as Example P: [["2026-06-01","2026-06-29","2026-07-27","2026-08-24"],[28,28,28],["2026-09-21","2026-09-21","2026-09-21"]]
+  ok   step 1: the boundary question is closed — no start question is presented: "question-suppressed-for-this-period"
+  ok   BC-15 (step 2): record 2026-06-01 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-06-02 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-06-03 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-06-04 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-06-29 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-06-30 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-07-01 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-07-02 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-07-27 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-07-28 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-07-29 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-08-24 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-08-25 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-08-26 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-08-27 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-09-14 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-09-15 is schema-valid: true
+  ok   BC-15 (step 2): record 2026-09-16 is schema-valid: true
+  ok   step 2: derivations exactly as LC-16: [[28,28,28,21],[26,"2026-10-05","2026-10-12","2026-10-10"]]
+  ok   an approximate assertion on a record that already carries an exact one is refused: "BOUNDARY_PRECISION_CONFLICT"
+  ok   after promotion the period is start-confirmed and open; the end question paces from 2026-09-14: ["premature-p1",true]
+
+BC-16 — exact and approximate assertions of the same boundary are mutually exclusive (BOUNDARY_PRECISION_CONFLICT)
+  ok   rejected (never coerced, nothing written): BOUNDARY_PRECISION_CONFLICT: false
+  ok     reason is BOUNDARY_PRECISION_CONFLICT: "BOUNDARY_PRECISION_CONFLICT"
+  ok   rejected (never coerced, nothing written): BOUNDARY_PRECISION_CONFLICT: false
+  ok     reason is BOUNDARY_PRECISION_CONFLICT: "BOUNDARY_PRECISION_CONFLICT"
+  ok   rejected (never coerced, nothing written): FIELD_TYPE: false
+  ok     reason is FIELD_TYPE: "FIELD_TYPE"
+  ok   different boundaries coexist legitimately (an approximate start with an exact end): true
+  ok   the exact end still completes nothing without an exact start: []
+
+BC-17 — a recovery date after the recording date is rejected (START_AFTER_OBSERVATION); the same date resolves to "started today"
+  ok   a date after the observation is rejected, nothing written: {"ok":false,"code":"START_AFTER_OBSERVATION","message":"The start can't be after the day you recorded the observation."}
+  ok   the same date resolves to the "started today" path after an explicit confirmation: {"ok":true,"resolvesTo":"started-today"}
+  ok   an earlier real date is the recovered-start path: {"ok":true,"resolvesTo":"earlier-date"}
+  ok   BC-17 (confirmed same-date answer): record 2026-09-21 is schema-valid: true
+  ok   BC-17 (confirmed same-date answer): record 2026-09-22 is schema-valid: true
+  ok   the period derives exactly as BC-01 (start-confirmed and open): [["2026-09-21"],["2026-09-21"],2]
+  ok   the start question is suppressed once the assertion exists: "day-continues-a-known-open-period"
+
+BC-18 — a recovered end that overlaps a later period: both periods flagged, both excluded (D-24)
+  ok   BC-18 (step 1): record 2026-06-01 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-06-02 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-06-03 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-06-04 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-06-29 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-06-30 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-07-01 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-07-02 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-07-27 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-07-28 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-07-29 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-08-24 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-08-25 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-08-26 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-08-27 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-09-21 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-09-22 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-09-23 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-10-19 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-10-20 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-10-21 is schema-valid: true
+  ok   BC-18 (step 1): record 2026-10-22 is schema-valid: true
+  ok   step 1: as LC-10 with the September period left open: [["2026-09-21"],[4,4,3,4,4]]
+  ok   BC-18 (step 2): record 2026-06-01 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-06-02 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-06-03 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-06-04 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-06-29 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-06-30 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-07-01 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-07-02 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-07-27 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-07-28 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-07-29 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-08-24 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-08-25 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-08-26 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-08-27 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-09-21 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-09-22 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-09-23 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-10-19 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-10-20 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-10-21 is schema-valid: true
+  ok   BC-18 (step 2): record 2026-10-22 is schema-valid: true
+  ok   deterministic pairing: the recovered end closes the most recent unconsumed start (2026-10-19): [{"start":"2026-09-21","end":"2026-10-22","durationDays":32},{"start":"2026-10-19","end":"2026-10-20","durationDays":2}]
+  ok   the two completed periods overlap and are both flagged: [[{"start":"2026-09-21","end":"2026-10-22","durationDays":32},{"start":"2026-10-19","end":"2026-10-20","durationDays":2}]]
+  ok   both flagged periods are excluded from duration statistics: [4,4,3,4]
+  ok   the intervals anchored at the flagged starts are excluded from the estimate window: [28,28,28]
+  ok   the estimate is computed from the unflagged starts (anchor 2026-08-24): ["2026-09-21","2026-09-21","2026-09-21"]
+  ok   nothing was silently re-paired or discarded (all records retained): 22
+  ok   no generic end question exists for the affected periods while the conflict is unresolved (both periods are closed and flagged; P4): "no-relevant-open-period-or-episode"
+  ok   the conflict-resolution prompt takes precedence (§3.4 priority 1): "conflict-resolution"
+
+BC-19 — a recovered historical start strictly inside a completed period: the pairing is preserved until the user resolves (D-24)
+  ok   BC-19 (step 1): record 2026-06-01 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-06-02 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-06-03 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-06-04 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-06-29 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-06-30 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-07-01 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-07-02 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-07-27 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-07-28 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-07-29 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-08-24 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-08-25 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-08-26 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-08-27 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-09-21 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-09-22 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-09-23 is schema-valid: true
+  ok   BC-19 (step 1): record 2026-09-24 is schema-valid: true
+  ok   step 1: the completed period exists: [{"start":"2026-09-21","end":"2026-09-24","durationDays":4}]
+  ok   the recovered date 2026-09-23 lies strictly inside it (conflict detection): {"start":"2026-09-21","end":"2026-09-24","durationDays":4}
+  ok   BC-19 (step 2): record 2026-06-01 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-06-02 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-06-03 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-06-04 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-06-29 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-06-30 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-07-01 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-07-02 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-07-27 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-07-28 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-07-29 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-08-24 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-08-25 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-08-26 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-08-27 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-09-21 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-09-22 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-09-23 is schema-valid: true
+  ok   BC-19 (step 2): record 2026-09-24 is schema-valid: true
+  ok   the recovered start assertion is retained (nothing discarded): true
+  ok   the original start assertion is retained (never moved or deleted): true
+  ok   conflict detection preserves the original associations: the end still closes the original start: ["2026-09-21",[{"start":"2026-09-21","end":"2026-09-24","durationDays":4}]]
+  ok   conflict detection does not re-pair: no period 2026-09-23 → 2026-09-24 forms, and no start is left open: [false,[]]
+  ok   the recovered start changes no cycle day while unresolved (anchor stays 2026-09-21: day 5, not day 3 from 2026-09-23): 5
+  ok   the unresolved affected pairing is excluded from duration statistics: [4,4,3,4]
+  ok   the intervals anchored at the flagged starts are excluded from the estimate window: [28,28,28]
+  ok   the estimate is computed from BASE's four starts: ["2026-09-21","2026-09-21","2026-09-21"]
+  ok   no routine resolved the conflict as a side effect (the derivation is read-only; the assertion is still stored): true
+  ok   while unresolved no generic boundary question is presented: no relevant open period for the end question, and the conflict-resolution prompt takes the event (§3.4 priority 1): ["no-relevant-open-period-or-episode",{"type":"conflict-resolution","priority":1}]
+  ok   BC-19 (step 3): record 2026-06-01 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-06-02 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-06-03 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-06-04 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-06-29 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-06-30 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-07-01 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-07-02 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-07-27 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-07-28 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-07-29 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-08-24 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-08-25 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-08-26 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-08-27 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-09-21 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-09-22 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-09-23 is schema-valid: true
+  ok   BC-19 (step 3): record 2026-09-24 is schema-valid: true
+  ok   the resolution keeps the day's observation (only the assertion is removed): {"flow":"medium","classification":"menstrual"}
+  ok   after resolution the original pairing stands and re-enters duration statistics: [[{"start":"2026-09-21","end":"2026-09-24","durationDays":4}],[4,4,3,4,4]]
+  ok   after resolution the intervals recompute from the resolved starts: [28,28,28,28]
+  ok   after resolution the estimate recomputes (four intervals: mean and min–max, anchor 2026-09-21): ["mean-and-min-max","2026-10-19","2026-10-19","2026-10-19"]
+  ok   after resolution no conflict prompt remains and no question is conflict-suppressed: "none"
+
+BC-20 — a new confirmed start while a previous period remains open: never auto-closed (D-24; LC-09)
+  ok   BC-20: record 2026-06-01 is schema-valid: true
+  ok   BC-20: record 2026-06-02 is schema-valid: true
+  ok   BC-20: record 2026-06-03 is schema-valid: true
+  ok   BC-20: record 2026-06-04 is schema-valid: true
+  ok   BC-20: record 2026-06-29 is schema-valid: true
+  ok   BC-20: record 2026-06-30 is schema-valid: true
+  ok   BC-20: record 2026-07-01 is schema-valid: true
+  ok   BC-20: record 2026-07-02 is schema-valid: true
+  ok   BC-20: record 2026-07-27 is schema-valid: true
+  ok   BC-20: record 2026-07-28 is schema-valid: true
+  ok   BC-20: record 2026-07-29 is schema-valid: true
+  ok   BC-20: record 2026-08-24 is schema-valid: true
+  ok   BC-20: record 2026-08-25 is schema-valid: true
+  ok   BC-20: record 2026-08-26 is schema-valid: true
+  ok   BC-20: record 2026-08-27 is schema-valid: true
+  ok   BC-20: record 2026-09-21 is schema-valid: true
+  ok   BC-20: record 2026-09-22 is schema-valid: true
+  ok   BC-20: record 2026-09-23 is schema-valid: true
+  ok   BC-20: record 2026-10-19 is schema-valid: true
+  ok   BC-20: record 2026-10-20 is schema-valid: true
+  ok   at the 2026-10-19 event the earlier period's resolution opportunity takes priority over the start question: {"type":"open-period-resolution","openStart":"2026-09-21","newStart":"2026-10-19","priority":1}
+  ok   the start question is not presented at that event (the date carries the confirmed start assertion; the resolution prompt takes priority): "date-already-carries-a-start-assertion"
+  ok   the earlier period is never auto-closed: two open periods coexist: ["2026-09-21","2026-10-19"]
+  ok   derivations exactly as LC-09: [[28,28,28,28,28],["2026-11-16","2026-11-16","2026-11-16"],[4,4,3,4],3]
+  ok   the interval between the two starts forms normally: 28
+
+BC-21 — an ambiguous end association is retained, flagged and held (ASSOCIATION_AMBIGUOUS)
+  ok   BC-21: record 2026-06-01 is schema-valid: true
+  ok   BC-21: record 2026-06-02 is schema-valid: true
+  ok   BC-21: record 2026-06-03 is schema-valid: true
+  ok   BC-21: record 2026-06-04 is schema-valid: true
+  ok   BC-21: record 2026-06-29 is schema-valid: true
+  ok   BC-21: record 2026-06-30 is schema-valid: true
+  ok   BC-21: record 2026-07-01 is schema-valid: true
+  ok   BC-21: record 2026-07-02 is schema-valid: true
+  ok   BC-21: record 2026-07-27 is schema-valid: true
+  ok   BC-21: record 2026-07-28 is schema-valid: true
+  ok   BC-21: record 2026-07-29 is schema-valid: true
+  ok   BC-21: record 2026-08-24 is schema-valid: true
+  ok   BC-21: record 2026-08-25 is schema-valid: true
+  ok   BC-21: record 2026-08-26 is schema-valid: true
+  ok   BC-21: record 2026-08-27 is schema-valid: true
+  ok   BC-21: record 2026-09-21 is schema-valid: true
+  ok   BC-21: record 2026-09-22 is schema-valid: true
+  ok   BC-21: record 2026-09-23 is schema-valid: true
+  ok   BC-21: record 2026-10-19 is schema-valid: true
+  ok   BC-21: record 2026-10-20 is schema-valid: true
+  ok   BC-21: record 2026-10-21 is schema-valid: true
+  ok   BC-21: record 2026-10-22 is schema-valid: true
+  ok   the deterministic pairing would close 2026-10-19 (the most recent unconsumed start): "2026-10-19"
+  ok   the user's answer context refers to a different period → the assertion is flagged ASSOCIATION_AMBIGUOUS: true
+  ok   the flagged code is retained, not an error: "ASSOCIATION_AMBIGUOUS"
+  ok   the held end completes nothing: BASE's four periods only: [[4,4,3,4],["2026-09-21","2026-10-19"]]
+  ok   intervals and estimate as LC-09 (the held assertion is calculation-inert): [[28,28,28,28,28],["2026-11-16","2026-11-16","2026-11-16"]]
+  ok   the generic end question is suppressed while the ambiguity is unresolved (both candidate periods are flagged; P4): "conflict-open"
+
+BC-22 — an end-only observation over six historical full cycles leaves the estimate unchanged (D-23; Example O)
+  ok   BC-22: record 2026-04-06 is schema-valid: true
+  ok   BC-22: record 2026-04-07 is schema-valid: true
+  ok   BC-22: record 2026-04-08 is schema-valid: true
+  ok   BC-22: record 2026-04-09 is schema-valid: true
+  ok   BC-22: record 2026-05-04 is schema-valid: true
+  ok   BC-22: record 2026-05-05 is schema-valid: true
+  ok   BC-22: record 2026-05-06 is schema-valid: true
+  ok   BC-22: record 2026-05-07 is schema-valid: true
+  ok   BC-22: record 2026-06-01 is schema-valid: true
+  ok   BC-22: record 2026-06-02 is schema-valid: true
+  ok   BC-22: record 2026-06-03 is schema-valid: true
+  ok   BC-22: record 2026-06-04 is schema-valid: true
+  ok   BC-22: record 2026-06-29 is schema-valid: true
+  ok   BC-22: record 2026-06-30 is schema-valid: true
+  ok   BC-22: record 2026-07-01 is schema-valid: true
+  ok   BC-22: record 2026-07-02 is schema-valid: true
+  ok   BC-22: record 2026-07-27 is schema-valid: true
+  ok   BC-22: record 2026-07-28 is schema-valid: true
+  ok   BC-22: record 2026-07-29 is schema-valid: true
+  ok   BC-22: record 2026-08-24 is schema-valid: true
+  ok   BC-22: record 2026-08-25 is schema-valid: true
+  ok   BC-22: record 2026-08-26 is schema-valid: true
+  ok   BC-22: record 2026-08-27 is schema-valid: true
+  ok   BC-22: record 2026-09-18 is schema-valid: true
+  ok   BC-22: record 2026-09-19 is schema-valid: true
+  ok   BC-22: record 2026-09-20 is schema-valid: true
+  ok   the estimate is bit-identical to BASE6's (anchored at 2026-08-24, never at the end): "{\"status\":\"estimate\",\"method\":\"median-and-type7-iqr\",\"basedOn\":5,\"centreRaw\":28,\"lowerRaw\":28,\"upperRaw\":28,\"centreDays\":28,\"lowerDays\":28,\"upperDays\":28,\"centreDate\":\"2026-09-21\",\"windowStart\":\"2026-09-21\",\"windowEnd\":\"2026-09-21\"}"
+  ok   intervals, durations and cycle day as Example O: [[28,28,28,28,28],[4,4,4,4,3,4],28]
+  ok   the end manufactures no anchor and no duration (state B): ["end-only",6]
+  ok   the recovery question is eligible in the 4–7-day window after the end (2026-09-24 … 09-27): [{"type":"end-only","key":"end-only:2026-09-18:2026-09-20","dueFrom":"2026-09-24","question":"when-did-it-begin"}]
+
+BC-23 — notification independence: identical questions without any notification channel (D-22, D-25)
+  ok   BC-23 (as BC-09): record 2026-09-20 is schema-valid: true
+  ok   BC-23 (as BC-09): record 2026-09-21 is schema-valid: true
+  ok   BC-23 (as BC-09): record 2026-09-22 is schema-valid: true
+  ok   BC-23 (as BC-09): record 2026-09-23 is schema-valid: true
+  ok   BC-23 (as BC-09): record 2026-09-24 is schema-valid: true
+  ok   the derivation takes exactly (records, event, interaction state) — no permission parameter exists: [3,3,3]
+  ok   the end question is derived identically with notifications never enabled (no channel input can enter the derivation): [{"type":"end-question","priority":3,"key":"2026-09-20:end"},true,["open:2026-09-20"]]
+  ok   after the answer, the completed period generates no further questions or follow-ups: []
+
+BC-24 — reopening after missed events: once, in chronological order; an edit re-arms pacing and preserves the cap
+  ok   BC-24 (step 1): record 2026-09-20 is schema-valid: true
+  ok   BC-24 (step 1): record 2026-09-21 is schema-valid: true
+  ok   BC-24 (step 1): record 2026-09-22 is schema-valid: true
+  ok   the backstop check-in that became due 2026-09-27 is presented once, in-app, at the next open (2026-10-05): [{"type":"open-period","key":"open:2026-09-20","dueFrom":"2026-09-27","question":"has-the-bleeding-ended"}]
+  ok   the passage of time created nothing (the start remains the anchor; cycle day 16): ["[{\"date\":\"2026-09-20\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"},\"menstrualStart\":true},{\"date\":\"2026-09-21\",\"bleeding\":{\"flow\":\"medium\",\"classification\":\"menstrual\"}},{\"date\":\"2026-09-22\",\"bleeding\":{\"flow\":\"light\",\"classification\":\"menstrual\"}}]",16,["2026-09-20"]]
+  ok   a single calm card — not re-presented at the same epoch: []
+  ok   BC-24 (step 3): record 2026-09-19 is schema-valid: true
+  ok   BC-24 (step 3): record 2026-09-20 is schema-valid: true
+  ok   BC-24 (step 3): record 2026-09-21 is schema-valid: true
+  ok   BC-24 (step 3): record 2026-09-22 is schema-valid: true
+  ok   the epoch advanced and the per-epoch presentation state re-armed, while the lifetime count is preserved: {"lifetime":1,"perEpoch":0,"epoch":2,"last":"2026-10-05"}
+  ok   pacing re-arms: not eligible at 2026-10-06 (spacing ≥ last event + 2), eligible from 2026-10-07: ["spacing-p2",true]
+  ok   the lifetime cap is preserved (one presentation made, at most two remain): true
+  ok   the new epoch grants at most one backstop: ["open:2026-09-19"]
+  ok   derivations after the correction: episode 2026-09-19 … 09-22, cycle day 17 on 2026-10-05, still open: [[["2026-09-19","2026-09-22"]],17,["2026-09-19"]]
+
+medicationContext journal field (D-18) — optional, private, structurally validated
+  ok   medicationContext: record 2026-10-05 is schema-valid: true
+  ok   valid free-text context is accepted as journal content: true
+  ok   rejected (never truncated, never coerced): FIELD_TYPE: false
+  ok     reason is FIELD_TYPE: "FIELD_TYPE"
+  ok   rejected (never truncated, never coerced): CONTENT_LIMIT: false
+  ok     reason is CONTENT_LIMIT: "CONTENT_LIMIT"
+  ok   300 characters is the accepted boundary: true
+  ok   the field never changes eligibility or reminders: [[],[]]
+
+Calendar sanity (leap years and month boundaries)
+  ok   2026-11-02 + 28: "2026-11-30"
+  ok   2026-11-02 + 33: "2026-12-05"
+  ok   2028-02-28 + 1 (leap): "2028-02-29"
+  ok   2027-02-28 + 1 (non-leap): "2027-03-01"
+  ok   1900-02-28 + 1 (century non-leap): "1900-03-01"
+  ok   2000-02-28 + 1 (century leap): "2000-02-29"
+  ok   diff across a month boundary: 1
+
+ALL CHECKS PASSED (1119 checks)

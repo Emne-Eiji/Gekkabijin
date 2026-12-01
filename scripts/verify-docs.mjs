@@ -36,7 +36,8 @@ function expectAbsent(path, description) {
 // Required and forbidden files
 // ---------------------------------------------------------------------------
 
-// WO-01 §8 deliverables plus the WO-01A, WO-01B and WO-01C additions.
+// WO-01 §8 deliverables plus the WO-01A, WO-01B, WO-01C and WO-01C-A
+// additions.
 const required = [
   'README.md',
   'docs/README.md',
@@ -64,6 +65,7 @@ const required = [
   'docs/reports/WO-01A-COMPLETION-REPORT.md',
   'docs/reports/WO-01B-COMPLETION-REPORT.md',
   'docs/reports/WO-01C-COMPLETION-REPORT.md',
+  'docs/reports/WO-01C-A-COMPLETION-REPORT.md',
 ];
 for (const path of required) expectFile(path, 'required deliverable');
 
@@ -211,8 +213,8 @@ expectContains(tests, 'No test may be reported as passing unless it was actually
 for (const id of ['DI-15', 'DI-16', 'DI-17', 'DI-18', 'CC-14', 'DI-19', 'DI-20', 'CC-15', 'CC-16', 'CC-17', 'UI-11', 'UI-12', 'UI-13', 'UI-14', 'UI-15', 'UI-16', 'HG-04']) {
   expectContains(tests, id, 'TEST-PLAN.md WO-01A/WO-01B cases');
 }
-for (const id of ['DI-21', 'DI-22', 'DI-23', 'DI-24', 'CC-18', 'CC-19', 'CC-20', 'RM-11', 'RM-12', 'RM-13', 'RM-14', 'UI-17', 'UI-18', 'UI-19', 'IN-01', 'IN-02']) {
-  expectContains(tests, id, 'TEST-PLAN.md WO-01C cases');
+for (const id of ['DI-21', 'DI-22', 'DI-23', 'DI-24', 'CC-18', 'CC-19', 'CC-20', 'CC-21', 'RM-11', 'RM-12', 'RM-13', 'RM-14', 'UI-17', 'UI-18', 'UI-19', 'IN-01', 'IN-02']) {
+  expectContains(tests, id, 'TEST-PLAN.md WO-01C/WO-01C-A cases');
 }
 for (let i = 1; i <= 20; i += 1) {
   expectContains(tests, `LC-${String(i).padStart(2, '0')}`, 'TEST-PLAN.md lifecycle cases');
@@ -224,6 +226,7 @@ for (let i = 1; i <= 10; i += 1) {
   expectContains(tests, `RM-${String(i).padStart(2, '0')}`, 'TEST-PLAN.md reminder cases');
 }
 expectContains(tests, '§2d', 'TEST-PLAN.md WO-01C verification record');
+expectContains(tests, '§2e', 'TEST-PLAN.md WO-01C-A verification record');
 
 // ---------------------------------------------------------------------------
 // Future plan: statuses, the not-approved marking, the WO-01A log entry

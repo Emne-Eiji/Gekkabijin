@@ -163,3 +163,32 @@ evidence lives in stage reports under `docs/reports/`.
   source, question, reminder, notification, storage or visual implementation;
   Stage B remains unauthorized until the owner accepts Stage A (with the
   WO-01A, WO-01B and WO-01C corrections).
+
+## 2026-12-01 — WO-01C-A: BC-19 conflict-state consistency correction
+
+- The independent review of WO-01C found a material contradiction in
+  lifecycle example BC-19: its derived-state description re-paired the
+  existing end with the recovered start (and left the original start open)
+  at the moment of conflict detection — before any user resolution —
+  contradicting the published conflict rules ("flagged, never silently
+  repaired"; D-24, proposed). The published statistics were already correct;
+  only the pairing semantics and their machine-checkable mirror were wrong.
+- The correction establishes one consistent lifecycle
+  (`docs/LIFECYCLE-EXAMPLES.md` BC-19, `docs/VALIDATION-SPEC.md` §6,
+  `docs/DOMAIN-MODEL.md` §4.2, `docs/CALCULATION-SPEC.md` §4 step 1):
+  while the conflict is unresolved, the original completed-period pairing is
+  preserved (the end keeps closing the original start; the recovered start
+  pairs with nothing, anchors no interval, sets no cycle day and never
+  becomes the estimate anchor; the affected duration and estimate-window
+  exclusions stand); detection, flagging, user resolution and recalculation
+  remain distinct operations; and the user's explicit resolution — correct
+  the recovered date, remove the assertion, or reclassify (the three
+  existing options; none selected for the user) — is the only transition
+  that permits reassociation and recalculation. After resolution, every
+  derived value recomputes from the resolved records.
+- The specification checker was extended with the unresolved-conflict
+  derivation view (`pairingWithoutStarts`) and BC-19 now asserts the full
+  conflict invariant set, including a step-3 explicit resolution
+  (1119 checks, up from 1091; CC-21 added to the test plan). No application
+  source was touched; `main` was not modified; D-19…D-25 remain proposed
+  pending owner acceptance.

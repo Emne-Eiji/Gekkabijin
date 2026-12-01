@@ -141,11 +141,20 @@ paraphrase cannot be audited:
    assertions on unclassified observations, non-menstrual observations, or
    observation-less dates are not collected; approximate start assertions
    (`menstrualStartApprox`, D-19 proposed) are not collected either — they are
-   retained and displayed, but never numeric inputs. The underlying records are
-   retained unchanged. Eligible starts from open periods and from completed
-   periods are collected alike (D-15): the presence or absence of an end never
-   affects this step. (Order independence: the engine sorts by date; input array
-   order never matters.)
+   retained and displayed, but never numeric inputs. Nor is a start assertion
+   collected while it participates in an unresolved relationship conflict as
+   the recovered, conflicting assertion (flagged `conflicted`,
+   `docs/VALIDATION-SPEC.md` §6): it anchors no interval, sets no cycle day,
+   and never becomes the estimate anchor (§5.5) — the anchor that preceded the
+   conflict is preserved until the user resolves it, and the affected
+   duration-statistics and estimate-window exclusions follow
+   `docs/VALIDATION-SPEC.md` §6. After the user's explicit resolution, the
+   resolved records are collected normally and every derived value recomputes
+   (lifecycle example BC-19). The underlying records are retained unchanged.
+   Eligible starts from open periods and from completed periods are collected
+   alike (D-15): the presence or absence of an end never affects this step.
+   (Order independence: the engine sorts by date; input array order never
+   matters.)
 2. **Derive intervals.** For each pair of consecutive eligible starts, the
    difference in days. Both endpoints are eligible starts by construction; an end
    assertion is never an interval endpoint or an anchor.

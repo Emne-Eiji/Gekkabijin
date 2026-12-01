@@ -212,9 +212,24 @@ convenient interpretation:
   them (the pre-existing engineering default, now exercised by BC-18/BC-19).
 - **A recovered historical start that conflicts with an existing start** — the
   recovered date falls strictly inside an existing completed period's
-  [start, end] range: the new assertion is retained, the affected periods are
-  flagged `conflicted` and excluded from statistics until the user resolves
-  (correct the recovered date, remove it, or reclassify); the original start is
+  [start, end] range: the new assertion is retained with its provenance and
+  flagged `conflicted` together with the affected completed-period
+  association. While the conflict is unresolved the original pairing is
+  **preserved**: the existing end continues to close the original start —
+  detection never re-pairs the end to the recovered start, never leaves the
+  original start open, and never forms a second completed period from the
+  recovered assertion; the recovered start pairs with nothing and anchors
+  nothing (no interval, no cycle-day change, no estimate influence). The
+  affected pairing is excluded from duration statistics and the intervals
+  anchored at the flagged starts are excluded from the estimate window. No
+  validation or calculation routine resolves the conflict as a side effect —
+  detection, flagging, user resolution and recalculation are distinct
+  operations. Only the user's explicit resolution — correct the recovered
+  date, remove the assertion, or reclassify the observation (the three
+  options of this section; none is selected for the user) — permits
+  reassociation or reclassification of the affected records, after which
+  every derived value recomputes from the resolved records
+  (`docs/LIFECYCLE-EXAMPLES.md` BC-19). The original start is
   never silently moved or deleted.
 - **An end date preceding its associated start:** rejected (`END_BEFORE_START`)
   at entry time — a contradictory explicit statement, not an unresolved

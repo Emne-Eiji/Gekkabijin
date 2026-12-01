@@ -2,7 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
-**Maintained since:** WO-01A (2026-11-30); extended by WO-01B and WO-01C
+**Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C and
+WO-01C-A
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -49,8 +50,8 @@ then the documents below as needed.
 - All calculation, validation, reminder, question, conflict, visual-state and
   storage behaviour described in the specifications is **not yet implemented**;
   implementation requires a new work order (Stage B and later). Stage A (with
-  the WO-01A, WO-01B and WO-01C corrections and extensions) is awaiting
-  product-owner acceptance.
+  the WO-01A, WO-01B and WO-01C corrections and extensions, and the WO-01C-A
+  BC-19 conflict-state correction) is awaiting product-owner acceptance.
 - Live status of every plan item: [PRODUCT-ROADMAP.md](future-plan/PRODUCT-ROADMAP.md).
 
 ## Future product direction
@@ -85,3 +86,4 @@ specifications govern.
 | [reports/WO-01A-COMPLETION-REPORT.md](reports/WO-01A-COMPLETION-REPORT.md) | The WO-01A audit-correction report: corrections, fresh verification results, publication status |
 | [reports/WO-01B-COMPLETION-REPORT.md](reports/WO-01B-COMPLETION-REPORT.md) | The WO-01B lifecycle report: lifecycle model, eligibility matrix, reminder/visual/health specifications, fresh verification results, publication status |
 | [reports/WO-01C-COMPLETION-REPORT.md](reports/WO-01C-COMPLETION-REPORT.md) | The WO-01C boundary-confirmation report: precision model, question lifecycles, conflict rules, the end-only estimate rule, fresh verification results, publication status |
+| [reports/WO-01C-A-COMPLETION-REPORT.md](reports/WO-01C-A-COMPLETION-REPORT.md) | The WO-01C-A corrective report: the BC-19 conflict-state consistency correction (preserved pairing while unresolved, explicit resolution as the only recalculation trigger), checker assertions, fresh verification results, publication status |

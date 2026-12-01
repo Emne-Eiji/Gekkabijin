@@ -694,6 +694,26 @@ function pairingWithoutEnds(records, excludedEnds) {
   return held;
 }
 
+/**
+ * The pairing view with the given start assertions held calculation-inert
+ * (an unresolved recovered-start conflict, D-24 / VALIDATION-SPEC §6): while
+ * the conflict is open, the recovered start pairs with nothing, so the
+ * original completed-period pairing is preserved — the end continues to
+ * close the original start. This is the unresolved-conflict derivation
+ * view (BC-19); it never mutates the stored records, and it disappears when
+ * the user explicitly resolves the conflict.
+ */
+function pairingWithoutStarts(records, excludedStarts) {
+  const held = records.map((r) => {
+    if (r.menstrualStart === true && excludedStarts.includes(r.date)) {
+      const { menstrualStart: _held, ...rest } = r;
+      return rest;
+    }
+    return r;
+  });
+  return held;
+}
+
 /** Overlapping completed periods (VALIDATION-SPEC §6, D-24): inclusive [start, end] range intersection. */
 function overlappingCompletedPeriods(records) {
   const periods = completedPeriods(records);
@@ -2680,7 +2700,7 @@ section('BC-18 — a recovered end that overlaps a later period: both periods fl
   check('the conflict-resolution prompt takes precedence (§3.4 priority 1)', questionAtEvent(step2, '2026-10-24', i).type, 'conflict-resolution');
 }
 
-section('BC-19 — a recovered historical start strictly inside a completed period (D-24)');
+section('BC-19 — a recovered historical start strictly inside a completed period: the pairing is preserved until the user resolves (D-24)');
 {
   const before = [
     ...BASE_RECORDS,
@@ -2693,33 +2713,67 @@ section('BC-19 — a recovered historical start strictly inside a completed peri
   check('step 1: the completed period exists', completedPeriods(before).slice(-1), [
     { start: '2026-09-21', end: '2026-09-24', durationDays: 4 },
   ]);
-  check('the recovered date 2026-09-23 lies strictly inside it', recoveredStartInsidePeriod(before, '2026-09-23'), {
+  check('the recovered date 2026-09-23 lies strictly inside it (conflict detection)', recoveredStartInsidePeriod(before, '2026-09-23'), {
     start: '2026-09-21',
     end: '2026-09-24',
     durationDays: 4,
   });
-  // Step 2: the assertion is added to the 2026-09-23 record and retained.
+  // Step 2: the assertion is added to the 2026-09-23 record and retained; the
+  // conflict is detected and left UNRESOLVED. While it is open, the
+  // derivation holds the recovered assertion calculation-inert
+  // (pairingWithoutStarts), so the original pairing is preserved.
   const after = before.map((r) => (r.date === '2026-09-23' ? { ...r, menstrualStart: true } : r));
   checkSchemaValid(after, 'BC-19 (step 2)');
-  check('the re-paired periods: the end closes the recovered start; the original start is left open', [
-    completedPeriods(after).slice(-1),
-    openPeriods(after),
+  check('the recovered start assertion is retained (nothing discarded)', after.find((x) => x.date === '2026-09-23').menstrualStart, true);
+  check('the original start assertion is retained (never moved or deleted)', after.find((x) => x.date === '2026-09-21').menstrualStart, true);
+  const held = pairingWithoutStarts(after, ['2026-09-23']);
+  check('conflict detection preserves the original associations: the end still closes the original start', [
+    endPairingTarget(held, '2026-09-24'),
+    completedPeriods(held).slice(-1),
   ], [
-    [{ start: '2026-09-23', end: '2026-09-24', durationDays: 2 }],
-    ['2026-09-21'],
+    '2026-09-21',
+    [{ start: '2026-09-21', end: '2026-09-24', durationDays: 4 }],
   ]);
+  check('conflict detection does not re-pair: no period 2026-09-23 → 2026-09-24 forms, and no start is left open', [
+    completedPeriods(held).some((p) => p.start === '2026-09-23'),
+    openPeriods(held),
+  ], [false, []]);
+  check('the recovered start changes no cycle day while unresolved (anchor stays 2026-09-21: day 5, not day 3 from 2026-09-23)', cycleDay(held, '2026-09-25'), 5);
   const flagged = ['2026-09-21', '2026-09-23'];
-  check('both affected periods are excluded from duration statistics', durationsExcludingStarts(after, flagged), [4, 4, 3, 4]);
+  check('the unresolved affected pairing is excluded from duration statistics', durationsExcludingStarts(held, flagged), [4, 4, 3, 4]);
   check('the intervals anchored at the flagged starts are excluded from the estimate window', intervalsExcludingStarts(after, flagged), [28, 28, 28]);
   const r = estimate(intervalsExcludingStarts(after, flagged), '2026-08-24');
   check('the estimate is computed from BASE\'s four starts', [r.windowStart, r.windowEnd, r.centreDate], ['2026-09-21', '2026-09-21', '2026-09-21']);
-  check('the original start is never silently moved or deleted', after.find((x) => x.date === '2026-09-21').menstrualStart, true);
+  check('no routine resolved the conflict as a side effect (the derivation is read-only; the assertion is still stored)', after.find((x) => x.date === '2026-09-23').menstrualStart, true);
   const i = emptyInteractions();
   i.conflicts.starts = flagged;
-  check('no generic boundary question for the affected periods while unresolved (P4)', [
-    endQuestionDue(after, '2026-09-26', i).reason,
-    startQuestionDue(after, '2026-09-22', i).reason,
-  ], ['conflict-open', 'day-continues-a-known-open-period']);
+  check('while unresolved no generic boundary question is presented: no relevant open period for the end question, and the conflict-resolution prompt takes the event (§3.4 priority 1)', [
+    endQuestionDue(held, '2026-09-26', i).reason,
+    questionAtEvent(held, '2026-09-22', i),
+  ], ['no-relevant-open-period-or-episode', { type: 'conflict-resolution', priority: 1 }]);
+  // Step 3: the user explicitly resolves by removing the recovered start
+  // assertion (one of the three existing options; the day's observation and
+  // journal content are kept). The conflict clears and every derived value
+  // recomputes from the resolved records.
+  const resolved = after.map((r) => {
+    if (r.date !== '2026-09-23') return r;
+    const { menstrualStart: _resolved, ...rest } = r;
+    return rest;
+  });
+  checkSchemaValid(resolved, 'BC-19 (step 3)');
+  check('the resolution keeps the day\'s observation (only the assertion is removed)', resolved.find((x) => x.date === '2026-09-23').bleeding, { flow: 'medium', classification: 'menstrual' });
+  check('after resolution the original pairing stands and re-enters duration statistics', [
+    completedPeriods(resolved).slice(-1),
+    completedPeriods(resolved).map((p) => p.durationDays),
+  ], [
+    [{ start: '2026-09-21', end: '2026-09-24', durationDays: 4 }],
+    [4, 4, 3, 4, 4],
+  ]);
+  check('after resolution the intervals recompute from the resolved starts', deriveIntervals(resolved), [28, 28, 28, 28]);
+  const s = estimate(deriveIntervals(resolved), '2026-09-21');
+  check('after resolution the estimate recomputes (four intervals: mean and min–max, anchor 2026-09-21)', [s.method, s.windowStart, s.windowEnd, s.centreDate], ['mean-and-min-max', '2026-10-19', '2026-10-19', '2026-10-19']);
+  const j = emptyInteractions(); // conflicts cleared by the explicit resolution
+  check('after resolution no conflict prompt remains and no question is conflict-suppressed', questionAtEvent(resolved, '2026-10-05', j).type, 'none');
 }
 
 section('BC-20 — a new confirmed start while a previous period remains open: never auto-closed (D-24; LC-09)');

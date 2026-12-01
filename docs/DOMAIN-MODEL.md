@@ -387,13 +387,17 @@ term is unified to *completed period* by WO-01B, D-15.)
 - An eligible end may close a period whose start lies in an earlier episode; the
   pairing follows the explicit assertions, and the resulting duration is the
   user's own recorded claim. Conflicts are handled by the flagging rules of
-  `docs/VALIDATION-SPEC.md` §6, never by silent repair. WO-01C extends those
-  rules to recovered and corrected boundaries: a recovered start that falls
-  within an existing completed period, a recovered end that creates overlapping
-  completed periods, and any ambiguous association are flagged as relationship
-  conflicts — retained, excluded from the affected statistics until the user
-  resolves them, and never silently re-paired, moved or discarded (D-24,
-  proposed).
+  `docs/VALIDATION-SPEC.md` §6, never by silent repair: while a relationship
+  conflict is unresolved, the pairing that existed when the conflict was
+  detected is preserved — an unresolved conflict never re-pairs an existing
+  end to a recovered start and never leaves a previously paired start open —
+  and reassociation happens only through the user's explicit resolution
+  (BC-19). WO-01C extends those rules to recovered and corrected boundaries:
+  a recovered start that falls within an existing completed period, a
+  recovered end that creates overlapping completed periods, and any ambiguous
+  association are flagged as relationship conflicts — retained, excluded from
+  the affected statistics until the user resolves them, and never silently
+  re-paired, moved or discarded (D-24, proposed).
 
 ### 4.3 Incomplete menstrual observations and open periods
 
