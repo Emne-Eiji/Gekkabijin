@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   MIN_SUPPORTED_YEAR,
   addDays,
@@ -162,16 +162,31 @@ describe('parseLocalDate — the trusted internal parse', () => {
 });
 
 describe('localTodayOf — device-local today semantics', () => {
+  // The ambient timezone must never decide an expected value: the suite is
+  // run on developer machines in many zones, and a hand-computed expectation
+  // that silently assumes UTC is a false failure (WO-03 baseline fix).
+  const originalZone = process.env.TZ;
+
+  afterEach(() => {
+    process.env.TZ = originalZone;
+  });
+
   it('derives the local calendar date of an explicit instant', () => {
     // 2026-12-01T23:30Z is 2026-12-01 in UTC but already 2026-12-02 in
-    // Asia/Tokyo; the expected values are hand-computed per zone.
+    // Asia/Tokyo; the expected values are hand-computed per zone and the
+    // zones are set explicitly.
     const instant = new Date('2026-12-01T23:30:00Z');
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    expect(localTodayOf(instant)).toBe(zone === 'Asia/Tokyo' ? '2026-12-02' : '2026-12-01');
+    process.env.TZ = 'UTC';
+    expect(localTodayOf(instant)).toBe('2026-12-01');
+    process.env.TZ = 'Asia/Tokyo';
+    expect(localTodayOf(instant)).toBe('2026-12-02');
   });
 
   it('accepts an epoch-milliseconds instant', () => {
-    expect(localTodayOf(Date.UTC(2026, 11, 1, 0, 0, 0))).toBe('2026-12-01');
+    // Local noon is the same calendar date in every timezone, so this
+    // expectation holds wherever the suite runs.
+    const localNoon = new Date(2026, 11, 1, 12, 0, 0);
+    expect(localTodayOf(localNoon.getTime())).toBe('2026-12-01');
   });
 
   it('never observes the clock on its own — it is the only clock seam', () => {
