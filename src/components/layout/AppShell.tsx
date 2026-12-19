@@ -3,9 +3,11 @@ import { useAppState } from '../../app/AppState';
 import { navItems } from '../../app/navigation';
 import { NavIcon, ShieldIcon } from '../ui/Icons';
 import { CereusMark } from '../botanical/CereusMark';
+import { useServiceWorkerUpdate } from '../../app/useServiceWorkerUpdate';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { section, navigate, toast, dismissToast } = useAppState();
+  const { updateReady, applyUpdate, dismissUpdate } = useServiceWorkerUpdate();
 
   return (
     <div className="app-shell">
@@ -73,6 +75,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         ))}
       </nav>
+
+      {updateReady && (
+        <div className="update-banner" role="status">
+          <span>A new version of Gekkabijin is ready. Your records stay on this device.</span>
+          <span className="update-banner__actions">
+            <button type="button" className="btn btn--secondary btn--sm" onClick={applyUpdate}>
+              Update now
+            </button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={dismissUpdate}>
+              Later
+            </button>
+          </span>
+        </div>
+      )}
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">

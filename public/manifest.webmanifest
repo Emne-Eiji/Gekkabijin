@@ -1,7 +1,7 @@
 {
   "name": "Gekkabijin — A private cycle journal",
   "short_name": "Gekkabijin",
-  "description": "A private, local-only cycle journal. UI/UX skeleton preview; production offline storage is not yet implemented.",
+  "description": "A private, local-only cycle journal. Records stay in this browser on this device.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
