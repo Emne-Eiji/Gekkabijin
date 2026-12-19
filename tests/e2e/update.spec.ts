@@ -32,9 +32,21 @@ async function startStaticServer(): Promise<{ server: Server; url: string; setMu
         return;
       }
       let data = await readFile(file);
+      if (pathname === '/index.html' && mutation === 'valid') {
+        const updated = data
+          .toString('utf8')
+          .replace('</head>', '<meta name="gekkabijin-test-update" content="applied"></head>');
+        data = Buffer.from(updated);
+        response.setHeader('Cache-Control', 'no-store');
+      }
       if (pathname === '/sw.js') {
         let source = data.toString('utf8');
-        if (mutation === 'valid') source += '\n// update test: new build\n';
+        if (mutation === 'valid') {
+          source = source.replace(
+            /const BUILD_VERSION = "[^"]+";/,
+            'const BUILD_VERSION = "wo03a-test-update";',
+          );
+        }
         if (mutation === 'broken') source = 'throw new Error("broken update");\n';
         data = Buffer.from(source);
         response.setHeader('Cache-Control', 'no-store');
@@ -98,17 +110,33 @@ test('service-worker update waits for user choice and a failed update keeps the 
         }),
       )
       .toBe(true);
+    // The waiting worker has installed the updated build in its own cache,
+    // but nothing has reloaded yet and the page still shows the old shell.
+    await expect
+      .poll(() => page.evaluate(async () => (await caches.keys()).includes('gekkabijin-shell-wo03a-test-update')))
+      .toBe(true);
+    await expect(page.locator('meta[name="gekkabijin-test-update"]')).toHaveCount(0);
+    await expect(page.locator('h1')).toContainText('Today');
 
+    const reloaded = page.waitForEvent('load');
     await page.getByRole('button', { name: 'Update now' }).click();
+    await reloaded;
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    // The reloaded page is the updated app shell from the new worker cache.
+    await expect(page.locator('meta[name="gekkabijin-test-update"]')).toHaveAttribute('content', 'applied');
     await expect
       .poll(() =>
         page.evaluate(async () => {
           const registration = await navigator.serviceWorker.getRegistration();
-          return !registration?.waiting;
+          const keys = await caches.keys();
+          return {
+            waiting: Boolean(registration?.waiting),
+            controlled: Boolean(navigator.serviceWorker.controller),
+            shellCaches: keys.filter((key) => key.startsWith('gekkabijin-shell-')),
+          };
         }),
       )
-      .toBe(true);
+      .toEqual({ waiting: false, controlled: true, shellCaches: ['gekkabijin-shell-wo03a-test-update'] });
   } finally {
     await new Promise<void>((resolve) => app.server.close(() => resolve()));
   }

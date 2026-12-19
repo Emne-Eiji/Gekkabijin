@@ -484,6 +484,37 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     reopened.close();
   });
 
+  it('reports failed database deletion when the deletion request errors asynchronously', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-request-error';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01'), 'create');
+    await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
+    const spy = vi.spyOn(factory, 'deleteDatabase').mockImplementation(() => {
+      const request = { onsuccess: null, onerror: null, onblocked: null } as unknown as IDBOpenDBRequest;
+      queueMicrotask(() => request.onerror?.(new Event('error')));
+      return request;
+    });
+
+    const deleted = await repo.deleteEverything();
+    spy.mockRestore();
+    expect(deleted.ok).toBe(true);
+    if (deleted.ok) {
+      expect(deleted.value).toEqual({
+        recordsCleared: true,
+        preferencesCleared: true,
+        databaseDeletion: 'failed',
+      });
+    }
+
+    const reopened = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const opened = await reopened.open();
+    expect(opened.ok && opened.value.recordCount).toBe(0);
+    const prefs = await reopened.loadPreferences();
+    expect(prefs.ok && prefs.value).toEqual(DEFAULT_PREFERENCES);
+    reopened.close();
+  });
+
   it('reports a clear failure and leaves records unchanged', async () => {
     const { repo } = await freshRepository();
     await repo.putRecord(record('2026-12-01', { journal: { notes: 'keep' } }), 'create');
