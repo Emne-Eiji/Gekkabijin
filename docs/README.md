@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
-WO-01C-A, WO-01D, WO-01D-A and WO-02
+WO-01C-A, WO-01D, WO-01D-A, WO-02 and WO-03
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -44,9 +44,13 @@ then the documents below as needed.
 
 ## Current project status
 
-- The application in `src/` is the **original UI/UX prototype**: all five
-  sections render with fictional in-memory data; there is no persistence and no
-  service worker. See [README.md § Current status](../README.md).
+- The application in `src/` is the **implemented local-first journal on
+  `progress`** (WO-03, Stages C–G): five sections on the pure domain engine,
+  IndexedDB persistence, export, full deletion, provisional calendar markers,
+  and a production service worker for offline use. Import apply is paused
+  pending O-01; marker artwork and wording are provisional pending O-06;
+  nothing is merged to `main`. See [README.md § Current status](../README.md)
+  and [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
 - Stage A (with the WO-01A, WO-01B and WO-01C corrections and extensions, and
   the WO-01C-A BC-19 conflict-state correction) was **accepted by the product
   owner on 2026-12-01 (WO-01D) and published to `main`**. The WO-01D README
@@ -57,10 +61,9 @@ then the documents below as needed.
   (2026-12-01) on the `progress` branch** and awaits the owner's delivery
   review: the O-05 engineering-readiness package and the pure TypeScript
   domain layer (`src/domain/`) with 335 unit tests over the accepted rules,
-  examples and matrices; the application bundle is byte-identical to the
-  baseline (nothing is wired into the UI yet). The branch is **not merged to
-  `main`**. Persistence (Stage C) and every later stage remain unauthorized
-  until separately commissioned.
+  examples and matrices. The branch is **not merged to `main`**. Persistence
+  (Stage C) and later stages were then commissioned under WO-03 and
+  implemented on `progress`, awaiting the owner's review and decisions.
 - Live status of every plan item: [PRODUCT-ROADMAP.md](future-plan/PRODUCT-ROADMAP.md).
 
 ## Future product direction
@@ -79,6 +82,7 @@ then the documents below as needed.
 | Document | Content |
 |---|---|
 | [ASSETS.md](ASSETS.md) | Every artwork, icon, screenshot and font asset: purpose, location, class (production artwork / application icon / verification screenshot), provenance and licence |
+| [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md) | Implemented local storage (IndexedDB schema, validation, quarantine, deletion), export/import format and status, and service-worker/offline behaviour |
 
 ## Historical verification evidence
 
@@ -98,3 +102,4 @@ specifications govern.
 | [reports/WO-01C-A-COMPLETION-REPORT.md](reports/WO-01C-A-COMPLETION-REPORT.md) | The WO-01C-A corrective report: the BC-19 conflict-state consistency correction (preserved pairing while unresolved, explicit resolution as the only recalculation trigger), checker assertions, fresh verification results, publication status |
 | [reports/WO-01D-COMPLETION-REPORT.md](reports/WO-01D-COMPLETION-REPORT.md) | The WO-01D acceptance-and-publication report: owner acceptance of Stage A, the fast-forward publication to `main`, the README refresh, the original repository artwork, fresh verification results, delivery archive |
 | [reports/WO-02-COMPLETION-REPORT.md](reports/WO-02-COMPLETION-REPORT.md) | The WO-02 Stage B report: engineering readiness (O-05), the pure domain engine and module inventory, the traceability of decisions and specifications to implementation and tests, the full verification evidence, the independent review findings, delivery archive |
+| [reports/WO-03-COMPLETION-REPORT.md](reports/WO-03-COMPLETION-REPORT.md) | The WO-03 report: Stages C–G implementation on `progress`, owner-decision and independent-review status, privacy/network audit, verification evidence, delivery archive and SHA-256 |

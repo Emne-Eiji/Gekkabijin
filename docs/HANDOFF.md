@@ -1,21 +1,24 @@
 # Gekkabijin — Development Guide and Implementation Handoff
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
-**Document:** docs/HANDOFF.md (WO-02 edition)
+**Document:** docs/HANDOFF.md (WO-03 edition)
 **Current state:** Stage A specification work (with the WO-01A audit
 corrections, the WO-01B observation-lifecycle rules, the WO-01C
 boundary-confirmation rules and the WO-01C-A BC-19 conflict-state correction)
 has been **accepted by the product owner and published to `main`**
 (WO-01D, 2026-12-01); the WO-01D-A decision-register correction is published
 (WO-01D-A, 2026-12-01); D-01…D-25 are approved. **Stage B — the pure domain
-engine — was implemented under WO-02 (2026-12-01) on the `progress` branch:**
-the O-05 engineering-readiness package (Vitest, test tsconfig, engines field,
-Playwright tightening) plus the pure TypeScript domain layer
-(`src/domain/`: LocalDate and validation, episodes and lifecycle states,
-pairing and conflict handling, the D-02 calculation engine, boundary-question
-and reminder derivation), 335 unit tests, and a byte-identical application
-bundle. The delivery awaits the owner's review; nothing has been merged to
-`main` for it, and no later stage is authorized.
+engine — was implemented under WO-02 (2026-12-01) on the `progress` branch.**
+**WO-03 (2026-12-18/19) implemented Stages C–G on `progress`:** an IndexedDB
+repository with schema migrations, validation at every write, quarantine and
+full deletion (`src/storage/`); the application state and all five sections
+wired to the domain engine with demo data removed; local JSON export, import
+preview with a rejected-record list, merge/replace planning, and full
+deletion; a production app-shell service worker with offline startup and an
+update banner. **Import apply is paused pending O-01; calendar marker shapes
+and wording are provisional pending O-06; O-07 is open (non-blocking); the
+D-18 medication wording review is outstanding. Independent review of the
+WO-03 diff was not performed.** Nothing is merged to `main`.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -135,18 +138,21 @@ npm ci                      # lockfile is the contract (Node >= 22; verified on 
 npx playwright install chromium   # once, ~126 MiB
 npm run typecheck           # tsc -b (application sources)
 npm run typecheck:tests     # tsc -p tsconfig.test.json (unit-test sources)
-npm run test:unit           # Vitest unit suite: the pure domain engine (335 tests)
-npm run build               # tsc -b && vite build
-npm run test:e2e            # 12 cases, desktop + mobile chromium (CI=1 for verification runs)
+npm run test:unit           # Vitest unit suite (domain engine, storage, transfer, calendar states)
+npm run build               # tsc -b && vite build (fills the precache list in dist/sw.js)
+npm run preview             # serve the production build at http://localhost:4173
+npm run test:e2e            # Playwright: app on 5173 and offline tests on the 4173 preview (CI=1 for verification runs)
 node scripts/verify-spec-examples.mjs   # spec arithmetic + schema + eligibility checks
 node scripts/verify-docs.mjs            # documentation consistency checks
 ```
 
-The app is a demonstration skeleton: in-memory state, fictional data, fixed
-`DEMO_TODAY`. Do not enter real personal health information until the
-persistence stage ships. The pure domain engine (`src/domain/`) is fully
-implemented and unit-tested but not yet wired into the interface — that
-integration is the interface stage (Stage D), which remains unauthorized.
+The app keeps records in IndexedDB in this browser on this device; the
+production service worker precaches the app shell for offline use and never
+stores records. Browser storage is not automatically encrypted. Import apply
+is paused pending the owner's decision O-01; export and full deletion work.
+Exact verification results and the list of open items are in
+`docs/reports/WO-03-COMPLETION-REPORT.md`; storage and offline behaviour are
+described in `docs/STORAGE-AND-OFFLINE.md`.
 
 ## 4. Document map
 
@@ -166,6 +172,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/TEST-PLAN.md` | Status convention, verified baseline results, full planned case matrix |
 | `docs/DECISIONS.md` | D-01…D-25 approved (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), carried-forward approvals, open decisions O-01…O-07 |
 | `docs/ASSETS.md` | Asset inventory: artwork, icons, screenshots, fonts, licences |
+| `docs/STORAGE-AND-OFFLINE.md` | Implemented local storage, export/import format and status, service-worker and offline behaviour |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
@@ -217,36 +224,36 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
     `docs/HEALTH-GUIDANCE.md` §5). Medication or health context is never
     required, never transmitted, and never presented as a cause.
 
-## 7. Current known defects to carry (all scheduled for later stages)
+## 7. Current known defects and open items to carry
 
-- Two sources of truth (entries vs. cycle table) — resolved by the domain model
-  at integration time (the pure engine is implemented and tested; the UI still
-  reads the demo selectors until Stage D).
-- Estimate anchoring by array order; duration including the open period;
-  typical-length preference presented as a model value — all resolved inside
-  `src/domain/` (implemented and tested); the UI still displays the demo
-  values until Stage D.
-- `parseISODate` accepts invalid input (`NaN-NaN-NaN` keys possible) — the
-  validating `LocalDate` constructor is implemented in `src/domain/`; the
-  demo `src/lib/dateUtils.ts` remains in use by the UI until Stage D.
-- Calendar overflow at 320 px; "View calendar" touch target under 44 px; verbose
-  live region; dialog background not inert / duplicate dialog ids — interface
-  stage.
-- The four engineering-readiness gaps of the production inspection (unit-test
-  runner, test tsconfig, engines field, Playwright server reuse) were closed
-  by WO-02 WP0 (O-05, 2026-12-01).
+- Two sources of truth: resolved — `AppState` reads from the repository and
+  the demo data, demo selectors and demo notice were removed in WO-03.
+- Estimate anchoring, duration including the open period, typical-length
+  preference: resolved by the domain engine and the real interface; no
+  typical-length control exists.
+- Invalid date parsing: the UI and repository use the validating `LocalDate`;
+  `src/lib/dateUtils.ts` is presentation formatting only.
+- Calendar overflow at 320 px and dialog focus handling: addressed in the
+  WO-03 interface (`Dialog` traps focus and marks the background inert); the
+  e2e suite checks 320 px overflow on all five sections.
+- Open owner items (not resolved by implementation): **O-01** import default
+  mode (import apply paused), **O-06** calendar marker artwork and wording
+  (provisional treatment in use), **O-07** strict approximate-boundary rule in
+  use (non-blocking), **D-18** user-facing medication-context wording needs
+  medical-language review before it is shown as final.
+- Not yet done: independent review of the WO-03 diff; deployment; real-device
+  and screen-reader testing; regeneration of the reference screenshots
+  (`docs/screenshots/` still shows the Stage A baseline).
 
 ## 8. Recommended next stage (requires a new work order)
 
-Stage B (the pure domain engine) was implemented under WO-02 and delivered on
-`progress`; it awaits the owner's review and the decision to publish it to
-`main`. **Stage C — persistence** is the recommended next stage once the owner
-accepts the WO-02 delivery: the IndexedDB repository with the versioned schema
-(`docs/DOMAIN-MODEL.md` §6), migrations and failure handling, built on the
-validated `DayRecord` contract and the validation rules now implemented in
-`src/domain/`. The interface integration (Stage D: wiring `AppState` to the
-domain selectors via the repository, the O-06 marker artwork, the O-07
-approximate-display question, the HG-04 medical-language review of question
-wording), export/import/deletion, the service worker and the release audit
-each remain separate work orders with report-and-pause. Stage C and every
-later stage remain unauthorized until then.
+WO-03 (Stages C–G) is delivered on `progress` and awaits the owner's review
+and decisions. The owner is asked to: decide **O-01** (recommended: merge as
+import default, with an explicit confirmation before replace); approve or
+revise **O-06** marker artwork and wording; confirm **O-07**; and arrange the
+D-18 medical-language review of the medication-context wording. After O-01,
+import apply is implemented with merge/replace tests. An independent review
+of the full `progress` diff, deployment (D-11 hosting direction), real-device
+accessibility testing and refreshed screenshots are the remaining release
+steps; each begins only with an explicit work order. Nothing is merged to
+`main` until the owner accepts the delivery.

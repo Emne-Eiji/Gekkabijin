@@ -292,3 +292,40 @@ evidence lives in stage reports under `docs/reports/`.
 - Open items after WO-02: O-01, O-06 and O-07 (O-05 resolved). Stage C and
   later remain unauthorized; the `progress` branch awaits the owner's review
   and is NOT merged to `main`.
+
+## 2026-12-19 — WO-03: Stages C–G implemented on `progress` (pending owner decisions)
+
+- The owner authorized WO-03 (2026-12-18) for Stages C–G on the `progress`
+  branch, with `main` untouched. WP0 recovered a clean baseline (kept the
+  Stage D types and selectors, repaired the readonly assignment in
+  `recordFromDraft`, ignored local `.reconcile` copies).
+- **Stage C (WP1):** IndexedDB repository (`src/storage/`): schema v1 with
+  `records` and `preferences` stores, ordered migrations, validation at the
+  persistence boundary, stamped `updatedAt`, explicit create/update modes,
+  atomic replace-all, typed storage errors, quarantine of malformed stored
+  records, and full deletion including the database itself. 19 storage unit
+  tests with `fake-indexeddb`.
+- **Stage D (WP2/WP3):** the application state now loads from and writes to
+  the repository; all five sections were rewritten on the real domain engine
+  (today status, estimate card with D-08 window status, reminders, calendar
+  day states, insights, settings). Demo data, demo selectors and the demo
+  notice were removed. Boundary questions are optional and never block saving;
+  answers are stored as interaction state only. URLs carry only the section
+  hash (D-07). Calendar markers use provisional shapes and wording; the
+  legend says so (O-06 still open, not resolved by implementation).
+- **Stage E (WP4):** local JSON export (`gekkabijin-export` v1), import
+  parsing and validation with a rejected-record list, merge/replace planning,
+  and full deletion with confirmation. **Import apply is paused pending O-01**;
+  the UI shows the preview and states that applying awaits the owner decision.
+- **Stage F (WP5):** versioned app-shell service worker built by a Vite
+  plugin (`dist/sw.js` gets the hashed asset list and build version),
+  production-only registration, non-blocking update banner, offline startup
+  and navigation with records preserved. Cache Storage holds shell files only.
+  Navigation matching ignores the `Vary` header so cached files work offline.
+- **Stage G (WP6):** full verification (recorded in
+  `docs/reports/WO-03-COMPLETION-REPORT.md`), living documentation updated,
+  `docs/STORAGE-AND-OFFLINE.md` added, privacy/network audit recorded, delivery
+  archive and SHA-256 prepared.
+- Open items unchanged: O-01 (import default mode), O-06 (marker artwork and
+  wording), O-07 (non-blocking), D-18 medication wording review. Independent
+  review of the WO-03 diff was not performed. Nothing was merged to `main`.

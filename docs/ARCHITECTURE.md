@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ARCHITECTURE.md
 **Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); implemented under WO-02 (Stage B, pure domain engine) and WO-03 (Stages C–F functionality; import apply paused pending O-01; O-06 markers provisional) on `progress`
 **Precedence:** The work orders govern. Where earlier reports or proposals conflict with the approved decisions, the decisions (`docs/DECISIONS.md`) win.
 
 ---
@@ -94,8 +94,8 @@ re-run after them and the fresh results are recorded in
 | `src/features/insights/` | Descriptive summaries | **Preserve**; mock selectors replaced |
 | `src/features/settings/` | Appearance, privacy, data management | **Preserve**; typical-length preference controls removed (D-03) |
 | `src/data/types.ts` | Demo domain types | **Replace** — versioned production schema (see `docs/DOMAIN-MODEL.md` §6) |
-| `src/data/mockData.ts` | Fictional records, fixed demo date | **Retire from production paths** — retained only as test fixture material |
-| `src/data/mockSelectors.ts` | Demo averages and estimates | **Replace** — pure domain calculation engine (`docs/CALCULATION-SPEC.md`) |
+| Demo data module (removed in WO-03) | Fictional records, fixed demo date | **Retired from production paths** — the demo data module was removed in WO-03; unit tests use their own fixtures |
+| Demo selectors module (removed in WO-03) | Demo averages and estimates | **Replaced** — pure domain calculation engine (`docs/CALCULATION-SPEC.md`) |
 | `src/lib/dateUtils.ts` | Date-only helpers | **Extend** — validating `LocalDate` module; existing local-midnight approach preserved |
 | `src/styles/tokens.css` | Design tokens (light + dark) | **Preserve** byte-for-byte |
 | `src/styles/global.css`, `src/styles/components.css` | Global and component styles | **Preserve**; only the D-06 compact-calendar correction may touch them |

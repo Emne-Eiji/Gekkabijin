@@ -82,26 +82,26 @@ The interface is organised into five sections:
 <p align="center">
   <img src="docs/screenshots/mobile-390-today.png" width="230"
        alt="Today screen on a narrow 390-pixel mobile viewport with bottom navigation">
-  <br><sub>The same sections adapt to phone viewports (shown: 390 × 844).</sub>
+  <br><sub>The same sections adapt to phone viewports (shown: 390 × 844). The screenshots are the Stage A visual baseline; the implemented app keeps the same layout and shows your own local records.</sub>
 </p>
 
 ## Current status
 
-**Gekkabijin is not yet a usable product — it is an honest prototype plus a
-completed, owner-accepted specification set and a fully tested domain engine.**
+**Gekkabijin is implemented on the `progress` branch as a local-first journal and awaits the owner's review. It is not merged to `main` and not yet deployed.**
 
 | State | Content |
 |---|---|
-| **Working today** | The five-section visual prototype: all screens render with fictional demonstration data, in-memory state, light and dark themes, a responsive layout and a passing Playwright + axe accessibility suite |
-| **Implemented and unit-tested (not yet wired into the interface)** | The Stage B pure domain engine (`src/domain/`): the validating calendar-date module, record validation, lifecycle derivation, period pairing and conflict handling, the D-02 estimate calculation, and the boundary-question and reminder derivations — 335 unit tests on `progress`, awaiting owner review |
-| **Specified and owner-accepted** | The full Stage A specification set: domain model, calculation and estimate rules, validation and conflict rules, boundary-confirmation questions and reminder lifecycle, visual states, architecture and test plan — accepted by the product owner and published on `main` |
-| **Not started** | Persistent storage, the interface connection to the domain engine, data export/import and deletion, service worker and offline operation, notifications |
+| **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store: records, boundary questions, reminders, estimates, export, full deletion, provisional calendar markers, and an app-shell service worker for offline use |
+| **Paused pending owner decisions** | **Import apply** waits for the owner's choice of default import mode (O-01); the preview and rejected-record list are shown. Calendar marker artwork and wording are provisional (O-06). Approximate-boundary display follows the strict rule (O-07 is open, non-blocking). Medication-context guidance wording awaits medical-language review (D-18) |
+| **Verified** | Typecheck, unit tests (domain, storage, transfer, calendar states), production build, Playwright e2e on desktop and mobile Chromium (including offline reload, accessibility smoke checks, no external requests, 320 px overflow), and both specification checkers |
+| **Not done** | Independent review of the WO-03 diff, deployment, real-device and screen-reader testing, and regeneration of the reference screenshots |
 
-Not implemented also means not claimed. A browser refresh resets the
-prototype's in-memory state, and the PWA manifest alone does not provide
-offline operation. **Do not enter real personal health information into the
-prototype** — persistence, interface integration and the remaining stages
-arrive in later, separately authorised work orders.
+Nothing is claimed that was not run: see
+[`docs/reports/WO-03-COMPLETION-REPORT.md`](docs/reports/WO-03-COMPLETION-REPORT.md)
+for the exact commands and results, and
+[`docs/STORAGE-AND-OFFLINE.md`](docs/STORAGE-AND-OFFLINE.md) for storage,
+export/import and offline behaviour. **Browser storage is not automatically
+encrypted** — see [Privacy and limits](#privacy-and-limits).
 
 The status of every plan item is tracked in
 [`docs/future-plan/PRODUCT-ROADMAP.md`](docs/future-plan/PRODUCT-ROADMAP.md).
@@ -141,13 +141,13 @@ node scripts/verify-spec-examples.mjs   # spec arithmetic + schema + eligibility
 node scripts/verify-docs.mjs            # documentation consistency checks
 ```
 
-`npm run test:e2e` starts the Vite development server through the Playwright
-configuration unless a compatible server is already listening on port 5173.
-For verification runs, set `CI=1` (for example `CI=1 npm run test:e2e`): the
-configuration then never reuses an existing server and always starts a fresh
-development server, so a stale process on port 5173 cannot silently satisfy
-the readiness check and conceal a regression (Vite's `strictPort` makes a
-port conflict fail loudly).
+`npm run test:e2e` starts two servers through the Playwright configuration: the
+Vite development server on port 5173 and the production preview (`npm run
+build && npm run preview`) on port 4173, which serves the service worker used
+by `tests/e2e/offline.spec.ts`. For verification runs, set `CI=1` (for example
+`CI=1 npm run test:e2e`): the configuration then never reuses an existing
+server and always starts fresh servers, so stale processes cannot silently
+satisfy the readiness checks and conceal a regression.
 Review `scripts/capture-screenshots.mjs` before running the screenshot task;
 generated screenshots should not overwrite approved reference evidence
 without review.
@@ -156,13 +156,16 @@ without review.
 
 - **React 18** with **TypeScript 5**, built by **Vite 6**
 - Plain CSS with design tokens (no component library); light and dark themes
-- **PWA-first direction**: web app manifest and icons are in place; the
-  service worker and offline behaviour are future authorised work
-- **Local-first storage direction**: a versioned local record store
-  (IndexedDB behind a repository boundary) is specified but not yet
-  implemented
-- **No backend or account system** in the approved architecture — hosting,
-  when authorised, delivers application code only, never personal records
+- **PWA-first**: web app manifest, icons and a production service worker that
+  precaches the app shell and supports offline startup and use
+- **Local-first storage**: IndexedDB behind a repository boundary with a
+  versioned schema, ordered migrations, validation at every write, atomic
+  replace and full deletion; no data leaves the device
+- **Export and import**: a versioned local JSON backup format with per-record
+  validation, a rejected-record list and a merge/replace plan (apply paused
+  pending O-01)
+- **No backend or account system**: hosting, when authorised, delivers
+  application code only, never personal records
 - Playwright + axe-core for browser and accessibility testing
 - Cormorant Garamond and Source Sans 3 fonts bundled locally under the SIL
   Open Font License (texts in [`licenses/`](licenses/))
@@ -171,31 +174,37 @@ without review.
 
 ```text
 src/
-  app/                 Application shell state and section navigation
+  app/                 Application state (repository-backed) and section navigation
   components/
     botanical/         Cereus, moon and cycle-ring visuals
     layout/            Shared application layout
     ui/                Reusable controls, cards, dialogs
-  data/                Prototype type definitions and fictional demo data
+  data/                Draft/record bridge, selectors, calendar states, transfer format
+  domain/              Pure domain engine (LocalDate, validation, lifecycle, pairing, estimate, questions, reminders)
   features/
     today/             Today overview
     calendar/          Monthly calendar and selected-date details
-    log/               Temporary daily-entry interface
+    log/               Daily log editor and boundary-question card
     insights/          Descriptive summaries and charts
     settings/          Appearance, privacy and data-management panels
-  lib/                 Date helpers
-  styles/              Design tokens, global and component styling
+  lib/                 Presentation date helpers (local calendar dates)
+  storage/             Repository contract, schema/migrations and IndexedDB repository
+  styles/              Design tokens and component styling
   main.tsx             React entry point
+  sw.js (public/)      App-shell service worker (production only)
 public/
   icons/               Application icons (SVG source + generated PNGs)
-  manifest.webmanifest PWA manifest (no service worker yet)
+  manifest.webmanifest PWA manifest
+  sw.js                Service worker source (precache list filled at build)
 docs/
   assets/              Original repository artwork (hero, emblem, social preview)
-  screenshots/         Verification screenshots (reference evidence, not artwork)
-  specifications, reports and plans — see the documentation index
+  screenshots/         Verification screenshots (Stage A reference evidence)
+  specifications, guides, reports and plans — see the documentation index
 licenses/              Bundled font licence texts (SIL OFL)
 scripts/               Screenshot, icon, accessibility and documentation checks
-tests/e2e/             Playwright browser tests
+tests/
+  unit/                Vitest unit tests (domain, storage, transfer, calendar states)
+  e2e/                 Playwright browser tests (app and offline)
 ```
 
 ## Documentation
@@ -215,6 +224,8 @@ entry points:
   binding preservation contract and operating rules
 - [`docs/ASSETS.md`](docs/ASSETS.md) — provenance and licence status of every
   artwork, icon, screenshot and font asset
+- [`docs/STORAGE-AND-OFFLINE.md`](docs/STORAGE-AND-OFFLINE.md) — local
+  storage, export/import format and offline behaviour of the implementation
 
 ## Privacy and limits
 
@@ -227,34 +238,42 @@ entry points:
   make. This applies equally to the optional, free-text medication-context
   journal field, which is stored like any other note and is never
   transmitted anywhere.
-- **Current prototype state:** no data is persisted at all (in-memory demo
-  state only), and no service worker exists, so the manifest alone does not
-  provide offline operation.
-- **Estimates are labelled estimates.** The estimate feature, when
-  implemented, presents a labelled range derived from your own explicitly
-  recorded period starts — never a certainty, a due date, or a medical
-  statement. An observation whose start you know only approximately is kept
-  and shown with its qualifier, but never feeds the arithmetic; an end-only
-  observation never disturbs a valid historical estimate. Follow-up
-  reminders, when implemented, are optional and in-app first; they never
-  require notification permission and never write records on your behalf.
+- **Storage state:** records and preferences are saved in IndexedDB in this
+  browser on this device. The production service worker caches application
+  shell files only; journal records never enter Cache Storage. The app makes
+  no network requests to other origins. Clearing this site's data in the
+  browser removes the journal, so export a backup if you want to keep it.
+- **Estimates are labelled estimates.** The estimate presents a labelled
+  range derived from your own explicitly recorded period starts — never a
+  certainty, a due date, or a medical statement. An observation whose start
+  you know only approximately is kept and shown with its qualifier, but never
+  feeds the arithmetic; an end-only observation never disturbs a valid
+  historical estimate. Follow-up reminders are optional and in-app only; they
+  never require notification permission and never write records on your
+  behalf.
+- **Import apply is paused:** the import preview validates a backup file and
+  lists rejected records, but applying an import waits for the owner's
+  decision on the default import mode (O-01).
 
 ### Accessibility
 
 **Target:** WCAG 2.2 AA. This is a target, not a verified result: the
-prototype's automated axe checks pass with zero violations across the five
-sections (desktop and mobile Chromium viewports), but full keyboard,
-screen-reader and real-device verification is planned future work. **Browser
+automated axe checks pass with zero violations across the five sections
+(desktop and mobile Chromium viewports), and a practical smoke check covers
+skip link, headings, landmarks and keyboard reachability of primary controls.
+Full keyboard, screen-reader, contrast-in-all-states and real-device
+verification has not been performed. **Browser
 policy:** the last two major versions of Chromium, Firefox and Safari, plus
-current iOS Safari and Android Chrome; verified results so far cover desktop
-Chromium only.
+current iOS Safari and Android Chrome; verified results so far cover Chromium
+(desktop and emulated mobile) only.
 
 ## Roadmap and contributing
 
-Planned stages (each begins only with an explicit work order): domain
-implementation → persistence → interface connection → export/import and
-deletion → service worker and offline → audit and release readiness.
-Longer-term ideas are recorded as *not approved* directions in
+Completed stages: domain engine (WO-02) → persistence → interface connection →
+export/import and deletion → service worker and offline → audit and release
+readiness (WO-03, on `progress` pending owner review). Each stage begins only
+with an explicit work order. Longer-term ideas are recorded as *not approved*
+directions in
 [`docs/future-plan/`](docs/future-plan/).
 
 Gekkabijin is an owner-governed project: the product owner is the sole

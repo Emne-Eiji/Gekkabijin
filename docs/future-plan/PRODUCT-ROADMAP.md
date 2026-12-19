@@ -26,12 +26,12 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 
 | Stage | Content | Status |
 |---|---|---|
-| Stage B — Domain implementation | Pure calculation engine, validating `LocalDate`, table-driven unit tests | **Stage A accepted (WO-01D, 2026-12-01); awaiting the next work order** |
-| Stage C — Persistence | IndexedDB repository, versioned schema, migrations, failure states | Not started (spec: `docs/ARCHITECTURE.md` §5) |
-| Stage D — Interface connection | Screens read domain selectors; demo constants removed; history integration (D-07) | Not started |
-| Stage E — Export, import, deletion | Local, validated, atomic, recoverable (see `docs/VALIDATION-SPEC.md` §5) | Not started |
-| Stage F — Service worker and offline | App-shell precache, updates, offline matrix | Not started |
-| Stage G — Audit and release readiness | Privacy/network audit, a11y/responsive evidence, docs | Not started |
+| Stage B — Domain implementation | Pure calculation engine, validating `LocalDate`, table-driven unit tests | Completed under WO-02 on `progress`; awaits owner review |
+| Stage C — Persistence | IndexedDB repository, versioned schema, migrations, failure states | Implemented under WO-03 on `progress` (see `docs/STORAGE-AND-OFFLINE.md`) |
+| Stage D — Interface connection | Screens read domain selectors; demo constants removed; history integration (D-07) | Implemented under WO-03 on `progress`; marker artwork/wording provisional pending O-06 |
+| Stage E — Export, import, deletion | Local, validated, atomic, recoverable (see `docs/VALIDATION-SPEC.md` §5) | Export and full deletion implemented; import preview implemented, import **apply** paused pending O-01 |
+| Stage F — Service worker and offline | App-shell precache, updates, offline matrix | Implemented under WO-03 on `progress` |
+| Stage G — Audit and release readiness | Privacy/network audit, a11y/responsive evidence, docs | Verification and delivery report on `progress`; independent review not yet performed; awaits owner decisions O-01, O-06 and D-18 wording review |
 
 The 22–32 engineer-day planning estimate (D-12) covers these stages and is a
 planning estimate only, to be reassessed as stages are specified.
