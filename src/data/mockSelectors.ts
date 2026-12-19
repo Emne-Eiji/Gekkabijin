@@ -4,8 +4,8 @@ import type {
   InsightSummary,
   NextPeriodEstimate,
   Preferences,
-  RecentActivityItem,
 } from './types';
+import type { RecentActivityItem } from './legacyDemo';
 import { addDays, diffDays, formatShortDate } from '../lib/dateUtils';
 
 /**

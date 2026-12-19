@@ -23,6 +23,9 @@ npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 
+# Local reconciliation archive copies (not part of the project)
+/.reconcile/
+
 # OS/editor noise
 .DS_Store
 Thumbs.db
