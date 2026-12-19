@@ -75,13 +75,13 @@ describe('IndexedDB repository — schema and lifecycle', () => {
     repo.close();
   });
 
-  it('applies the migration steps from version 0 to version 1', async () => {
+  it('applies the ordered migration steps from version 0 to the current version', async () => {
     const factory = new IDBFactory();
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = factory.open('migration-test', 1);
+      const request = factory.open('migration-test', SCHEMA_VERSION);
       request.onupgradeneeded = (event) => {
         try {
-          runMigrations(request.result, event.oldVersion, event.newVersion ?? 1, request.transaction);
+          runMigrations(request.result, event.oldVersion, event.newVersion ?? SCHEMA_VERSION, request.transaction);
         } catch (error) {
           reject(error);
         }
@@ -89,13 +89,56 @@ describe('IndexedDB repository — schema and lifecycle', () => {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
+    expect(db.version).toBe(SCHEMA_VERSION);
     expect(Array.from(db.objectStoreNames).sort()).toEqual([PREFERENCES_STORE, RECORDS_STORE].sort());
     db.close();
   });
 
+  it('migrates a version 1 preferences row to version 2 without losing values', async () => {
+    const factory = new IDBFactory();
+    const name = 'migration-v1-to-v2';
+    const raw = await rawOpen(factory, name, 1);
+    await rawPut(raw, RECORDS_STORE, { date: '2026-12-01', journal: { notes: 'kept' } });
+    await rawPut(raw, PREFERENCES_STORE, {
+      key: PREFERENCES_KEY,
+      value: {
+        theme: 'dark',
+        showEstimates: false,
+        answers: {},
+        presentations: {},
+        reminderDismissals: ['open:2026-12-01'],
+      },
+    });
+    raw.close();
+
+    const repo = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const opened = await repo.open();
+    expect(opened.ok).toBe(true);
+    if (opened.ok) {
+      expect(opened.value.version).toBe(2);
+      expect(opened.value.recordCount).toBe(1);
+    }
+    const loaded = await repo.loadPreferences();
+    expect(loaded.ok).toBe(true);
+    if (loaded.ok) {
+      expect(loaded.value.theme).toBe('dark');
+      expect(loaded.value.showEstimates).toBe(false);
+      expect(loaded.value.onboardingAcknowledged).toBe(false);
+      expect(loaded.value.reminderDismissals).toEqual(['open:2026-12-01']);
+    }
+    const records = await repo.loadAll();
+    expect(records.ok && records.value[0]?.journal?.notes).toBe('kept');
+    repo.close();
+  });
+
   it('reports an unknown migration step instead of skipping it', () => {
     const fakeDb = { objectStoreNames: { contains: () => false } } as unknown as IDBDatabase;
-    expect(() => runMigrations(fakeDb, 1, 3, null)).toThrow(/schema version 2/);
+    expect(() => runMigrations(fakeDb, 2, 4, null)).toThrow(/schema version 3/);
+  });
+
+  it('refuses the version 2 migration without an upgrade transaction', () => {
+    const fakeDb = { objectStoreNames: { contains: () => false } } as unknown as IDBDatabase;
+    expect(() => runMigrations(fakeDb, 1, 2, null)).toThrow(/active upgrade transaction/);
   });
 
   it('does not downgrade a database written by a newer schema version', async () => {
@@ -360,7 +403,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     repo.close();
   });
 
-  it('deletes all records, preferences and the database itself', async () => {
+  it('deletes all records, preferences and the database itself, reporting deleted', async () => {
     const factory = new IDBFactory();
     const name = 'delete-all';
     const { repo } = await freshRepository({ factory, name });
@@ -369,6 +412,13 @@ describe('IndexedDB repository — quarantine and preferences', () => {
 
     const deleted = await repo.deleteEverything();
     expect(deleted.ok).toBe(true);
+    if (deleted.ok) {
+      expect(deleted.value).toEqual({
+        recordsCleared: true,
+        preferencesCleared: true,
+        databaseDeletion: 'deleted',
+      });
+    }
 
     const reopened = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
     const opened = await reopened.open();
@@ -376,5 +426,177 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     const prefs = await reopened.loadPreferences();
     expect(prefs.ok && prefs.value).toEqual(DEFAULT_PREFERENCES);
     reopened.close();
+  });
+
+  it('reports blocked database deletion honestly when another connection is open', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-blocked';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01'), 'create');
+    await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
+
+    const other = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = factory.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+
+    const deleted = await repo.deleteEverything();
+    expect(deleted.ok).toBe(true);
+    if (deleted.ok) {
+      expect(deleted.value.databaseDeletion).toBe('blocked');
+      expect(deleted.value.recordsCleared).toBe(true);
+      expect(deleted.value.preferencesCleared).toBe(true);
+    }
+
+    // The stores were cleared even though the database itself remains open.
+    const remaining = await new Promise<unknown[]>((resolve, reject) => {
+      const tx = other.transaction(RECORDS_STORE, 'readonly');
+      const get = tx.objectStore(RECORDS_STORE).getAll();
+      get.onsuccess = () => resolve(get.result as unknown[]);
+      get.onerror = () => reject(get.error);
+    });
+    expect(remaining).toEqual([]);
+    other.close();
+  });
+
+  it('reports failed database deletion honestly and keeps the cleared database reopenable', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-failed';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01'), 'create');
+    await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
+    vi.spyOn(factory, 'deleteDatabase').mockImplementation(() => {
+      throw new Error('delete refused');
+    });
+
+    const deleted = await repo.deleteEverything();
+    expect(deleted.ok).toBe(true);
+    if (deleted.ok) {
+      expect(deleted.value.databaseDeletion).toBe('failed');
+    }
+
+    const reopened = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const opened = await reopened.open();
+    expect(opened.ok && opened.value.recordCount).toBe(0);
+    const prefs = await reopened.loadPreferences();
+    expect(prefs.ok && prefs.value).toEqual(DEFAULT_PREFERENCES);
+    reopened.close();
+  });
+
+  it('reports a clear failure and leaves records unchanged', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'keep' } }), 'create');
+    const original = FakeIDBObjectStore.prototype.clear;
+    vi.spyOn(FakeIDBObjectStore.prototype, 'clear').mockImplementation(function (this: IDBObjectStore) {
+      throw Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' });
+    });
+    const deleted = await repo.deleteEverything();
+    expect(deleted.ok).toBe(false);
+    if (!deleted.ok) expect(deleted.error.code).toBe('STORAGE_WRITE_FAILED');
+    vi.restoreAllMocks();
+    expect(FakeIDBObjectStore.prototype.clear).toBe(original);
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-01']);
+    repo.close();
+  });
+});
+
+describe('IndexedDB repository — atomic import apply', () => {
+  it('merges additions and an explicit conflict override in one transaction and saves preferences', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'mine' } }), 'create');
+    const importedPrefs: StoredPreferences = {
+      ...DEFAULT_PREFERENCES,
+      theme: 'dark',
+      onboardingAcknowledged: true,
+    };
+    const result = await repo.applyImport({
+      mode: 'merge',
+      records: [
+        record('2026-12-01', { journal: { notes: 'from backup' } }),
+        record('2026-12-02', { journal: { notes: 'new day' } }),
+      ],
+      preferences: importedPrefs,
+    });
+    expect(result.ok && result.value).toBe(2);
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-01', '2026-12-02']);
+    if (all.ok) {
+      expect(all.value[0]?.journal?.notes).toBe('from backup');
+      expect(all.value[1]?.journal?.notes).toBe('new day');
+    }
+    const prefs = await repo.loadPreferences();
+    expect(prefs.ok && prefs.value).toEqual(importedPrefs);
+    repo.close();
+  });
+
+  it('replaces the whole journal set atomically', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'old' } }), 'create');
+    const result = await repo.applyImport({
+      mode: 'replace',
+      records: [record('2026-12-03', { journal: { notes: 'new' } })],
+    });
+    expect(result.ok && result.value).toBe(1);
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-03']);
+    repo.close();
+  });
+
+  it('rejects invalid import input before writing anything', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'keep' } }), 'create');
+    const invalidRecord = await repo.applyImport({
+      mode: 'replace',
+      records: [record('2026-12-02'), record('2026-12-03', { bleeding: { classification: 'bad' } as never })],
+    });
+    expect(invalidRecord.ok).toBe(false);
+    if (!invalidRecord.ok) expect(invalidRecord.error.code).toBe('VALIDATION_FAILED');
+    const invalidPrefs = await repo.applyImport({
+      mode: 'merge',
+      records: [record('2026-12-02')],
+      preferences: { ...DEFAULT_PREFERENCES, theme: 'neon' as never },
+    });
+    expect(invalidPrefs.ok).toBe(false);
+    if (!invalidPrefs.ok) expect(invalidPrefs.error.code).toBe('VALIDATION_FAILED');
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-01']);
+    repo.close();
+  });
+
+  it('rolls back records and preferences together when a write fails inside the import transaction', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'keep' } }), 'create');
+    await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'light' });
+
+    const original = FakeIDBObjectStore.prototype.put;
+    let calls = 0;
+    vi.spyOn(FakeIDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['put']>
+    ) {
+      calls += 1;
+      if (calls === 3) {
+        throw Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' });
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (original as any).apply(this, args);
+    } as typeof IDBObjectStore.prototype.put);
+
+    const result = await repo.applyImport({
+      mode: 'replace',
+      records: [record('2026-12-02'), record('2026-12-03')],
+      preferences: { ...DEFAULT_PREFERENCES, theme: 'dark' },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('STORAGE_QUOTA');
+    vi.restoreAllMocks();
+
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-01']);
+    const prefs = await repo.loadPreferences();
+    expect(prefs.ok && prefs.value.theme).toBe('light');
+    repo.close();
   });
 });

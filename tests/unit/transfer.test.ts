@@ -7,7 +7,10 @@ import {
   buildExportFile,
   exportFileName,
   parseImportFile,
+  planImport,
   planMergeImport,
+  planReplaceImport,
+  recordsEqual,
   serializeExportFile,
 } from '../../src/data/transfer';
 
@@ -126,15 +129,128 @@ describe('import validation', () => {
   });
 });
 
-describe('merge plan', () => {
-  it('adds only missing dates and never overwrites existing records', () => {
+describe('merge and replace plans (O-01)', () => {
+  it('adds only missing dates and never overwrites existing records silently', () => {
     const existing = [record('2026-12-01', { journal: { notes: 'mine' } })];
     const incoming = [
       record('2026-12-01', { journal: { notes: 'theirs' } }),
       record('2026-12-02', { journal: { notes: 'new' } }),
     ];
     const plan = planMergeImport(existing, incoming);
+    expect(plan.mode).toBe('merge');
     expect(plan.toWrite.map((item) => item.date)).toEqual(['2026-12-02']);
+    expect(plan.additions.map((item) => item.date)).toEqual(['2026-12-02']);
+    expect(plan.conflicts.map((item) => item.date)).toEqual(['2026-12-01']);
+    expect(plan.keptConflicts.map((item) => item.date)).toEqual(['2026-12-01']);
+    expect(plan.overwrittenConflicts).toEqual([]);
     expect(plan.skippedExistingDates).toEqual(['2026-12-01']);
+  });
+
+  it('distinguishes identical existing records from conflicts and ignores updatedAt', () => {
+    const existing = [
+      record('2026-12-01', { journal: { notes: 'same' }, updatedAt: '2026-12-01T10:00:00.000Z' }),
+      record('2026-12-02', { journal: { notes: 'mine' } }),
+    ];
+    const incoming = [
+      record('2026-12-01', { journal: { notes: 'same' }, updatedAt: '2026-12-19T10:00:00.000Z' }),
+      record('2026-12-02', { journal: { notes: 'theirs' } }),
+    ];
+    const plan = planMergeImport(existing, incoming);
+    expect(plan.existingUnchanged.map((item) => item.date)).toEqual(['2026-12-01']);
+    expect(plan.conflicts.map((item) => item.date)).toEqual(['2026-12-02']);
+    expect(plan.toWrite).toEqual([]);
+  });
+
+  it('overwrites a conflict only after an explicit use-imported resolution', () => {
+    const existing = [record('2026-12-01', { journal: { notes: 'mine' } })];
+    const incoming = [record('2026-12-01', { journal: { notes: 'theirs' } })];
+    const plan = planMergeImport(existing, incoming, { '2026-12-01': 'use-imported' });
+    expect(plan.toWrite).toEqual(incoming);
+    expect(plan.overwrittenConflicts.map((item) => item.date)).toEqual(['2026-12-01']);
+    expect(plan.keptConflicts).toEqual([]);
+    expect(plan.skippedExistingDates).toEqual([]);
+  });
+
+  it('is idempotent: a repeated identical merge adds nothing and reports unchanged', () => {
+    const existing = [record('2026-12-01', { journal: { notes: 'a' } })];
+    const incoming = [
+      record('2026-12-01', { journal: { notes: 'a' } }),
+      record('2026-12-02', { journal: { notes: 'b' } }),
+    ];
+    const first = planMergeImport(existing, incoming);
+    expect(first.toWrite.map((item) => item.date)).toEqual(['2026-12-02']);
+    const after = [...existing, ...first.toWrite];
+    const second = planMergeImport(after, incoming);
+    expect(second.toWrite).toEqual([]);
+    expect(second.existingUnchanged.map((item) => item.date)).toEqual(['2026-12-01', '2026-12-02']);
+    expect(second.conflicts).toEqual([]);
+  });
+
+  it('plans a replace with removed, replaced and unchanged dates', () => {
+    const existing = [
+      record('2026-12-01', { journal: { notes: 'same' } }),
+      record('2026-12-02', { journal: { notes: 'mine' } }),
+      record('2026-12-03', { journal: { notes: 'only mine' } }),
+    ];
+    const incoming = [
+      record('2026-12-01', { journal: { notes: 'same' } }),
+      record('2026-12-02', { journal: { notes: 'theirs' } }),
+      record('2026-12-04', { journal: { notes: 'new' } }),
+    ];
+    const plan = planReplaceImport(existing, incoming);
+    expect(plan.toWrite.map((item) => item.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-04']);
+    expect(plan.removedDates).toEqual(['2026-12-03']);
+    expect(plan.replacedDates).toEqual(['2026-12-02']);
+    expect(plan.unchangedDates).toEqual(['2026-12-01']);
+    expect(plan.additions.map((item) => item.date)).toEqual(['2026-12-04']);
+  });
+
+  it('selects merge by default and replace only when asked', () => {
+    const existing = [record('2026-12-01', { journal: { notes: 'mine' } })];
+    const incoming = [record('2026-12-01', { journal: { notes: 'theirs' } })];
+    expect(planImport(existing, incoming, 'merge').mode).toBe('merge');
+    expect(planImport(existing, incoming, 'merge').toWrite).toEqual([]);
+    expect(planImport(existing, incoming, 'replace').mode).toBe('replace');
+    expect(planImport(existing, incoming, 'replace').toWrite).toEqual(incoming);
+  });
+
+  it('compares records by content and ignores updatedAt', () => {
+    const a = record('2026-12-01', { journal: { notes: 'x' }, updatedAt: '2026-12-01T00:00:00.000Z' });
+    const b = record('2026-12-01', { journal: { notes: 'x' }, updatedAt: '2026-12-19T00:00:00.000Z' });
+    const c = record('2026-12-01', { journal: { notes: 'y' } });
+    expect(recordsEqual(a, b)).toBe(true);
+    expect(recordsEqual(a, c)).toBe(false);
+  });
+
+  it('normalizes legacy preferences without onboardingAcknowledged to false', () => {
+    const text = JSON.stringify({
+      format: EXPORT_FORMAT,
+      formatVersion: EXPORT_FORMAT_VERSION,
+      records: [],
+      preferences: {
+        theme: 'dark',
+        showEstimates: false,
+        answers: {},
+        presentations: {},
+        reminderDismissals: [],
+      },
+    });
+    const result = parseImportFile(text, TODAY);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.preferences?.theme).toBe('dark');
+      expect(result.value.preferences?.onboardingAcknowledged).toBe(false);
+    }
+  });
+
+  it('rejects a malformed onboardingAcknowledged preference value', () => {
+    const text = JSON.stringify({
+      format: EXPORT_FORMAT,
+      formatVersion: EXPORT_FORMAT_VERSION,
+      records: [],
+      preferences: { ...DEFAULT_PREFERENCES, onboardingAcknowledged: 'yes' },
+    });
+    const result = parseImportFile(text, TODAY);
+    expect(result.ok).toBe(false);
   });
 });

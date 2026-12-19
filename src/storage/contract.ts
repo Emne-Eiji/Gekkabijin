@@ -1,14 +1,14 @@
 /**
- * Gekkabijin — the persistence contract (Stage C, WO-03).
+ * Gekkabijin — the persistence contract (Stage C, WO-03 / WO-03A).
  *
  * This module is the boundary between the application state layer and the
  * storage implementation. It declares:
  *
  *  - the storage error taxonomy (`STORAGE_*`, the part of
  *    `docs/VALIDATION-SPEC.md` §7 that Stage C was told to define);
- *  - the versioned preference record (theme, estimate visibility, reminder
- *    dismissals and the boundary-confirmation interaction answers — never a
- *    record field, D-16/D-22);
+ *  - the versioned preference record (theme, estimate visibility, onboarding
+ *    acknowledgement, reminder dismissals and the boundary-confirmation
+ *    interaction answers — never a record field, D-16/D-22);
  *  - the repository interface every storage implementation satisfies.
  *
  * Rules that shape this contract:
@@ -19,6 +19,10 @@
  *  - every write stamps `updatedAt` (an RFC 3339 UTC instant used for
  *    ordering and multi-tab resolution, never displayed as a calendar day);
  *  - a write is either complete or leaves the store untouched;
+ *  - an import is applied in one transaction together with any preferences
+ *    it restores;
+ *  - full deletion reports separately whether the stores were cleared and
+ *    whether the database itself was removed, blocked or failed;
  *  - the UI never touches an IndexedDB transaction: it speaks records in,
  *    records out.
  *
@@ -82,6 +86,8 @@ export interface StoredPreferences {
   readonly theme: ThemePreference;
   /** Whether the estimate card is shown at all (the estimate itself is derived). */
   readonly showEstimates: boolean;
+  /** Whether the first-use journal/medical-boundary notice was acknowledged. */
+  readonly onboardingAcknowledged: boolean;
   /** Boundary-question answers, keyed by `${period}:${question}`. */
   readonly answers: Readonly<Record<string, InteractionAnswer>>;
   /** Shared presentation counters, keyed by `${period}:${question}`. */
@@ -94,10 +100,43 @@ export interface StoredPreferences {
 export const DEFAULT_PREFERENCES: StoredPreferences = {
   theme: 'system',
   showEstimates: true,
+  onboardingAcknowledged: false,
   answers: {},
   presentations: {},
   reminderDismissals: [],
 };
+
+const THEMES: readonly ThemePreference[] = ['light', 'dark', 'system'];
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Validate and normalize a preference value. A legacy preference object
+ * without `onboardingAcknowledged` (schema version 1 exports or rows) is
+ * accepted and normalized to `false`; every other malformed value returns
+ * `null` and is never trusted or repaired into a different meaning.
+ */
+export function normalizePreferences(value: unknown): StoredPreferences | null {
+  if (!isObject(value)) return null;
+  if (!THEMES.includes(value.theme as ThemePreference)) return null;
+  if (typeof value.showEstimates !== 'boolean') return null;
+  if (value.onboardingAcknowledged !== undefined && typeof value.onboardingAcknowledged !== 'boolean') {
+    return null;
+  }
+  if (!isObject(value.answers) || !isObject(value.presentations)) return null;
+  if (!Array.isArray(value.reminderDismissals)) return null;
+  if (!value.reminderDismissals.every((key) => typeof key === 'string')) return null;
+  return {
+    theme: value.theme as ThemePreference,
+    showEstimates: value.showEstimates,
+    onboardingAcknowledged: value.onboardingAcknowledged === true,
+    answers: value.answers as Readonly<Record<string, InteractionAnswer>>,
+    presentations: value.presentations as Readonly<Record<string, PresentationCounter>>,
+    reminderDismissals: value.reminderDismissals as readonly string[],
+  };
+}
 
 /**
  * A record that failed validation while being read or migrated. Quarantined
@@ -117,6 +156,34 @@ export interface RepositoryInfo {
   readonly recordCount: number;
   /** Records that were quarantined when the store was opened or migrated. */
   readonly quarantined: readonly QuarantinedRecord[];
+}
+
+/** What kind of import transaction to perform. */
+export type ImportApplyMode = 'merge' | 'replace';
+
+/**
+ * One atomic import operation. `records` are the records to write: only the
+ * additions and explicitly chosen conflict overrides for `merge`, or the
+ * complete record set for `replace`. Preferences are written in the same
+ * transaction when present.
+ */
+export interface ImportApply {
+  readonly mode: ImportApplyMode;
+  readonly records: readonly DayRecord[];
+  readonly preferences?: StoredPreferences | null;
+}
+
+/** How the database-level deletion ended after the stores were cleared. */
+export type DatabaseDeletionOutcome = 'deleted' | 'blocked' | 'failed';
+
+/**
+ * The honest outcome of full deletion: the stores were cleared in one
+ * transaction, and the database itself was either removed or not.
+ */
+export interface DeleteOutcome {
+  readonly recordsCleared: true;
+  readonly preferencesCleared: true;
+  readonly databaseDeletion: DatabaseDeletionOutcome;
 }
 
 /**
@@ -154,6 +221,13 @@ export interface Repository {
    */
   replaceAll(records: readonly DayRecord[]): Promise<StorageResult<number>>;
 
+  /**
+   * Apply an import atomically: records (merge additions/overrides or the
+   * full replacement set) and optional preferences land together or not at
+   * all. Resolves with the number of records written.
+   */
+  applyImport(input: ImportApply): Promise<StorageResult<number>>;
+
   /** The stored preferences, or the defaults when the store is empty. */
   loadPreferences(): Promise<StorageResult<StoredPreferences>>;
 
@@ -161,10 +235,12 @@ export interface Repository {
   savePreferences(preferences: StoredPreferences): Promise<StorageResult<StoredPreferences>>;
 
   /**
-   * Complete deletion: remove every record, every preference and the
-   * application-owned stores themselves (`docs/DOMAIN-MODEL.md` §8).
+   * Complete deletion: clear every record and every preference, then remove
+   * the application-owned database itself. The result reports the actual
+   * database deletion outcome; it never claims success when deletion was
+   * blocked or failed.
    */
-  deleteEverything(): Promise<StorageResult<void>>;
+  deleteEverything(): Promise<StorageResult<DeleteOutcome>>;
 
   /** Release the database connection. */
   close(): void;

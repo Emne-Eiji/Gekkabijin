@@ -38,6 +38,8 @@ import {
 } from '../domain';
 import {
   DEFAULT_PREFERENCES,
+  type DeleteOutcome,
+  type ImportApply,
   type QuarantinedRecord,
   type Repository,
   type StorageError,
@@ -73,7 +75,8 @@ export interface AppStateValue {
   saveRecord: (record: DayRecord, mode: 'create' | 'update') => Promise<StorageResult<DayRecord>>;
   deleteRecord: (date: string) => Promise<StorageResult<boolean>>;
   replaceAllRecords: (records: readonly DayRecord[]) => Promise<StorageResult<number>>;
-  deleteAllData: () => Promise<StorageResult<void>>;
+  applyImport: (input: ImportApply) => Promise<StorageResult<number>>;
+  deleteAllData: () => Promise<StorageResult<DeleteOutcome>>;
   updatePreferences: (patch: Partial<StoredPreferences>) => Promise<boolean>;
   dismissReminder: (key: string) => Promise<void>;
   saveAnswer: (period: LocalDate, question: QuestionType, answer: InteractionAnswer) => Promise<void>;
@@ -305,27 +308,57 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return replaced;
   }, []);
 
-  const deleteAllData = useCallback(async (): Promise<StorageResult<void>> => {
+  const applyImport = useCallback(async (input: ImportApply): Promise<StorageResult<number>> => {
+    const repo = repoRef.current;
+    if (!repo) {
+      return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+    }
+    const applied = await repo.applyImport(input);
+    if (!applied.ok) return applied;
+    const [loaded, loadedPreferences] = await Promise.all([repo.loadAll(), repo.loadPreferences()]);
+    if (loaded.ok) setRecords(sortRecords(loaded.value));
+    if (loadedPreferences.ok) setPreferences(loadedPreferences.value);
+    return applied;
+  }, []);
+
+  const deleteAllData = useCallback(async (): Promise<StorageResult<DeleteOutcome>> => {
     const repo = repoRef.current;
     if (!repo) {
       return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
     }
     const result = await repo.deleteEverything();
-    if (result.ok) {
-      // Reopen a fresh, empty database so the app keeps working after deletion.
-      const reopened = await repo.open();
-      if (!reopened.ok) {
-        setStorageError(reopened.error);
-        setStatus('error');
-        return result;
-      }
-      setRecords([]);
-      setPreferences(DEFAULT_PREFERENCES);
-      setQuarantined(reopened.value.quarantined);
-      const today = localTodayOf(new Date());
-      setSelectedDateState(today);
-      setCalendarMonth(monthOf(today));
+    if (!result.ok) return result;
+
+    const outcome = result.value;
+    setRecords([]);
+    setPreferences(DEFAULT_PREFERENCES);
+    setQuarantined([]);
+
+    if (outcome.databaseDeletion === 'blocked') {
+      // The stores are cleared in this tab, but another connection blocks
+      // removing the database. Do not loop on reopen: tell the user plainly
+      // and offer a retry after closing other Gekkabijin windows.
+      setStorageError({
+        code: 'STORAGE_BLOCKED',
+        message:
+          'Your journal records and preferences were cleared, but another Gekkabijin window kept the database open, so the database itself could not be removed. Close other Gekkabijin windows, then choose Try again.',
+      });
+      setStatus('error');
+      return result;
     }
+
+    // Reopen (a fresh empty database after successful removal, or the cleared
+    // database after a failed removal) so the app stays usable.
+    const reopened = await repo.open();
+    if (!reopened.ok) {
+      setStorageError(reopened.error);
+      setStatus('error');
+      return result;
+    }
+    setQuarantined(reopened.value.quarantined);
+    const today = localTodayOf(new Date());
+    setSelectedDateState(today);
+    setCalendarMonth(monthOf(today));
     return result;
   }, []);
 
@@ -416,6 +449,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       saveRecord,
       deleteRecord,
       replaceAllRecords,
+      applyImport,
       deleteAllData,
       updatePreferences,
       dismissReminder,
@@ -449,6 +483,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       saveRecord,
       deleteRecord,
       replaceAllRecords,
+      applyImport,
       deleteAllData,
       updatePreferences,
       dismissReminder,

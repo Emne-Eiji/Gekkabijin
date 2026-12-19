@@ -1,5 +1,5 @@
 /**
- * Gekkabijin — IndexedDB schema and migrations (Stage C, WO-03).
+ * Gekkabijin — IndexedDB schema and migrations (Stage C, WO-03 / WO-03A).
  *
  * The database stores only user-owned data: the day records (`records`,
  * keyed by the local calendar date) and the single preferences row
@@ -17,7 +17,7 @@
 export const DATABASE_NAME = 'gekkabijin';
 
 /** The schema version this build understands. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Object store holding the day records, keyed by `date`. */
 export const RECORDS_STORE = 'records';
@@ -45,6 +45,35 @@ export const MIGRATIONS: ReadonlyMap<number, Migration> = new Map<number, Migrat
       if (!db.objectStoreNames.contains(PREFERENCES_STORE)) {
         db.createObjectStore(PREFERENCES_STORE, { keyPath: 'key' });
       }
+    },
+  ],
+  [
+    2,
+    (_db, transaction) => {
+      if (!transaction) {
+        throw new Error('Migration 2 requires an active upgrade transaction.');
+      }
+      // Schema version 2 adds `onboardingAcknowledged` to the preferences
+      // row. Existing rows keep their values and receive `false` (the first
+      // WO-03A launch shows the first-use notice once). A malformed row is
+      // left exactly as it is so the repository reports it as corrupt; it is
+      // never silently repaired into different meaning.
+      const store = transaction.objectStore(PREFERENCES_STORE);
+      const request = store.get(PREFERENCES_KEY);
+      request.onsuccess = () => {
+        const row = request.result as { key?: unknown; value?: unknown } | undefined;
+        if (!row || typeof row !== 'object' || row.value === null || typeof row.value !== 'object') return;
+        const value = row.value as Record<string, unknown>;
+        if (typeof value.onboardingAcknowledged === 'boolean') return;
+        store.put({ key: PREFERENCES_KEY, value: { ...value, onboardingAcknowledged: false } });
+      };
+      request.onerror = () => {
+        try {
+          transaction.abort();
+        } catch {
+          // The transaction may already be inactive; the upgrade fails.
+        }
+      };
     },
   ],
 ]);

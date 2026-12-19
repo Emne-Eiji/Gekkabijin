@@ -26,6 +26,10 @@ import {
 } from '../domain';
 import {
   DEFAULT_PREFERENCES,
+  normalizePreferences,
+  type DatabaseDeletionOutcome,
+  type DeleteOutcome,
+  type ImportApply,
   type QuarantinedRecord,
   type Repository,
   type RepositoryInfo,
@@ -33,7 +37,6 @@ import {
   type StorageErrorCode,
   type StorageResult,
   type StoredPreferences,
-  type ThemePreference,
 } from './contract';
 import {
   DATABASE_NAME,
@@ -106,18 +109,6 @@ function readContext(date: unknown, today: LocalDate) {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-const THEMES: readonly ThemePreference[] = ['light', 'dark', 'system'];
-
-/** Structural check of a stored preferences row. */
-function isStoredPreferences(value: unknown): value is StoredPreferences {
-  if (!isObject(value)) return false;
-  if (!THEMES.includes(value.theme as ThemePreference)) return false;
-  if (typeof value.showEstimates !== 'boolean') return false;
-  if (!isObject(value.answers) || !isObject(value.presentations)) return false;
-  if (!Array.isArray(value.reminderDismissals)) return false;
-  return value.reminderDismissals.every((key) => typeof key === 'string');
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -423,6 +414,65 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     }
   }
 
+  async function applyImport(input: ImportApply): Promise<StorageResult<number>> {
+    const closed = requireOpen<number>();
+    if (closed) return closed;
+    if (input.mode !== 'merge' && input.mode !== 'replace') {
+      return fail('VALIDATION_FAILED', 'The import mode is not valid.');
+    }
+    const now = today();
+    const stamp = clock().toISOString();
+
+    let preferences: StoredPreferences | null = null;
+    if (input.preferences !== undefined && input.preferences !== null) {
+      preferences = normalizePreferences(input.preferences);
+      if (preferences === null) {
+        return fail('VALIDATION_FAILED', 'The imported preferences are not in the expected shape.');
+      }
+    }
+
+    const seen = new Set<string>();
+    const stamped: DayRecord[] = [];
+    for (const record of input.records) {
+      const validated = validateDayRecord(record, { today: now });
+      if (!validated.ok) {
+        return fail('VALIDATION_FAILED', validated.error.message, validated.error);
+      }
+      const date = validated.value.date;
+      if (seen.has(date)) {
+        return fail('DUPLICATE_DATE', `The import contains more than one record for ${date}.`);
+      }
+      seen.add(date);
+      stamped.push({ ...validated.value, updatedAt: stamp });
+    }
+
+    try {
+      const tx = db!.transaction([RECORDS_STORE, PREFERENCES_STORE], 'readwrite');
+      const recordsStore = tx.objectStore(RECORDS_STORE);
+      try {
+        if (input.mode === 'replace') recordsStore.clear();
+        for (const record of stamped) {
+          recordsStore.put(record);
+        }
+        if (preferences !== null) {
+          const row: PreferencesRow = { key: PREFERENCES_KEY, value: preferences };
+          tx.objectStore(PREFERENCES_STORE).put(row);
+        }
+      } catch (cause) {
+        try {
+          tx.abort();
+        } catch {
+          // The transaction already aborted on the failed request.
+        }
+        return { ok: false, error: writeFailure(cause) };
+      }
+      await transactionDone(tx);
+      return ok(stamped.length);
+    } catch (cause) {
+      return { ok: false, error: writeFailure(cause) };
+    }
+  }
+
   async function loadPreferences(): Promise<StorageResult<StoredPreferences>> {
     const closed = requireOpen<StoredPreferences>();
     if (closed) return closed;
@@ -433,13 +483,14 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
         | undefined;
       await transactionDone(tx);
       if (row === undefined) return ok(DEFAULT_PREFERENCES);
-      if (!isStoredPreferences(row.value)) {
+      const normalized = normalizePreferences(row.value);
+      if (normalized === null) {
         return fail(
           'STORAGE_CORRUPT',
           'The stored preferences failed validation. They were not changed or deleted.',
         );
       }
-      return ok(row.value);
+      return ok(normalized);
     } catch (cause) {
       return fail('STORAGE_READ_FAILED', 'The preferences could not be read from this device.', cause);
     }
@@ -448,22 +499,23 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
   async function savePreferences(preferences: StoredPreferences): Promise<StorageResult<StoredPreferences>> {
     const closed = requireOpen<StoredPreferences>();
     if (closed) return closed;
-    if (!isStoredPreferences(preferences)) {
+    const normalized = normalizePreferences(preferences);
+    if (normalized === null) {
       return fail('VALIDATION_FAILED', 'The preferences are not in the expected shape.');
     }
     try {
       const tx = db!.transaction(PREFERENCES_STORE, 'readwrite');
-      const row: PreferencesRow = { key: PREFERENCES_KEY, value: preferences };
+      const row: PreferencesRow = { key: PREFERENCES_KEY, value: normalized };
       await requestResult(tx.objectStore(PREFERENCES_STORE).put(row));
       await transactionDone(tx);
-      return ok(preferences);
+      return ok(normalized);
     } catch (cause) {
       return { ok: false, error: writeFailure(cause) };
     }
   }
 
-  async function deleteEverything(): Promise<StorageResult<void>> {
-    const closed = requireOpen<void>();
+  async function deleteEverything(): Promise<StorageResult<DeleteOutcome>> {
+    const closed = requireOpen<DeleteOutcome>();
     if (closed) return closed;
     const active = db!;
     try {
@@ -472,24 +524,40 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
       tx.objectStore(PREFERENCES_STORE).clear();
       await transactionDone(tx);
     } catch (cause) {
-      return { ok: false, error: writeFailure(cause) };
+      return {
+        ok: false,
+        error: {
+          code: 'STORAGE_WRITE_FAILED',
+          message: 'The journal data could not be deleted. Nothing was changed on this device.',
+          cause,
+        },
+      };
     }
     quarantine = [];
     closeDatabase();
-    if (!factory) return ok(undefined);
-    // Remove the application-owned database itself. If another tab still holds
-    // a connection the delete waits; the stores are already empty.
-    await new Promise<void>((resolve) => {
+    if (!factory) {
+      return ok({ recordsCleared: true, preferencesCleared: true, databaseDeletion: 'failed' });
+    }
+    // Remove the application-owned database itself. The stores are already
+    // cleared; the result reports honestly whether the database was removed,
+    // blocked by another connection, or could not be removed.
+    const databaseDeletion = await new Promise<DatabaseDeletionOutcome>((resolve) => {
+      let settled = false;
+      const settle = (outcome: DatabaseDeletionOutcome) => {
+        if (settled) return;
+        settled = true;
+        resolve(outcome);
+      };
       try {
         const request = factory.deleteDatabase(name);
-        request.onsuccess = () => resolve();
-        request.onerror = () => resolve();
-        request.onblocked = () => resolve();
+        request.onsuccess = () => settle('deleted');
+        request.onerror = () => settle('failed');
+        request.onblocked = () => settle('blocked');
       } catch {
-        resolve();
+        settle('failed');
       }
     });
-    return ok(undefined);
+    return ok({ recordsCleared: true, preferencesCleared: true, databaseDeletion });
   }
 
   function close(): void {
@@ -503,6 +571,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     putRecord,
     deleteRecord,
     replaceAll,
+    applyImport,
     loadPreferences,
     savePreferences,
     deleteEverything,
