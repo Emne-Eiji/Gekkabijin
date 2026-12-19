@@ -54,7 +54,13 @@ export type StorageErrorCode =
   /** A write transaction failed or was aborted. */
   | 'STORAGE_WRITE_FAILED'
   /** A migration could not complete; the previous state was restored. */
-  | 'STORAGE_MIGRATION_FAILED';
+  | 'STORAGE_MIGRATION_FAILED'
+  /** The candidate record failed domain validation at the persistence boundary. */
+  | 'VALIDATION_FAILED'
+  /** A create targeted a date that already has a record (D-04). */
+  | 'DUPLICATE_DATE'
+  /** An update targeted a date that has no record. */
+  | 'RECORD_NOT_FOUND';
 
 /** A typed, actionable storage failure. */
 export interface StorageError {

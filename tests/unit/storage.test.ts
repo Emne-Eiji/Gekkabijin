@@ -1,0 +1,380 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { IDBFactory, IDBObjectStore as FakeIDBObjectStore } from 'fake-indexeddb';
+import type { DayRecord } from '../../src/domain';
+import type { Repository, StoredPreferences } from '../../src/storage/contract';
+import { DEFAULT_PREFERENCES } from '../../src/storage/contract';
+import { createIndexedDbRepository } from '../../src/storage/indexedDbRepository';
+import {
+  DATABASE_NAME,
+  PREFERENCES_KEY,
+  PREFERENCES_STORE,
+  RECORDS_STORE,
+  SCHEMA_VERSION,
+  runMigrations,
+} from '../../src/storage/schema';
+
+const LOCAL_NOON = new Date(2026, 11, 19, 12, 0, 0);
+
+function record(date: string, extra: Partial<DayRecord> = {}): DayRecord {
+  return { date, ...extra } as DayRecord;
+}
+
+async function freshRepository(
+  options: { factory?: IDBFactory; name?: string; clock?: () => Date } = {},
+): Promise<{ repo: Repository; factory: IDBFactory; name: string }> {
+  const factory = options.factory ?? new IDBFactory();
+  const name = options.name ?? `gekkabijin-test-${Math.random().toString(36).slice(2)}`;
+  const repo = createIndexedDbRepository({
+    factory,
+    name,
+    clock: options.clock ?? (() => LOCAL_NOON),
+  });
+  const opened = await repo.open();
+  expect(opened.ok).toBe(true);
+  return { repo, factory, name };
+}
+
+function rawOpen(factory: IDBFactory, name: string, version?: number): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = factory.open(name, version);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(RECORDS_STORE)) db.createObjectStore(RECORDS_STORE, { keyPath: 'date' });
+      if (!db.objectStoreNames.contains(PREFERENCES_STORE)) {
+        db.createObjectStore(PREFERENCES_STORE, { keyPath: 'key' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function rawPut(db: IDBDatabase, storeName: string, value: unknown): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).put(value);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('IndexedDB repository — schema and lifecycle', () => {
+  it('opens a fresh database at the current schema version with an empty store', async () => {
+    const { repo } = await freshRepository();
+    const reopened = await repo.open();
+    expect(reopened.ok).toBe(true);
+    if (reopened.ok) {
+      expect(reopened.value.version).toBe(SCHEMA_VERSION);
+      expect(reopened.value.recordCount).toBe(0);
+      expect(reopened.value.quarantined).toEqual([]);
+    }
+    repo.close();
+  });
+
+  it('applies the migration steps from version 0 to version 1', async () => {
+    const factory = new IDBFactory();
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = factory.open('migration-test', 1);
+      request.onupgradeneeded = (event) => {
+        try {
+          runMigrations(request.result, event.oldVersion, event.newVersion ?? 1, request.transaction);
+        } catch (error) {
+          reject(error);
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    expect(Array.from(db.objectStoreNames).sort()).toEqual([PREFERENCES_STORE, RECORDS_STORE].sort());
+    db.close();
+  });
+
+  it('reports an unknown migration step instead of skipping it', () => {
+    const fakeDb = { objectStoreNames: { contains: () => false } } as unknown as IDBDatabase;
+    expect(() => runMigrations(fakeDb, 1, 3, null)).toThrow(/schema version 2/);
+  });
+
+  it('does not downgrade a database written by a newer schema version', async () => {
+    const factory = new IDBFactory();
+    const name = 'newer-schema';
+    const raw = await rawOpen(factory, name, SCHEMA_VERSION + 5);
+    raw.close();
+    const repo = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const result = await repo.open();
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('STORAGE_VERSION_TOO_NEW');
+    // The newer database is untouched.
+    const check = await rawOpen(factory, name);
+    expect(check.version).toBe(SCHEMA_VERSION + 5);
+    check.close();
+  });
+
+  it('reports unavailable storage when no IndexedDB factory exists', async () => {
+    const repo = createIndexedDbRepository({ factory: null });
+    const result = await repo.open();
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('STORAGE_UNAVAILABLE');
+  });
+
+  it('uses the default database name', () => {
+    expect(DATABASE_NAME).toBe('gekkabijin');
+  });
+});
+
+describe('IndexedDB repository — records', () => {
+  it('creates a record, stamps updatedAt and loads it back ordered by date', async () => {
+    const { repo } = await freshRepository();
+    const created = await repo.putRecord(record('2026-12-02', { bleeding: { classification: 'menstrual' } }), 'create');
+    expect(created.ok).toBe(true);
+    if (created.ok) {
+      expect(created.value.updatedAt).toBe(LOCAL_NOON.toISOString());
+      expect(created.value.bleeding).toEqual({ classification: 'menstrual' });
+    }
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'first' } }), 'create');
+    const all = await repo.loadAll();
+    expect(all.ok).toBe(true);
+    if (all.ok) expect(all.value.map((item) => item.date)).toEqual(['2026-12-01', '2026-12-02']);
+    repo.close();
+  });
+
+  it('rejects a create on an existing date without changing the stored record (D-04)', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'original' } }), 'create');
+    const duplicate = await repo.putRecord(record('2026-12-01', { journal: { notes: 'replacement' } }), 'create');
+    expect(duplicate.ok).toBe(false);
+    if (!duplicate.ok) expect(duplicate.error.code).toBe('DUPLICATE_DATE');
+    const stored = await repo.getRecord('2026-12-01');
+    expect(stored.ok && stored.value?.journal?.notes).toBe('original');
+    repo.close();
+  });
+
+  it('requires an existing record for update and restamps updatedAt', async () => {
+    const factory = new IDBFactory();
+    let now = LOCAL_NOON;
+    const { repo } = await freshRepository({ factory, clock: () => now });
+    const missing = await repo.putRecord(record('2026-12-05'), 'update');
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error.code).toBe('RECORD_NOT_FOUND');
+
+    await repo.putRecord(record('2026-12-05', { journal: { notes: 'v1' } }), 'create');
+    now = new Date(2026, 11, 19, 13, 0, 0);
+    const updated = await repo.putRecord(record('2026-12-05', { journal: { notes: 'v2' } }), 'update');
+    expect(updated.ok).toBe(true);
+    if (updated.ok) expect(updated.value.updatedAt).toBe(now.toISOString());
+    const stored = await repo.getRecord('2026-12-05');
+    expect(stored.ok && stored.value?.journal?.notes).toBe('v2');
+    repo.close();
+  });
+
+  it('rejects invalid records at the persistence boundary and leaves the store unchanged', async () => {
+    const { repo } = await freshRepository();
+    const badClassification = await repo.putRecord(
+      record('2026-12-01', { bleeding: { classification: 'maybe' } as never }),
+      'create',
+    );
+    expect(badClassification.ok).toBe(false);
+    if (!badClassification.ok) expect(badClassification.error.code).toBe('VALIDATION_FAILED');
+
+    const future = await repo.putRecord(record('2026-12-25'), 'create');
+    expect(future.ok).toBe(false);
+    if (!future.ok) expect(future.error.code).toBe('VALIDATION_FAILED');
+
+    const precision = await repo.putRecord(
+      record('2026-12-02', { menstrualStart: true, menstrualStartApprox: true }),
+      'create',
+    );
+    expect(precision.ok).toBe(false);
+
+    const all = await repo.loadAll();
+    expect(all.ok && all.value).toEqual([]);
+    repo.close();
+  });
+
+  it('deletes a record and reports whether one existed', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-12-01'), 'create');
+    const first = await repo.deleteRecord('2026-12-01');
+    expect(first.ok && first.value).toBe(true);
+    const second = await repo.deleteRecord('2026-12-01');
+    expect(second.ok && second.value).toBe(false);
+    const missing = await repo.getRecord('2026-12-01');
+    expect(missing.ok && missing.value).toBeNull();
+    repo.close();
+  });
+
+  it('persists records across a close and reopen (simulated reload)', async () => {
+    const factory = new IDBFactory();
+    const name = 'persistence-reopen';
+    const first = await freshRepository({ factory, name });
+    await first.repo.putRecord(record('2026-12-03', { bleeding: { classification: 'unclassified', flow: 'light' } }), 'create');
+    first.repo.close();
+
+    const second = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const opened = await second.open();
+    expect(opened.ok).toBe(true);
+    if (opened.ok) expect(opened.value.recordCount).toBe(1);
+    const all = await second.loadAll();
+    expect(all.ok && all.value[0]?.bleeding).toEqual({ classification: 'unclassified', flow: 'light' });
+    second.close();
+  });
+});
+
+describe('IndexedDB repository — atomic replacement and failure paths', () => {
+  it('replaces the whole record set in one transaction', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-11-01'), 'create');
+    const result = await repo.replaceAll([
+      record('2026-12-02', { journal: { notes: 'b' } }),
+      record('2026-12-01', { journal: { notes: 'a' } }),
+    ]);
+    expect(result.ok && result.value).toBe(2);
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-01', '2026-12-02']);
+    repo.close();
+  });
+
+  it('leaves the previous set untouched when any replacement record is invalid or duplicated', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-11-01', { journal: { notes: 'keep' } }), 'create');
+
+    const invalid = await repo.replaceAll([record('2026-12-01'), record('2026-12-02', { bleeding: { classification: 'nope' } as never })]);
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) expect(invalid.error.code).toBe('VALIDATION_FAILED');
+
+    const duplicate = await repo.replaceAll([record('2026-12-01'), record('2026-12-01')]);
+    expect(duplicate.ok).toBe(false);
+    if (!duplicate.ok) expect(duplicate.error.code).toBe('DUPLICATE_DATE');
+
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-11-01']);
+    const kept = await repo.getRecord('2026-11-01');
+    expect(kept.ok && kept.value?.journal?.notes).toBe('keep');
+    repo.close();
+  });
+
+  it('rolls back a replacement when a write fails inside the transaction (quota)', async () => {
+    const { repo } = await freshRepository();
+    await repo.putRecord(record('2026-11-01', { journal: { notes: 'keep' } }), 'create');
+
+    const original = FakeIDBObjectStore.prototype.put;
+    let calls = 0;
+    vi.spyOn(FakeIDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+      calls += 1;
+      if (calls === 2) {
+        throw Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' });
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (original as any).apply(this, args);
+    } as typeof IDBObjectStore.prototype.put);
+
+    const result = await repo.replaceAll([record('2026-12-01'), record('2026-12-02')]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('STORAGE_QUOTA');
+
+    vi.restoreAllMocks();
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-11-01']);
+    repo.close();
+  });
+});
+
+describe('IndexedDB repository — quarantine and preferences', () => {
+  it('quarantines a malformed stored record, reports it and excludes it from trusted reads', async () => {
+    const factory = new IDBFactory();
+    const name = 'quarantine';
+    const raw = await rawOpen(factory, name, SCHEMA_VERSION);
+    await rawPut(raw, RECORDS_STORE, { date: '2026-12-01', bleeding: { classification: 'not-a-state' } });
+    await rawPut(raw, RECORDS_STORE, { date: '2026-12-02', journal: { notes: 'valid' } });
+    raw.close();
+
+    const repo = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const opened = await repo.open();
+    expect(opened.ok).toBe(true);
+    if (opened.ok) {
+      expect(opened.value.recordCount).toBe(1);
+      expect(opened.value.quarantined).toHaveLength(1);
+      expect(opened.value.quarantined[0]?.date).toBe('2026-12-01');
+    }
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-02']);
+
+    const corrupt = await repo.getRecord('2026-12-01');
+    expect(corrupt.ok).toBe(false);
+    if (!corrupt.ok) expect(corrupt.error.code).toBe('STORAGE_CORRUPT');
+
+    // The quarantined record is kept in place, not deleted or repaired.
+    const check = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    await check.open();
+    const rawCheck = await rawOpen(factory, name);
+    const rawValue = await new Promise<unknown>((resolve, reject) => {
+      const tx = rawCheck.transaction(RECORDS_STORE, 'readonly');
+      const get = tx.objectStore(RECORDS_STORE).get('2026-12-01');
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    expect(rawValue).toEqual({ date: '2026-12-01', bleeding: { classification: 'not-a-state' } });
+    rawCheck.close();
+    check.close();
+    repo.close();
+  });
+
+  it('returns defaults for an empty preference store and round-trips saved preferences', async () => {
+    const factory = new IDBFactory();
+    const name = 'preferences';
+    const first = await freshRepository({ factory, name });
+    const defaults = await first.repo.loadPreferences();
+    expect(defaults.ok && defaults.value).toEqual(DEFAULT_PREFERENCES);
+
+    const stored: StoredPreferences = {
+      ...DEFAULT_PREFERENCES,
+      theme: 'dark',
+      showEstimates: false,
+      reminderDismissals: ['open:2026-12-01'],
+    };
+    const saved = await first.repo.savePreferences(stored);
+    expect(saved.ok).toBe(true);
+    first.repo.close();
+
+    const second = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    await second.open();
+    const loaded = await second.loadPreferences();
+    expect(loaded.ok && loaded.value).toEqual(stored);
+    second.close();
+  });
+
+  it('reports malformed stored preferences as corrupt instead of trusting them', async () => {
+    const factory = new IDBFactory();
+    const name = 'bad-preferences';
+    const raw = await rawOpen(factory, name, SCHEMA_VERSION);
+    await rawPut(raw, PREFERENCES_STORE, { key: PREFERENCES_KEY, value: { theme: 'neon' } });
+    raw.close();
+    const repo = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    await repo.open();
+    const loaded = await repo.loadPreferences();
+    expect(loaded.ok).toBe(false);
+    if (!loaded.ok) expect(loaded.error.code).toBe('STORAGE_CORRUPT');
+    repo.close();
+  });
+
+  it('deletes all records, preferences and the database itself', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-all';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01'), 'create');
+    await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'light' });
+
+    const deleted = await repo.deleteEverything();
+    expect(deleted.ok).toBe(true);
+
+    const reopened = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const opened = await reopened.open();
+    expect(opened.ok && opened.value.recordCount).toBe(0);
+    const prefs = await reopened.loadPreferences();
+    expect(prefs.ok && prefs.value).toEqual(DEFAULT_PREFERENCES);
+    reopened.close();
+  });
+});
