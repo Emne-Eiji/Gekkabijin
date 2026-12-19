@@ -6,6 +6,7 @@ import { AppearancePanel } from './AppearancePanel';
 import { PrivacyPanel } from './PrivacyPanel';
 import { DataManagementPanel } from './DataManagementPanel';
 import { CereusMark } from '../../components/botanical/CereusMark';
+import { GENERAL_DISCLOSURE } from '../../content/disclosures';
 
 export function SettingsScreen() {
   const { preferences, updatePreferences, quarantined } = useAppState();
@@ -64,8 +65,9 @@ export function SettingsScreen() {
               <p className="muted-copy">The Beauty Under the Moon — A private cycle journal.</p>
             </div>
           </div>
+          <p className="muted-copy about-disclosure">{GENERAL_DISCLOSURE}</p>
           <dl className="detail-list">
-            <div><dt>Version</dt><dd>WO-03 local-first journal</dd></div>
+            <div><dt>Version</dt><dd>WO-03A local-first journal</dd></div>
             <div><dt>Storage</dt><dd>IndexedDB in this browser on this device</dd></div>
             <div><dt>Encryption</dt><dd>Browser storage is not automatically encrypted</dd></div>
             <div><dt>Visual inspiration</dt><dd>Night-blooming cereus and refined kimono textile aesthetics. The moon is a visual metaphor only.</dd></div>

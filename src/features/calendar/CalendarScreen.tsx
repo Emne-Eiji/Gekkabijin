@@ -7,6 +7,7 @@ import { DateDetailPanel } from './DateDetailPanel';
 import { ChevronIcon, DropIcon, EstimateIcon, JournalIcon } from '../../components/ui/Icons';
 import { formatMonthYear } from '../../lib/dateUtils';
 import { MARKERS } from '../../data/calendarStates';
+import { FORECAST_DISCLOSURE } from '../../content/disclosures';
 
 export function CalendarScreen() {
   const { calendarMonth, setCalendarMonth, todayISO } = useAppState();
@@ -66,6 +67,7 @@ export function CalendarScreen() {
               <DropIcon /> Approximate boundary
             </li>
           </ul>
+          <p className="field-hint">{FORECAST_DISCLOSURE}</p>
           <p className="field-hint">Marker shapes and labels are a provisional treatment pending owner approval (O-06).</p>
         </Card>
 

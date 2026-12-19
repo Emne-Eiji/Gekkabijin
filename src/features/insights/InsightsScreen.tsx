@@ -9,15 +9,19 @@ import { EstimateIcon, JournalIcon } from '../../components/ui/Icons';
 import { CycleComparisonChart } from './CycleComparisonChart';
 import { SymptomPatternList } from './SymptomPatternList';
 import { getIntervalSummary, getSymptomCounts, hasSufficientHistory } from '../../data/selectors';
-import { formatShortDate } from '../../lib/dateUtils';
+import { formatRange, formatShortDate } from '../../lib/dateUtils';
+import { FORECAST_DISCLOSURE, GENERAL_DISCLOSURE } from '../../content/disclosures';
 
 export function InsightsScreen() {
-  const { records, view, openLog, todayISO } = useAppState();
+  const { records, view, openLog, todayISO, preferences } = useAppState();
 
   const intervalSummary = useMemo(() => getIntervalSummary(view), [view]);
   const symptomCounts = useMemo(() => getSymptomCounts(records), [records]);
   const durations = view.durationStatistics;
   const sufficient = hasSufficientHistory(view);
+  const estimate = view.estimate;
+  const showForecast =
+    estimate.status === 'estimate' && view.windowStatus !== 'expired' && preferences.showEstimates;
 
   const bars = useMemo(() => {
     const aligned = view.eligibleStarts.length === view.intervals.length + 1;
@@ -26,6 +30,34 @@ export function InsightsScreen() {
       label: aligned ? formatShortDate(view.eligibleStarts[index]) : `#${index + 1}`,
     }));
   }, [view.intervals, view.eligibleStarts]);
+
+  const forecastCard = (
+    <Card padding="lg" className="insights-forecast" id="forecast">
+      <div className="card-heading">
+        <EstimateIcon />
+        <h2>Next period forecast</h2>
+      </div>
+      {showForecast && estimate.status === 'estimate' ? (
+        <>
+          <p className="stat-display numeric">{formatRange(estimate.windowStart, estimate.windowEnd)}</p>
+          <StatusBadge tone="predicted" icon={<EstimateIcon />}>Estimate only</StatusBadge>
+          <p className="muted-copy">
+            Calculated from your {estimate.basedOn} most recent eligible recorded interval
+            {estimate.basedOn === 1 ? '' : 's'}. The range reflects the variation in those intervals.
+          </p>
+        </>
+      ) : (
+        <p className="muted-copy">
+          {estimate.status !== 'estimate'
+            ? 'Not enough recorded history yet. A forecast appears after at least three eligible recorded cycle intervals.'
+            : !preferences.showEstimates
+              ? 'Forecasts are turned off in Settings.'
+              : 'The last forecast window has passed. A new forecast appears after your next recorded period start.'}
+        </p>
+      )}
+      <p className="field-hint">{FORECAST_DISCLOSURE}</p>
+    </Card>
+  );
 
   if (!sufficient) {
     return (
@@ -42,6 +74,14 @@ export function InsightsScreen() {
             action={<Button onClick={() => openLog(todayISO, 'insights')}>Add a record</Button>}
           />
         </Card>
+        {forecastCard}
+        <Card tone="sunken" className="insights-note">
+          <div className="card-heading">
+            <JournalIcon />
+            <h2>How to read this</h2>
+          </div>
+          <p className="muted-copy">{GENERAL_DISCLOSURE}</p>
+        </Card>
       </section>
     );
   }
@@ -53,6 +93,8 @@ export function InsightsScreen() {
         title="Insights"
         subtitle="Summaries from your recorded history. Estimates are labeled separately and are not medical conclusions."
       />
+
+      {forecastCard}
 
       <div className="insight-stats">
         <Card>
@@ -75,7 +117,7 @@ export function InsightsScreen() {
             {intervalSummary.count > 0 ? `${intervalSummary.minDays}–${intervalSummary.maxDays}` : '—'}
             <span className="stat-unit"> days</span>
           </p>
-          <p className="muted-copy">Variation is common and does not by itself mean something is wrong.</p>
+          <p className="muted-copy">Shortest and longest start-to-start intervals in your recorded history.</p>
         </Card>
         <Card>
           <p className="stat-label">Period duration (completed periods)</p>
@@ -125,11 +167,10 @@ export function InsightsScreen() {
           <EstimateIcon />
           <h2>How to read this</h2>
         </div>
+        <p className="muted-copy">{GENERAL_DISCLOSURE}</p>
         <p className="muted-copy">
-          These summaries describe only what you have recorded. They do not diagnose conditions, recommend
-          treatment, detect pregnancy, or guarantee ovulation or fertility. Approximate dates are never used in
-          these calculations. If something feels concerning to you, a qualified health professional can help
-          interpret it in context.
+          These summaries describe only what you have recorded. Approximate dates are never used in these
+          calculations. For questions about your health, speak with a qualified healthcare professional.
         </p>
       </Card>
     </section>

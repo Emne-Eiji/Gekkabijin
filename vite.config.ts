@@ -40,8 +40,9 @@ function appShellServiceWorker(): Plugin {
       const hash = createHash('sha256');
       for (const file of files.sort()) {
         hash.update(relative(outDir, file).split(sep).join('/'));
-        hash.update(String(statSync(file).size));
+        hash.update(readFileSync(file));
       }
+      hash.update(source);
       const version = hash.digest('hex').slice(0, 12);
       source = source
         .replace("'__BUILD_VERSION__'", JSON.stringify(version))

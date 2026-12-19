@@ -106,9 +106,10 @@ export function DateDetailPanel() {
         />
       )}
 
-      {isEstimate && record && (
+      {isEstimate && (
         <p className="field-hint">
-          This day also falls in the current estimate window. The estimate is separate from your record.
+          This day falls in the current estimate window. It is a mathematical forecast from your recorded history,
+          not a record, medical advice or a clinical prediction. The estimate is separate from your record.
         </p>
       )}
 

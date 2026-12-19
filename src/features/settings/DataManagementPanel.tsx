@@ -1,25 +1,49 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useAppState } from '../../app/AppState';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import {
   buildExportFile,
   exportFileName,
   parseImportFile,
+  planImport,
   serializeExportFile,
+  type ConflictResolution,
+  type ImportMode,
   type ImportPreview,
+  type RejectedRecord,
 } from '../../data/transfer';
-import type { RejectedRecord } from '../../data/transfer';
+
+const MODE_OPTIONS = [
+  { value: 'merge', label: 'Merge (default)' },
+  { value: 'replace', label: 'Replace all records' },
+] as const;
+
+function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return count === 1 ? singular : pluralForm;
+}
+
+function dateList(dates: readonly string[], limit = 24): string {
+  if (dates.length <= limit) return dates.join(', ');
+  return `${dates.slice(0, limit).join(', ')} and ${dates.length - limit} more`;
+}
 
 export function DataManagementPanel() {
-  const { records, preferences, todayISO, deleteAllData } = useAppState();
+  const { records, preferences, todayISO, applyImport, deleteAllData } = useAppState();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importMode, setImportMode] = useState<ImportMode>('merge');
+  const [resolutions, setResolutions] = useState<Record<string, ConflictResolution>>({});
+  const [restorePreferences, setRestorePreferences] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteStatus, setDeleteStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +70,12 @@ export function DataManagementPanel() {
 
   const handleFile = async (file: File | null) => {
     setImportError(null);
+    setImportStatus(null);
     setImportPreview(null);
     setImportFileName(file?.name ?? null);
+    setImportMode('merge');
+    setResolutions({});
+    setRestorePreferences(true);
     if (!file) return;
     try {
       const text = await file.text();
@@ -62,6 +90,65 @@ export function DataManagementPanel() {
     }
   };
 
+  const plan = useMemo(
+    () =>
+      importPreview
+        ? planImport(records, importPreview.records, importMode, resolutions)
+        : null,
+    [importPreview, records, importMode, resolutions],
+  );
+
+  const setResolution = (date: string, value: ConflictResolution) => {
+    setResolutions((previous) => ({ ...previous, [date]: value }));
+    setImportStatus(null);
+  };
+
+  const rejected: readonly RejectedRecord[] = importPreview?.rejected ?? [];
+  const preferencesInFile = importPreview?.preferences ?? null;
+  const prefsToRestore = restorePreferences ? preferencesInFile : null;
+
+  const canApply = (() => {
+    if (!importPreview || !plan || importing) return false;
+    if (rejected.length > 0) return false;
+    if (importMode === 'replace') return true;
+    return plan.toWrite.length > 0 || prefsToRestore !== null;
+  })();
+
+  const performApply = async () => {
+    if (!importPreview || !plan) return;
+    setImporting(true);
+    setImportError(null);
+    setImportStatus(null);
+    const result = await applyImport({
+      mode: importMode,
+      records: plan.toWrite,
+      preferences: prefsToRestore,
+    });
+    setImporting(false);
+    setConfirmReplace(false);
+    if (!result.ok) {
+      setImportError(result.error.message);
+      return;
+    }
+    if (importMode === 'replace') {
+      setImportStatus(
+        `Replacement complete: ${result.value} ${plural(result.value, 'record')} now in the journal.`,
+      );
+    } else if (result.value > 0) {
+      setImportStatus(
+        `Merge complete: ${result.value} ${plural(result.value, 'record')} added or updated. Existing records were not changed unless you chose to use the imported record.`,
+      );
+    } else {
+      setImportStatus('Merge complete: no records were changed.');
+    }
+    setImportPreview(null);
+    setImportFileName(null);
+    setResolutions({});
+    setImportMode('merge');
+    setRestorePreferences(true);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleDeleteAll = async () => {
     setError(null);
     setDeleteStatus(null);
@@ -74,10 +161,20 @@ export function DataManagementPanel() {
     setExportStatus(null);
     setImportPreview(null);
     setImportFileName(null);
-    setDeleteStatus('All local journal data was deleted from this browser.');
+    setImportMode('merge');
+    setResolutions({});
+    if (result.value.databaseDeletion === 'deleted') {
+      setDeleteStatus('All local journal records, preferences and the local database were deleted from this browser.');
+    } else if (result.value.databaseDeletion === 'failed') {
+      setDeleteStatus(
+        'Journal records and preferences were cleared, but the local database itself could not be removed. Clear this site’s data in your browser settings to remove it completely.',
+      );
+    } else {
+      setDeleteStatus(
+        'Journal records and preferences were cleared. The database itself could not be removed because another Gekkabijin window is open. Close other Gekkabijin windows and choose Delete all data again.',
+      );
+    }
   };
-
-  const rejected: readonly RejectedRecord[] = importPreview?.rejected ?? [];
 
   return (
     <Card padding="lg" id="data">
@@ -110,8 +207,8 @@ export function DataManagementPanel() {
           <div>
             <p className="data-action__title">Import local data</p>
             <p className="data-action__copy">
-              Read a Gekkabijin backup file. The whole file is checked before anything is written; valid
-              records and rejected records are listed before you decide.
+              Read a Gekkabijin backup file. The whole file is checked before anything is written. Merge is the
+              default: existing records stay unless you explicitly choose to use an imported record.
             </p>
           </div>
           <div className="data-action__control">
@@ -131,17 +228,19 @@ export function DataManagementPanel() {
         </div>
 
         {importError && <p role="alert" className="field-error">{importError}</p>}
+        {importStatus && <p className="field-hint" role="status">{importStatus}</p>}
 
-        {importPreview && (
+        {importPreview && plan && (
           <div className="import-preview">
             <p className="data-action__title">Preview: {importFileName}</p>
             <p className="muted-copy">
-              {importPreview.records.length} valid record{importPreview.records.length === 1 ? '' : 's'} found
+              {importPreview.records.length} valid {plural(importPreview.records.length, 'record')} found
               {importPreview.rejected.length > 0
-                ? `, ${importPreview.rejected.length} rejected record${importPreview.rejected.length === 1 ? '' : 's'}`
+                ? `, ${importPreview.rejected.length} rejected ${plural(importPreview.rejected.length, 'record')}`
                 : ''}
               . Nothing has been written yet.
             </p>
+
             {rejected.length > 0 && (
               <div>
                 <p className="field-label">Rejected records</p>
@@ -153,12 +252,142 @@ export function DataManagementPanel() {
                     </li>
                   ))}
                 </ul>
+                <p role="alert" className="field-error">
+                  This file contains rejected records, so nothing can be applied. Correct the file and export it
+                  again. Your journal was not changed.
+                </p>
               </div>
             )}
-            <p className="field-hint">
-              Writing the import into your journal is paused: the owner must first decide the import mode
-              (merge or replace by default — open decision O-01).
-            </p>
+
+            <SegmentedControl
+              label="Import mode"
+              name="import-mode"
+              options={MODE_OPTIONS}
+              value={importMode}
+              onChange={(value) => {
+                setImportMode(value as ImportMode);
+                setImportStatus(null);
+              }}
+            />
+
+            {importMode === 'merge' && (
+              <>
+                <p className="muted-copy">
+                  Merge adds missing dates and never removes your records. An identical existing record is
+                  listed as unchanged. A differing existing record is a conflict: it is kept unless you choose
+                  Use imported record for that date.
+                </p>
+                <dl className="import-summary">
+                  <div><dt>Records to add</dt><dd>{plan.additions.length}</dd></div>
+                  <div><dt>Existing records unchanged</dt><dd>{plan.existingUnchanged.length}</dd></div>
+                  <div><dt>Conflicts</dt><dd>{plan.conflicts.length}</dd></div>
+                  <div><dt>Rejected records</dt><dd>{rejected.length}</dd></div>
+                </dl>
+                {plan.additions.length > 0 && (
+                  <div>
+                    <p className="field-label">Dates to add</p>
+                    <p className="muted-copy numeric">{dateList(plan.additions.map((record) => record.date))}</p>
+                  </div>
+                )}
+                {plan.existingUnchanged.length > 0 && (
+                  <div>
+                    <p className="field-label">Existing dates left unchanged</p>
+                    <p className="muted-copy numeric">
+                      {dateList(plan.existingUnchanged.map((record) => record.date))}
+                    </p>
+                  </div>
+                )}
+                {plan.conflicts.length > 0 && (
+                  <div className="import-conflicts">
+                    <p className="field-label">Conflicts — choose what to do for each date</p>
+                    {plan.conflicts.map((conflict) => (
+                      <fieldset key={conflict.date} className="import-conflict">
+                        <legend className="numeric">{conflict.date}</legend>
+                        <label className="import-option">
+                          <input
+                            type="radio"
+                            name={`conflict-${conflict.date}`}
+                            checked={resolutions[conflict.date] !== 'use-imported'}
+                            onChange={() => setResolution(conflict.date, 'keep-existing')}
+                          />
+                          Keep my existing record
+                        </label>
+                        <label className="import-option">
+                          <input
+                            type="radio"
+                            name={`conflict-${conflict.date}`}
+                            checked={resolutions[conflict.date] === 'use-imported'}
+                            onChange={() => setResolution(conflict.date, 'use-imported')}
+                          />
+                          Use the imported record for this date
+                        </label>
+                      </fieldset>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {importMode === 'replace' && (
+              <div className="import-replace-warning">
+                <p className="field-label">Replacement is destructive</p>
+                <p className="muted-copy">
+                  Replace removes every record currently on this device and writes the{' '}
+                  {plan.toWrite.length} valid {plural(plan.toWrite.length, 'record')} from this file.
+                  {records.length > 0
+                    ? ` It removes ${plan.removedDates.length} existing ${plural(plan.removedDates.length, 'date')} not in this file and replaces ${plan.replacedDates.length} existing ${plural(plan.replacedDates.length, 'date')} with different content.`
+                    : ''}{' '}
+                  You will be asked to confirm this destructive action. It cannot be undone unless you exported a
+                  backup earlier.
+                </p>
+              </div>
+            )}
+
+            {preferencesInFile && (
+              <>
+                <label className="import-option">
+                  <input
+                    type="checkbox"
+                    checked={restorePreferences}
+                    onChange={(e) => setRestorePreferences(e.target.checked)}
+                  />
+                  Restore preferences from this file (theme, estimate visibility, question answers and dismissals)
+                </label>
+                <p className="field-hint">
+                  {restorePreferences
+                    ? 'Preferences from the backup will replace your current preferences. Records follow the import mode above.'
+                    : 'Your current preferences will be kept.'}
+                </p>
+              </>
+            )}
+
+            <div className="import-actions">
+              {importMode === 'merge' ? (
+                <Button
+                  onClick={() => void performApply()}
+                  disabled={!canApply}
+                >
+                  {importing
+                    ? 'Applying merge…'
+                    : `Apply merge${plan.toWrite.length > 0 ? ` (${plan.toWrite.length} ${plural(plan.toWrite.length, 'record')} to write)` : ''}`}
+                </Button>
+              ) : (
+                <Button
+                  variant="danger"
+                  onClick={() => setConfirmReplace(true)}
+                  disabled={!canApply}
+                >
+                  Review permanent replacement…
+                </Button>
+              )}
+              <p className="field-hint">
+                {rejected.length > 0
+                  ? 'Apply is disabled because this file has rejected records.'
+                  : importMode === 'merge' && !canApply
+                    ? 'Nothing new to apply from this preview.'
+                    : 'The import is written in one transaction. If it fails, nothing is changed.'}
+              </p>
+            </div>
           </div>
         )}
 
@@ -178,6 +407,41 @@ export function DataManagementPanel() {
       </div>
 
       <Dialog
+        open={confirmReplace}
+        title="Replace the whole journal?"
+        description="This permanently replaces every record currently stored by Gekkabijin in this browser with the records in the chosen file."
+        onClose={() => setConfirmReplace(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmReplace(false)}>Cancel</Button>
+            <Button variant="danger" onClick={() => void performApply()} disabled={importing}>
+              {importing ? 'Replacing…' : 'Replace all journal records permanently'}
+            </Button>
+          </>
+        }
+      >
+        {plan && importMode === 'replace' && (
+          <>
+            <p>
+              The journal will hold exactly {plan.toWrite.length} valid {plural(plan.toWrite.length, 'record')} from
+              {' '}{importFileName ?? 'the chosen file'}.
+            </p>
+            <p>
+              {records.length > 0
+                ? `${plan.removedDates.length} existing ${plural(plan.removedDates.length, 'date')} not in the file will be removed. ${plan.replacedDates.length} existing ${plural(plan.replacedDates.length, 'date')} will be replaced with different content.`
+                : 'The current journal has no records.'}
+            </p>
+            <p>
+              {preferencesInFile && restorePreferences
+                ? 'Preferences from the file will also replace your current preferences.'
+                : 'Your current preferences will be kept.'}
+            </p>
+            <p>This cannot be undone unless you exported a backup file earlier.</p>
+          </>
+        )}
+      </Dialog>
+
+      <Dialog
         open={confirmDelete}
         title="Delete all journal data?"
         description="This permanently deletes every record and preference stored by Gekkabijin in this browser."
@@ -190,6 +454,10 @@ export function DataManagementPanel() {
         }
       >
         <p>Exactly this is deleted: all of your day records for every date, and your preferences (theme, estimate visibility, question answers and dismissed follow-ups).</p>
+        <p>
+          The app also attempts to remove its local database. If another Gekkabijin window is open, the database
+          cannot be removed until that window is closed; the app will report that outcome honestly.
+        </p>
         <p>
           What cannot be guaranteed: copies that may already exist elsewhere, such as browser or device backups,
           filesystem remnants, or any export file you saved earlier. Delete those separately if you want them gone.

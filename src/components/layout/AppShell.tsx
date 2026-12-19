@@ -4,9 +4,10 @@ import { navItems } from '../../app/navigation';
 import { NavIcon, ShieldIcon } from '../ui/Icons';
 import { CereusMark } from '../botanical/CereusMark';
 import { useServiceWorkerUpdate } from '../../app/useServiceWorkerUpdate';
+import { WelcomePanel } from './WelcomePanel';
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { section, navigate, toast, dismissToast } = useAppState();
+  const { section, navigate, toast, dismissToast, status } = useAppState();
   const { updateReady, applyUpdate, dismissUpdate } = useServiceWorkerUpdate();
 
   return (
@@ -58,7 +59,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main id="main-content" className="main-content" tabIndex={-1}>
-        <div className="content-frame">{children}</div>
+        <div className="content-frame">
+          {status === 'ready' && <WelcomePanel />}
+          {children}
+        </div>
       </main>
 
       <nav className="mobile-nav" aria-label="Primary">

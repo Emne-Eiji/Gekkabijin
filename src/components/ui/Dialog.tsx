@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './Button';
 
 interface DialogProps {
@@ -12,13 +13,29 @@ interface DialogProps {
 
 export function Dialog({ open, title, description, onClose, children, footer }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const descriptionId = useId();
 
   useEffect(() => {
     if (!open) return;
     previouslyFocused.current = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
+    const backdrop = backdropRef.current;
     panel?.focus();
+
+    // Make the rest of the page inert while the modal dialog is open.
+    const inerted: Array<{ element: Element; previous: boolean }> = [];
+    if (backdrop) {
+      for (const child of Array.from(document.body.children)) {
+        if (child === backdrop) continue;
+        if ('inert' in child) {
+          inerted.push({ element: child, previous: Boolean((child as HTMLElement).inert) });
+          (child as HTMLElement).inert = true;
+        }
+      }
+    }
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -43,35 +60,45 @@ export function Dialog({ open, title, description, onClose, children, footer }: 
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
+      for (const item of inerted) {
+        (item.element as HTMLElement).inert = item.previous;
+      }
       previouslyFocused.current?.focus();
     };
   }, [open, onClose]);
 
   if (!open) return null;
 
-  return (
-    <div className="dialog-backdrop" role="presentation" onMouseDown={(e) => {
-      if (e.target === e.currentTarget) onClose();
-    }}>
+  return createPortal(
+    <div
+      ref={backdropRef}
+      className="dialog-backdrop"
+      data-dialog-portal="true"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         ref={panelRef}
         className="dialog"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="dialog-title"
-        aria-describedby={description ? 'dialog-description' : undefined}
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
       >
         <div className="dialog__header">
-          <h2 id="dialog-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close dialog">
             ✕
           </Button>
         </div>
-        {description && <p id="dialog-description" className="dialog__description">{description}</p>}
+        {description && <p id={descriptionId} className="dialog__description">{description}</p>}
         <div className="dialog__body">{children}</div>
         {footer && <div className="dialog__footer">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

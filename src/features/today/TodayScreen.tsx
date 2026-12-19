@@ -11,6 +11,7 @@ import { getRecentActivity } from '../../data/selectors';
 import { formatLongDate, formatRange, formatShortDate } from '../../lib/dateUtils';
 import type { DayRecord } from '../../domain';
 import type { Reminder } from '../../domain';
+import { FORECAST_DISCLOSURE } from '../../content/disclosures';
 
 function todayStatus(record: DayRecord | undefined): { label: string; tone: 'recorded' | 'neutral' } {
   if (!record) return { label: 'Nothing recorded today', tone: 'neutral' };
@@ -135,7 +136,7 @@ export function TodayScreen() {
               </h2>
               <p className="today-hero__copy">
                 {view.cycleDay !== null
-                  ? 'Counted from your most recent recorded period start. Cycles can vary, and that is okay.'
+                  ? 'Counted from your most recent recorded period start. Cycles can vary.'
                   : 'Record a period start and Gekkabijin will show your cycle day from your own records.'}
               </p>
             </div>
@@ -154,9 +155,10 @@ export function TodayScreen() {
                 <p className="stat-display numeric">{formatRange(estimate.windowStart, estimate.windowEnd)}</p>
                 <StatusBadge tone="predicted" icon={<EstimateIcon />}>Estimate only</StatusBadge>
                 <p className="muted-copy">
-                  Based on {estimate.basedOn} recorded interval{estimate.basedOn === 1 ? '' : 's'}. This is
-                  an estimate from your history, not a certainty, and not a medical or fertility indicator.
+                  Based on your {estimate.basedOn} most recent eligible recorded interval
+                  {estimate.basedOn === 1 ? '' : 's'}.
                 </p>
+                <p className="field-hint">{FORECAST_DISCLOSURE}</p>
               </>
             ) : (
               <p className="muted-copy">{estimateCopy}</p>

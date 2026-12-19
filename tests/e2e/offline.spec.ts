@@ -10,7 +10,14 @@ async function navTo(page: Page, label: 'Today' | 'Calendar' | 'Log' | 'Insights
   await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
 }
 
-test('app shell loads offline after one online visit and keeps local records', async ({ page, context }) => {
+test('app shell loads offline after one online visit, keeps local records and returns online', async ({ page, context }) => {
+  const external: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if ((url.protocol === 'http:' || url.protocol === 'https:') && !['localhost', '127.0.0.1', '127.0.0.1'].includes(url.hostname)) {
+      external.push(request.url());
+    }
+  });
   await page.goto('/');
   await expect(page.getByText('Nothing recorded today')).toBeVisible();
 
@@ -60,6 +67,9 @@ test('app shell loads offline after one online visit and keeps local records', a
   expect(page.url()).not.toMatch(/202\d-\d{2}-\d{2}/);
 
   await context.setOffline(false);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  expect(external).toEqual([]);
 });
 
 test('production build registers the service worker and declares the manifest', async ({ page }) => {
