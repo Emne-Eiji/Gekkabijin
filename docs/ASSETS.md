@@ -2,7 +2,7 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ASSETS.md
-**Created:** WO-01A (work package 4), 2026-11-30; extended in WO-01D, 2026-12-01
+**Created:** WO-01A (work package 4), 2026-11-30; extended in WO-01D, 2026-12-01 and WO-03A, 2026-12-19
 **Status:** Complete inventory of the repository's visual and binary assets
 
 This document inventories every artwork, icon, screenshot and font asset in the
@@ -70,13 +70,15 @@ it.
 
 ## 4. Verification screenshots (evidence, not product artwork)
 
-The 12 PNGs in `docs/screenshots/` are **verification evidence** captured by
-`scripts/capture-screenshots.mjs` against the running prototype: five desktop
-(1440×900) sections, five mobile (390×844) sections, one narrow-mobile
-(320×568) Today view and one tablet (820×1180) Today view. They demonstrate
-the baseline's responsive layout at the recorded viewports. They are **not**
-product artwork, are not referenced by the application, and are kept separate
-from the application's own assets in `public/`.
+The 12 Stage A baseline PNGs in `docs/screenshots/` are **verification
+evidence** captured by `scripts/capture-screenshots.mjs` against the running
+prototype: five desktop (1440×900) sections, five mobile (390×844) sections,
+one narrow-mobile (320×568) Today view and one tablet (820×1180) Today view.
+They demonstrate the baseline's responsive layout at the recorded viewports.
+They are **not** product artwork, are not referenced by the application, and
+are kept separate from the application's own assets in `public/`. They are
+retained as historical baseline evidence; WO-03A verification screenshots are
+listed in §4b.
 
 | File | Viewport / section | Provenance |
 |---|---|---|
@@ -97,6 +99,31 @@ All twelve were restored to the repository in WO-01A after verifying each
 file's SHA-256 against the checksums recorded in
 `docs/reports/WO-01-VERIFICATION-EVIDENCE.md` §5 and byte-comparing each file
 against the verified delivery archive (decision O-03, resolved).
+
+## 4b. WO-03A verification screenshots (evidence, not product artwork)
+
+The 10 `wo03a-*.png` files in `docs/screenshots/` are **verification evidence**
+captured on 2026-12-19 from the running production build (`npm run build` and
+`vite preview` on `127.0.0.1:4173`) with `scripts/capture-wo03a-screenshots.mjs`.
+The records shown were temporary verification records entered into a throwaway
+browser profile; they are not product sample data and are not shipped. The
+images demonstrate the implemented disclosures, the five provisional marker
+treatments (O-06), the legend/date-detail layout and responsive behaviour at
+1440 px, 390 px and 320 px. They are not referenced by the application, and
+they do not replace the Stage A baseline evidence in §4.
+
+| File | Viewport / section | Provenance |
+|---|---|---|
+| `docs/screenshots/wo03a-today-desktop-1440.png` | 1440×900, Today, full page | Captured from the WO-03A production build; temporary verification records |
+| `docs/screenshots/wo03a-calendar-desktop-1440.png` | 1440×900, Calendar, full page | Same capture; December 2026 with five record-state markers and an estimate |
+| `docs/screenshots/wo03a-calendar-markers-closeup.png` | Calendar card with grid and legend (element capture, 2× scale) | Same capture; provisional markers for completed period, open period, incomplete menstrual observation, unclassified bleeding, non-menstrual bleeding, estimate, journal entry |
+| `docs/screenshots/wo03a-calendar-legend-detail.png` | Calendar layout with legend and date-detail panel (element capture, 2× scale) | Same capture; 1 December 2026 selected |
+| `docs/screenshots/wo03a-calendar-320.png` | 320×568, Calendar, full page | Same capture; narrow mobile layout |
+| `docs/screenshots/wo03a-calendar-mobile-390.png` | 390×844, Calendar, full page | Same capture; mobile layout |
+| `docs/screenshots/wo03a-today-mobile-390.png` | 390×844, Today, full page | Same capture; mobile layout |
+| `docs/screenshots/wo03a-log-desktop-1440.png` | 1440×900, Log, full page | Same capture; 16 December 2026 open period |
+| `docs/screenshots/wo03a-insights-desktop-1440.png` | 1440×900, Insights, full page | Same capture; forecast card and general disclosure |
+| `docs/screenshots/wo03a-settings-desktop-1440.png` | 1440×900, Settings, full page | Same capture; privacy, import/export, deletion and About disclosure |
 
 ## 5. Fonts (production assets, third-party)
 

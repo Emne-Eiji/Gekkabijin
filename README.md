@@ -57,9 +57,29 @@ confidence than the data deserves. Gekkabijin takes the opposite position:
 5. **No diagnostic or treatment claims.** Gekkabijin does not diagnose
    conditions, recommend treatment, label cycles normal or abnormal, or
    imply that a symptom combination establishes a medical state.
-6. **No fertility guarantees, ovulation predictions or pregnancy
-   detection.** The single forward-looking feature is a clearly labelled
-   estimate window derived from your own explicitly recorded period starts.
+6. **No fertility guarantees, ovulation predictions or pregnancy detection.** The single forward-looking feature is a clearly labelled estimate window derived from your own explicitly recorded period starts.
+
+## What Gekkabijin is — and is not
+
+Gekkabijin is a journal and reflection tool, **not a medical tool**. It
+records, organizes and displays information that you choose to report; it
+does not determine what those records mean medically. This is a permanent
+product boundary (`docs/MEDICAL-BOUNDARY.md`, D-26), not a temporary
+disclaimer.
+
+> Gekkabijin is a personal journal, not a medical tool. It does not provide
+> medical advice, diagnosis, treatment recommendations, health assessments, or
+> clinical interpretation. It records, organizes, and displays information
+> that you choose to report. It does not determine what those records mean
+> medically.
+
+> Cycle estimates are mathematical forecasts calculated from your previously
+> recorded history. They are not medical advice, clinical predictions,
+> guarantees, or medically validated results. Your actual cycle patterns may
+> differ.
+
+The first disclosure is shown at first use and in Settings / About; both are
+shown beside forecasts on Today, Calendar and Insights.
 
 The binding domain rules are specified in
 [`docs/DOMAIN-MODEL.md`](docs/DOMAIN-MODEL.md) and
@@ -73,16 +93,20 @@ The interface is organised into five sections:
 
 | | Section |
 |---|---|
-| <img src="docs/screenshots/desktop-1440-today.png" width="430" alt="Today screen: date heading, cycle-day ring card with a botanical illustration, estimate card labelled 'Estimate only', journal empty state and recent activity list"> | **Today** — your day at a glance: the cycle-day ring, the next-period estimate window (clearly labelled as an estimate only), today's journal and recent activity |
-| <img src="docs/screenshots/desktop-1440-calendar.png" width="430" alt="Calendar screen: month grid with recorded period days in rose, estimated days dashed, journal-entry markers, a legend and a selected-date panel"> | **Calendar** — a month view that distinguishes recorded days, estimated days and journal entries, with a legend and per-date details |
-| <img src="docs/screenshots/desktop-1440-log.png" width="430" alt="Log screen: period status, flow and cramps, mood and energy, symptom chips and personal notes cards"> | **Log** — the daily entry surface: bleeding and flow, symptoms, mood and energy, and personal notes |
-| <img src="docs/screenshots/desktop-1440-insights.png" width="430" alt="Insights screen: average cycle length, average period duration and variability stat cards, a cycle comparison chart and symptom patterns, with a 'how to read this' note"> | **Insights** — descriptive summaries and charts of your recorded history, with an explicit note that they are not medical conclusions |
-| <img src="docs/screenshots/desktop-1440-settings-privacy.png" width="430" alt="Settings screen: cycle preferences, appearance with light and dark themes, privacy panel and data management with 'next phase' markers"> | **Settings** — cycle preferences and estimate visibility, appearance (light and dark themes), privacy information and data-management controls |
+| <img src="docs/screenshots/wo03a-today-desktop-1440.png" width="430" alt="Today screen: cycle-day ring, next-period forecast card labelled estimate only with its forecast disclosure, today's journal and recent activity"> | **Today** — your day at a glance: the cycle-day ring, the next-period estimate window with the forecast disclosure, today's journal and recent activity |
+| <img src="docs/screenshots/wo03a-calendar-desktop-1440.png" width="430" alt="Calendar screen: month grid with completed, open, incomplete, unclassified and non-menstrual markers, a dashed estimate, journal-entry markers, the legend with disclosure and a selected-date panel"> | **Calendar** — a month view that distinguishes recorded days, estimated days and journal entries, with a legend, forecast disclosure and per-date details |
+| <img src="docs/screenshots/wo03a-log-desktop-1440.png" width="430" alt="Log screen: bleeding classification and flow, exact period boundaries, mood and energy, physical symptoms, personal notes and optional medication-context field"> | **Log** — the daily entry surface: bleeding and flow, optional exact or approximate boundaries, symptoms, mood and energy, personal notes and optional context |
+| <img src="docs/screenshots/wo03a-insights-desktop-1440.png" width="430" alt="Insights screen: next-period forecast card with forecast disclosure, recorded interval and duration summaries, historical comparison chart, symptom patterns and a how-to-read-this card with the general disclosure"> | **Insights** — descriptive summaries and charts of your recorded history, with a forecast card and an explicit note that this is not a medical tool |
+| <img src="docs/screenshots/wo03a-settings-desktop-1440.png" width="430" alt="Settings screen: cycle preferences, appearance, privacy panel, import and export controls, honest full deletion warning and an about card with the general disclosure"> | **Settings** — cycle preferences, appearance (light and dark themes), privacy information, merge/replace import, export, full deletion and the About disclosure |
 
 <p align="center">
-  <img src="docs/screenshots/mobile-390-today.png" width="230"
-       alt="Today screen on a narrow 390-pixel mobile viewport with bottom navigation">
-  <br><sub>The same sections adapt to phone viewports (shown: 390 × 844). The screenshots are the Stage A visual baseline; the implemented app keeps the same layout and shows your own local records.</sub>
+  <img src="docs/screenshots/wo03a-calendar-markers-closeup.png" width="330"
+       alt="Close-up of the December 2026 calendar with all five marker types and the legend">
+  <img src="docs/screenshots/wo03a-calendar-320.png" width="150"
+       alt="Calendar on a narrow 320-pixel mobile viewport">
+  <img src="docs/screenshots/wo03a-today-mobile-390.png" width="230"
+       alt="Today screen on a 390-pixel mobile viewport with bottom navigation">
+  <br><sub>The same sections adapt to phone viewports (390 × 844 and 320 × 568 shown). All WO-03A screenshots were captured from the running production build with temporary verification records in a throwaway browser profile; no sample data is shipped. The original 12 Stage A baseline screenshots remain in `docs/screenshots/` as historical evidence.</sub>
 </p>
 
 ## Current status
@@ -91,13 +115,13 @@ The interface is organised into five sections:
 
 | State | Content |
 |---|---|
-| **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store: records, boundary questions, reminders, estimates, export, full deletion, provisional calendar markers, and an app-shell service worker for offline use |
-| **Paused pending owner decisions** | **Import apply** waits for the owner's choice of default import mode (O-01); the preview and rejected-record list are shown. Calendar marker artwork and wording are provisional (O-06). Approximate-boundary display follows the strict rule (O-07 is open, non-blocking). Medication-context guidance wording awaits medical-language review (D-18) |
-| **Verified** | Typecheck, unit tests (domain, storage, transfer, calendar states), production build, Playwright e2e on desktop and mobile Chromium (including offline reload, accessibility smoke checks, no external requests, 320 px overflow), and both specification checkers |
-| **Not done** | Independent review of the WO-03 diff, deployment, real-device and screen-reader testing, and regeneration of the reference screenshots |
+| **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store (schema v2): records, boundary questions, reminders, estimates, validated **merge-by-default import** with conflict choices and explicit replacement confirmation, atomic apply, export, honest full-deletion outcomes, provisional calendar markers, and an app-shell service worker for offline use with a waiting-update banner |
+| **Decisions in force** | O-01 is resolved: merge is the default import mode; replacement is an explicit destructive action with confirmation. **O-06** calendar marker artwork and wording remain provisional (fresh WO-03A screenshots are provided for owner review). **O-07** strict rule is retained: approximate boundaries never influence calculations (open, non-blocking). **D-18** medication context is descriptive only; the user-facing wording review was **not performed** and remains an acceptance item — no medical-review claim is made. The permanent medical boundary is recorded as D-26 (`docs/MEDICAL-BOUNDARY.md`) |
+| **Verified** | Typecheck, unit tests (domain, storage, transfer, calendar states, content boundary), production build, Playwright e2e on desktop and mobile Chromium (import merge/conflict/idempotence/override/replace, rejected records blocking apply, blocked deletion recovery, service-worker update flow, offline reload, disclosures, accessibility smoke checks, no external requests, 320 px overflow), and both specification checkers |
+| **Not done** | Independent review of the WO-03A / `progress` diff, deployment, real-device and screen-reader testing, and Firefox/WebKit verification |
 
 Nothing is claimed that was not run: see
-[`docs/reports/WO-03-COMPLETION-REPORT.md`](docs/reports/WO-03-COMPLETION-REPORT.md)
+[`docs/reports/WO-03A-COMPLETION-REPORT.md`](docs/reports/WO-03A-COMPLETION-REPORT.md)
 for the exact commands and results, and
 [`docs/STORAGE-AND-OFFLINE.md`](docs/STORAGE-AND-OFFLINE.md) for storage,
 export/import and offline behaviour. **Browser storage is not automatically
@@ -135,7 +159,7 @@ npm run build                # production build (tsc -b && vite build)
 npm run test:unit            # Vitest unit suite (pure domain engine)
 npm run test:unit:watch      # Vitest in watch mode
 npm run test:e2e             # Playwright suite (desktop + mobile Chromium)
-npm run screenshots          # regenerate viewport screenshots into docs/screenshots/
+npm run screenshots          # capture WO-03A verification screenshots from the preview server (127.0.0.1:4173)
 
 node scripts/verify-spec-examples.mjs   # spec arithmetic + schema + eligibility checks
 node scripts/verify-docs.mjs            # documentation consistency checks
@@ -148,9 +172,14 @@ by `tests/e2e/offline.spec.ts`. For verification runs, set `CI=1` (for example
 `CI=1 npm run test:e2e`): the configuration then never reuses an existing
 server and always starts fresh servers, so stale processes cannot silently
 satisfy the readiness checks and conceal a regression.
-Review `scripts/capture-screenshots.mjs` before running the screenshot task;
-generated screenshots should not overwrite approved reference evidence
-without review.
+`npm run screenshots` runs `scripts/capture-wo03a-screenshots.mjs`, which needs
+the production preview running at `http://127.0.0.1:4173` (for example
+`npm run build` then `npm run preview -- --host 127.0.0.1`). It writes the fresh
+`wo03a-*` verification images with temporary verification records in a
+throwaway browser profile; it does not touch the Stage A baseline files or any
+real browser profile. The older `scripts/capture-screenshots.mjs` is retained
+only as the historical Stage A capture script and is not used for WO-03A
+evidence.
 
 ### Technology
 
@@ -162,8 +191,9 @@ without review.
   versioned schema, ordered migrations, validation at every write, atomic
   replace and full deletion; no data leaves the device
 - **Export and import**: a versioned local JSON backup format with per-record
-  validation, a rejected-record list and a merge/replace plan (apply paused
-  pending O-01)
+  validation, a rejected-record list, merge by default with explicit conflict
+  choices and idempotent re-import, replace only after destructive
+  confirmation, and atomic import apply; rejected records block apply
 - **No backend or account system**: hosting, when authorised, delivers
   application code only, never personal records
 - Playwright + axe-core for browser and accessibility testing
@@ -198,7 +228,7 @@ public/
   sw.js                Service worker source (precache list filled at build)
 docs/
   assets/              Original repository artwork (hero, emblem, social preview)
-  screenshots/         Verification screenshots (Stage A reference evidence)
+  screenshots/         Verification screenshots (WO-03A fresh evidence + Stage A baseline)
   specifications, guides, reports and plans — see the documentation index
 licenses/              Bundled font licence texts (SIL OFL)
 scripts/               Screenshot, icon, accessibility and documentation checks
@@ -218,6 +248,9 @@ entry points:
   classifications, boundary assertions and lifecycle states
 - [`docs/CALCULATION-SPEC.md`](docs/CALCULATION-SPEC.md) — date semantics,
   statistics and estimate rules with worked examples
+- [`docs/MEDICAL-BOUNDARY.md`](docs/MEDICAL-BOUNDARY.md) — the permanent
+  medical boundary, required general and forecast disclosures, and medication
+  context rules (D-26)
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — the decision register: approved
   decisions and open items
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — the contributor guide: workflow,
@@ -251,9 +284,16 @@ entry points:
   historical estimate. Follow-up reminders are optional and in-app only; they
   never require notification permission and never write records on your
   behalf.
-- **Import apply is paused:** the import preview validates a backup file and
-  lists rejected records, but applying an import waits for the owner's
-  decision on the default import mode (O-01).
+- **Import is merge by default.** Merge adds missing dates, lists unchanged
+  records, never overwrites an existing record silently, surfaces conflicts
+  for an explicit per-date choice and is idempotent. Replacement is available
+  only after selecting it and confirming a destructive dialog. A file with
+  rejected records cannot be applied. Import apply is atomic.
+- **Deletion reports honestly.** The confirmation explains that browser or
+  device backups and earlier export files cannot be deleted by the app. The
+  result distinguishes database deleted, deletion blocked by another open app
+  window, and store clearing failed; no success is reported when the operation
+  did not succeed.
 
 ### Accessibility
 
@@ -271,8 +311,10 @@ current iOS Safari and Android Chrome; verified results so far cover Chromium
 
 Completed stages: domain engine (WO-02) → persistence → interface connection →
 export/import and deletion → service worker and offline → audit and release
-readiness (WO-03, on `progress` pending owner review). Each stage begins only
-with an explicit work order. Longer-term ideas are recorded as *not approved*
+readiness (WO-03), followed by WO-03A (O-01 import apply, honest deletion,
+permanent medical boundary and disclosures, dialog accessibility, update
+verification and fresh screenshots), all on `progress` pending owner review.
+Each stage begins only with an explicit work order. Longer-term ideas are recorded as *not approved*
 directions in
 [`docs/future-plan/`](docs/future-plan/).
 

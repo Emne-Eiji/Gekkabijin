@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/TEST-PLAN.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C, corrected by WO-01C-A) — specification only; no tests are implemented or run by this document beyond the checks recorded in §2, §2b, §2c, §2d and §2e
-**Status:** Stage A audit corrections, observation-lifecycle rules, boundary-confirmation rules and the BC-19 conflict-state correction applied (WO-01A, WO-01B, WO-01C, WO-01C-A); accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C, corrected by WO-01C-A) — specification; implemented stages record their fresh verification results in §2f and §10
+**Status:** Stage A audit corrections, observation-lifecycle rules, boundary-confirmation rules and the BC-19 conflict-state correction applied (WO-01A, WO-01B, WO-01C, WO-01C-A); accepted by the product owner with Stage A (WO-01D, 2026-12-01); Stages B–G implemented under WO-02, WO-03 and WO-03A on `progress`; implementation status of the case matrix is recorded in §6, §7, §10 and the stage reports
 
 ---
 
@@ -337,7 +337,7 @@ differences (correct for ±1 h shifts); the production module moves to explicit
 calendar arithmetic, removing even that assumption. Tests run with `process.env.TZ`
 switched per zone.
 
-## 6. User interface and accessibility (Planned — staged; baseline facts recorded)
+## 6. User interface and accessibility (Partially implemented under WO-03/WO-03A; remaining cases planned — baseline facts recorded)
 
 Viewports: 320, 390, 820 (tablet), 1280–1440 (desktop).
 
@@ -363,7 +363,7 @@ Viewports: 320, 390, 820 (tablet), 1280–1440 (desktop).
 | UI-18 | Approximate boundaries display an explicit qualifier ("start recorded as approximate — around {date}"), never rendered as an exact date; the date detail panel states the precision | VISUAL §2, DOM §3.7 |
 | UI-19 | Conflict-resolution prompts use the calm card treatment with plain language, no warning colours or error styling; both records visibly kept; affected statistics visibly excluded | VISUAL §4, VAL §6 |
 
-## 7. Privacy and PWA (Planned — staged)
+## 7. Privacy and PWA (Partially implemented under WO-03/WO-03A; remaining cases planned)
 
 | ID | Case |
 |---|---|
@@ -415,3 +415,51 @@ These are recommendations for the next work order, not silent changes.
 - Verification of the WO-01B corrections in §2c: `docs/reports/WO-01B-COMPLETION-REPORT.md`.
 - Verification of the WO-01C work in §2d: `docs/reports/WO-01C-COMPLETION-REPORT.md`.
 - Verification of the WO-01C-A correction (BC-19 conflict-state consistency) in §2e: `docs/reports/WO-01C-A-COMPLETION-REPORT.md`.
+- Verification of the WO-03A work in §10: `docs/reports/WO-03A-COMPLETION-REPORT.md`.
+
+## 10. WO-03A verification record (2026-12-19)
+
+Environment: Windows (Git Bash), Node v26.15.1, npm 11.21.3, Playwright
+Chromium (pre-installed browser binary in the user profile). Commands were run
+fresh in the repository on the final `progress` worktree; none of the results
+below are carried over from WO-03.
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency install | `npm ci` | Exit 0 (locked dependency set installed; advisory about install scripts for `esbuild` only) |
+| TypeScript | `npm run typecheck` | Exit 0 |
+| Test TypeScript | `npm run typecheck:tests` | Exit 0 |
+| Unit suite | `npm run test:unit` | **398 passed (398)**, 18 files (domain, storage, transfer, calendar states, content boundary) |
+| Production build | `npm run build` | Exit 0; `dist/sw.js` generated with content-derived build version |
+| E2E suite | `CI=1 npm run test:e2e` | **32 passed (32)**, desktop + mobile Chromium; includes first-use notice and disclosures, merge/conflict/idempotence/override, replace confirmation, rejected records blocking apply, blocked deletion recovery, service-worker update and failed-update fallback, offline reload with return online, external-request scan, accessibility smoke, 320 px overflow |
+| Update test stability | `CI=1 npx playwright test tests/e2e/update.spec.ts --repeat-each=5` | **10 passed (10)**, 5 repeats × desktop/mobile Chromium |
+| Spec arithmetic | `node scripts/verify-spec-examples.mjs` | ALL CHECKS PASSED (1119 checks), exit 0 |
+| Documentation consistency | `node scripts/verify-docs.mjs` | ALL CHECKS PASSED (required documents, assets and living documents; see final report for exact counts) |
+| Privacy/network | e2e external-request assertions and production build inspection | No external application requests; Cache Storage holds app-shell files only |
+| Git scope | `git status`, `git diff --stat` | Only intended source, test, script, screenshot and documentation files changed; `main` untouched |
+
+WO-03A evidence details:
+
+- Storage tests cover schema v2 migration, unknown newer schema refusal, null transaction
+  refusal, atomic import apply (merge and replace), validation failure rollback,
+  preference handling, and deleted / blocked / failed deletion outcomes with
+  store-clear failure leaving data unchanged.
+- Transfer tests cover merge additions/unchanged/conflicts, explicit override,
+  idempotent re-import, replace plan, `recordsEqual` ignoring `updatedAt`, and
+  legacy or malformed preferences.
+- Content-boundary tests verify the exact general and forecast disclosure
+  wording, their use on the required surfaces, and the absence of prohibited
+  affirmative medical advice, diagnosis, treatment, reassurance or validated
+  prediction wording.
+- E2E update tests run against a local static server built from `dist`: a broken
+  service-worker update keeps the old worker, and a valid waiting update is
+  applied only through the user's action. The valid update serves an updated
+  app shell and worker version; after reload the test asserts the updated
+  shell marker, the new cache and no waiting worker.
+- Screenshots `docs/screenshots/wo03a-*.png` were captured from the production
+  preview with temporary verification records in a throwaway browser profile.
+- **Not verified in WO-03A:** real-device and screen-reader testing, Firefox and
+  WebKit, flakiness rate across repeated runs, deployment, and independent review
+  (not performed; no reviewer available). D-18 medical-language review was not
+  performed. O-06 remains open with provisional markers; O-07 remains open with
+  the strict rule retained.

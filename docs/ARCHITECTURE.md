@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ARCHITECTURE.md
 **Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); implemented under WO-02 (Stage B, pure domain engine) and WO-03 (Stages C–F functionality; import apply paused pending O-01; O-06 markers provisional) on `progress`
+**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); implemented under WO-02 (Stage B, pure domain engine), WO-03 (Stages C–F functionality) and WO-03A (O-01 import apply implemented with merge default, honest deletion outcomes, permanent medical boundary and required disclosures, dialog accessibility; O-06 markers provisional) on `progress`
 **Precedence:** The work orders govern. Where earlier reports or proposals conflict with the approved decisions, the decisions (`docs/DECISIONS.md`) win.
 
 ---
@@ -29,6 +29,20 @@ record-keeping and awareness. It is not a diagnostic or treatment product:
 - No inference of the medical cause of bleeding.
 - No pressure on users to provide information they do not know.
 - Estimates are always labelled as estimates and never presented as recorded facts.
+
+**Permanent medical boundary (WO-03A §2.1/§4.4, D-26):** Gekkabijin is a journal
+and reflection tool, not a medical tool or medical-advice platform. It must
+never claim or imply medical advice, diagnosis, treatment recommendations,
+clinical interpretation, health assessments, medical risk assessments,
+fertility advice or guarantees, pregnancy detection, medical reassurance or
+warnings, or clinically validated predictions. It records, organizes, calculates
+from and displays only what the user reports; it does not infer medical meaning
+from records and must not be described as medically reviewed or medically
+validated. The required general product disclosure and forecast disclosure are
+product requirements and appear at first use, beside forecasts on Today, in
+Calendar, on Insights and in Settings / About (`docs/MEDICAL-BOUNDARY.md`).
+Optional `medicationContext` is descriptive context only and is never analysed
+or used to infer a cause.
 
 Privacy architecture follows the product principles:
 

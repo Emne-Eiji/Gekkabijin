@@ -1,72 +1,53 @@
 # Gekkabijin — Release Completion Progress
 
-**Work order:** WO-03 (Stages C–G), issued by the product owner on 2026-12-18.
-**Goal:** take Gekkabijin from "prototype + accepted specification + tested domain engine"
-to a complete, tested, releasable, presentable product.
+**Work order:** WO-03A (continuation of WO-03 Stages C–G), issued by the product owner on 2026-12-19.
+**Goal:** complete the approved O-01 import flow, harden persistence and deletion, apply the permanent medical boundary and required disclosures, verify PWA/offline and accessibility, capture fresh screenshots, update documentation, and deliver a verified archive on `progress` without merging to `main`.
 
-**Branches:** work happens on `progress` (extends the WO-02 tip `2b3e29c`).
+**Branches:** work happens on `progress` (extends the WO-03 tip `9e12672`).
 `main` is untouched (`f798030`). Nothing is merged to `main`.
 
 ---
 
-## 1. Phase 1 — Current State Assessment (before WO-03)
+## 1. Work packages executed
 
-| Area | Finding | Evidence |
+See `docs/reports/WO-03A-COMPLETION-REPORT.md` for the executed record, verification evidence and open items.
+
+| WP | Content | Result |
 |---|---|---|
-| Product | Private, local-first menstrual-cycle journal PWA (月下美人). Five sections: Today, Calendar, Log, Insights, Settings. No backend, no accounts, no telemetry. | `README.md`, `docs/ARCHITECTURE.md` §2 |
-| Stack | React 18 + TypeScript 5 + Vite 6, plain CSS design tokens, Vitest unit runner, Playwright + axe-core e2e. Fonts bundled locally under OFL. | `package.json`, `src/styles/tokens.css` |
-| Domain engine | Complete and tested. 11 modules in `src/domain/`; 335 unit tests (14 files) covering LC-01…LC-20, BC-01…BC-24, Examples A–P, the eligibility matrix and date/time cases. Not wired to the UI. | `src/domain/`, `tests/unit/`, commit `2b3e29c` |
-| UI | Prototype only. In-memory state, fictional demo data, fixed `DEMO_TODAY`, mock selectors, `DemoNotice` banners. | `src/app/AppState.tsx`, `src/data/mockData.ts` |
-| Persistence | Absent. No IndexedDB, no service worker. | — |
-| Export/import/deletion | Absent (UI showed "next phase" placeholders). | `src/features/settings/DataManagementPanel.tsx` |
-| Offline | Absent. Manifest + icons existed, no service worker. | `public/manifest.webmanifest` |
-
-The three reconciliation sources (GitHub `main`, `progress`, the previous
-working copies) and the earlier contradiction with an undelivered alternative
-domain implementation were assessed as recorded in the WO-02 delivery; the
-repository's WO-02 domain model is the authoritative one.
+| WP0 | Agreement review and baseline recovery | Baseline `9e12672` verified; baseline checks reproduced (376 unit, 1119 spec checks, docs pass); no prior work discarded |
+| WP1 | O-01 import apply | Merge is default; preview separates additions, unchanged, conflicts and rejected; per-conflict choice defaults to keep existing; rejected records block apply; replace requires explicit destructive confirmation; atomic transaction writes records and optional preferences; legacy preferences normalized; idempotent merge; unit and e2e coverage |
+| WP2 | Persistence and deletion hardening | Schema v2 migration adds `onboardingAcknowledged`; import writes are atomic; deletion reports `deleted`, `blocked` or `failed` honestly with retry recovery; store-clear failure leaves data in place |
+| WP3 | Permanent medical boundary and disclosures | `src/content/disclosures.ts` holds the exact general and forecast disclosures; first-use notice, Today, Calendar, Insights forecast card and About show them; prohibited affirmative medical wording removed; `docs/MEDICAL-BOUNDARY.md` and D-26 added; content-boundary unit tests |
+| WP4 | Accessibility and PWA/offline verification | Dialog uses portal, unique `useId` ids, inert background and focus restore; service-worker version hashes file contents and worker source; e2e covers failed update keeping old worker, valid waiting update, offline return to online, external-request scan |
+| WP5 | Screenshots and docs | 10 fresh `wo03a-*` screenshots captured from the production build; living docs, decision register, test plan, asset inventory and completion report updated |
+| WP6 | Final verification, commits and archive | Fresh full verification run, coherent commits pushed to `progress`, delivery archive + SHA-256 + manifest, `main` confirmed untouched |
 
 ---
 
-## 2. Phase 2 — Completion Plan and Executed Work Packages
-
-See `docs/reports/WO-03-COMPLETION-REPORT.md` for the executed record,
-decisions, verification evidence and open items.
-
-| WP | Stage | Content | Commit |
-|---|---|---|---|
-| WP0 | — | Baseline recovery: keep Stage D types/selectors, fix readonly error, temporary demo shim, ignore `.reconcile/` | `54b28e1` |
-| WP1 | C | IndexedDB repository: schema v1, migrations, validation boundary, quarantine, atomic replace, typed errors, full deletion; 19 storage tests | `2649e0a` |
-| WP2/WP3 | D | Repository-backed application state, five sections on the domain engine, boundary questions, reminders, provisional markers, demo path removed, transfer module | `436bfc9` |
-| WP4 | E | Export file, import parse/validate/preview, merge/replace planning (`planMergeImport`), full deletion with confirmation. **Import apply paused pending O-01** | `436bfc9` |
-| WP5 | F | Versioned app-shell service worker, production-only registration, update banner, offline startup/navigation, offline e2e tests | `c192c43` |
-| WP6 | G | Full verification, privacy/network audit, living documentation update, completion report, delivery archive + SHA-256 | see report |
-
----
-
-## 3. Status
+## 2. Status
 
 | # | Item | Status |
 |---|---|---|
-| 0 | Phase 1 assessment | Complete |
-| 1 | Stage C — persistence layer | Implemented and tested (`progress`) |
-| 2 | Stage D — interface connection | Implemented and tested (`progress`); markers provisional pending O-06 |
-| 3 | Stage E — export / import / deletion | Export and full deletion implemented; import preview implemented; **apply paused pending O-01** |
-| 4 | Stage F — service worker / offline | Implemented and tested (`progress`) |
-| 5 | Stage G — audit / release readiness | Verification, privacy/network audit, docs and report done; **independent review not performed**; delivery archive prepared |
+| 0 | WO-03 baseline assessment | Complete |
+| 1 | O-01 import apply | Implemented, unit and e2e verified (`progress`); O-01 resolved by owner |
+| 2 | Persistence schema v2 and atomic import transaction | Implemented and verified |
+| 3 | Honest deletion outcomes | Implemented and verified (deleted, blocked with retry recovery, failed) |
+| 4 | Permanent medical boundary and required disclosures | Implemented and verified; D-26 recorded; D-18 wording review not performed |
+| 5 | Accessibility dialog, SW content-hash version and update/offline tests | Implemented and verified |
+| 6 | Fresh screenshots for O-06 | Captured from production build; O-06 still open (provisional markers) |
+| 7 | Documentation, report and delivery archive | Updated / prepared; independent review not performed |
 
-## 4. Open items and limitations
+## 3. Open items and limitations
 
-- **O-01** (owner): default import mode (merge or replace). Import apply waits for this.
-  Recommendation: merge as default, with an explicit confirmation before replace.
-- **O-06** (owner): final calendar marker artwork and wording. Provisional treatment is in use and the legend says so.
-- **O-07** (owner, non-blocking): approximate-boundary display follows the strict rule (excluded from arithmetic; shown with its qualifier).
-- **D-18** (owner / medical-language review): medication-context field label and hint are neutral and non-diagnostic; final wording needs the review before release.
-- **Independent review** of the WO-03 diff: not performed (no independent reviewer was available in this run).
-- **Not done**: deployment, real-device/screen-reader testing, regenerated reference screenshots, store/offline testing in other browsers.
+- **O-06** (owner): final calendar marker artwork and wording. Provisional treatment remains in use and the legend says so. Fresh screenshots are ready for review.
+- **O-07** (owner, non-blocking): strict approximate-boundary rule retained; approximate boundaries stay calculation-inert and visibly qualified.
+- **D-18** (owner / medical-language review): medication-context label and hint are neutral and non-diagnostic; the medical-language review was not performed and remains an acceptance item. The product is not claimed as medically reviewed or validated.
+- **Independent review** of the WO-03A / complete `progress` diff: not performed (no independent reviewer was available in this run).
+- **Not done**: merge to `main`, deployment, real-device and screen-reader testing, Firefox/WebKit verification, long-run or flaky-rate measurement.
 
-Living docs updated for WO-03: `README.md`, `docs/README.md`, `docs/ARCHITECTURE.md` (status),
-`docs/DECISIONS.md` (status only; no decision changed), `docs/HANDOFF.md`,
-`docs/TEST-PLAN.md` (§10), `docs/future-plan/PRODUCT-ROADMAP.md`,
-`docs/future-plan/PROGRESS-LOG.md`, new `docs/STORAGE-AND-OFFLINE.md`, new
-`docs/reports/WO-03-COMPLETION-REPORT.md`.
+Living docs updated for WO-03A: `README.md`, `docs/README.md`, `docs/ARCHITECTURE.md`,
+`docs/DECISIONS.md` (O-01 resolved, D-26 added, status updates), `docs/HANDOFF.md`,
+`docs/TEST-PLAN.md` (§10), `docs/HEALTH-GUIDANCE.md`, `docs/STORAGE-AND-OFFLINE.md`,
+`docs/ASSETS.md`, `docs/future-plan/PRODUCT-ROADMAP.md`,
+`docs/future-plan/PROGRESS-LOG.md`, new `docs/MEDICAL-BOUNDARY.md`, new
+`docs/reports/WO-03A-COMPLETION-REPORT.md`.

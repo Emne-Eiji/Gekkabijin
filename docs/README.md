@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
-WO-01C-A, WO-01D, WO-01D-A, WO-02 and WO-03
+WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03 and WO-03A
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -15,7 +15,8 @@ then the documents below as needed.
 | Document | Content |
 |---|---|
 | [README.md](../README.md) | Product overview, principles, current status, development setup, licence |
-| [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-25 (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), carried-forward approvals P-01…P-08, open decisions O-01…O-07, and the rejected/superseded list |
+| [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-25 (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01) and D-26 (permanent medical boundary, WO-03A 2026-12-19), carried-forward approvals P-01…P-08, open decisions (O-01 resolved; O-06 and O-07 open), and the rejected/superseded list |
+| [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) | The permanent medical boundary (D-26): what the product must never claim or conclude, required general and forecast disclosures, where they appear, medication-context rules, enforcement |
 | [HANDOFF.md](HANDOFF.md) | Contributor guide: project history, repository workflow, binding preservation contract, operating rules, known defects, next-stage recommendation |
 
 ## Architecture and domain specifications
@@ -32,7 +33,7 @@ then the documents below as needed.
 |---|---|
 | [REMINDER-SPEC.md](REMINDER-SPEC.md) | The boundary-confirmation questions and the reminder and follow-up lifecycle: eligibility, event-driven pacing, dismissal, ignored and reopened follow-ups, the interaction-state model, notification independence; questions and reminders never write records (D-16, D-22) |
 | [VISUAL-STATES.md](VISUAL-STATES.md) | How the existing design system communicates the five record states: markers, labels, legend, the open-period live marker, the approximate-boundary qualifier, question-surface presentation, accessibility and calendar constraints (D-17, D-19, D-21/D-22/D-25) |
-| [HEALTH-GUIDANCE.md](HEALTH-GUIDANCE.md) | The optional medication question, the private `medicationContext` journal field, and calm non-diagnostic guidance wording with its medical-review precondition (D-18) |
+| [HEALTH-GUIDANCE.md](HEALTH-GUIDANCE.md) | The optional medication question, the private `medicationContext` journal field, and calm non-diagnostic guidance wording with its medical-review precondition (D-18); WO-03A clarification and review status |
 
 ## Validation and testing
 
@@ -45,12 +46,18 @@ then the documents below as needed.
 ## Current project status
 
 - The application in `src/` is the **implemented local-first journal on
-  `progress`** (WO-03, Stages C–G): five sections on the pure domain engine,
-  IndexedDB persistence, export, full deletion, provisional calendar markers,
-  and a production service worker for offline use. Import apply is paused
-  pending O-01; marker artwork and wording are provisional pending O-06;
-  nothing is merged to `main`. See [README.md § Current status](../README.md)
-  and [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
+  `progress`** (WO-03 and WO-03A): five sections on the pure domain engine,
+  IndexedDB schema v2 persistence, export, merge-by-default import with
+  conflict choices and explicit replace confirmation, atomic import apply,
+  honest deletion outcomes, the permanent medical boundary with required
+  disclosures, provisional calendar markers, and a production service worker
+  for offline use with a waiting-update flow. O-01 is resolved; marker artwork
+  and wording are provisional pending O-06; O-07 remains open under the strict
+  rule; the D-18 wording review was not performed and remains an acceptance
+  item. Independent review of the WO-03A / `progress` diff was not performed.
+  Nothing is merged to `main`. See [README.md § Current status](../README.md),
+  [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
+  [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
 - Stage A (with the WO-01A, WO-01B and WO-01C corrections and extensions, and
   the WO-01C-A BC-19 conflict-state correction) was **accepted by the product
   owner on 2026-12-01 (WO-01D) and published to `main`**. The WO-01D README
@@ -103,3 +110,4 @@ specifications govern.
 | [reports/WO-01D-COMPLETION-REPORT.md](reports/WO-01D-COMPLETION-REPORT.md) | The WO-01D acceptance-and-publication report: owner acceptance of Stage A, the fast-forward publication to `main`, the README refresh, the original repository artwork, fresh verification results, delivery archive |
 | [reports/WO-02-COMPLETION-REPORT.md](reports/WO-02-COMPLETION-REPORT.md) | The WO-02 Stage B report: engineering readiness (O-05), the pure domain engine and module inventory, the traceability of decisions and specifications to implementation and tests, the full verification evidence, the independent review findings, delivery archive |
 | [reports/WO-03-COMPLETION-REPORT.md](reports/WO-03-COMPLETION-REPORT.md) | The WO-03 report: Stages C–G implementation on `progress`, owner-decision and independent-review status, privacy/network audit, verification evidence, delivery archive and SHA-256 |
+| [reports/WO-03A-COMPLETION-REPORT.md](reports/WO-03A-COMPLETION-REPORT.md) | The WO-03A report: O-01 import apply, honest deletion, permanent medical boundary and disclosures, accessibility and update work, fresh verification results, screenshots, independent-review status, archive and open owner items |

@@ -2,9 +2,10 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/STORAGE-AND-OFFLINE.md
-**Status:** Implemented under WO-03 (Stages C–F) on `progress`. Import **apply** is
-paused pending owner decision O-01; calendar marker artwork and wording are
-provisional pending O-06.
+**Status:** Implemented under WO-03 (Stages C–F) and completed under WO-03A
+(2026-12-19) on `progress`. Import apply follows the approved O-01 rule
+(merge by default, replacement only after explicit destructive confirmation).
+Calendar marker artwork and wording are provisional pending O-06.
 
 This document describes how the implemented application keeps data on the
 device, how backup files are shaped, and how offline operation works. It does
@@ -15,33 +16,33 @@ not change any approved specification; the governing rules remain
 
 ## 1. Local storage
 
-- **Engine:** IndexedDB, database name `gekkabijin`, schema version `1`
+- **Engine:** IndexedDB, database name `gekkabijin`, schema version `2`
   (`src/storage/schema.ts`).
 - **Object stores:**
   - `records` — one `DayRecord` per local calendar date, keyed by `date`.
   - `preferences` — one row, key `app`, holding the `StoredPreferences`
-    (theme, estimate visibility, boundary-question answers, question
-    presentations, reminder dismissals).
+    (theme, estimate visibility, first-use acknowledgement, boundary-question
+    answers, question presentations, reminder dismissals).
 - **Nothing derived is stored.** Episodes, completed periods, intervals,
   statistics, estimates and calendar markers are recomputed from the records
   on every load.
-- **Migrations:** ordered steps in `MIGRATIONS`. The upgrade transaction is
-  all-or-nothing. A database written by a newer schema is never downgraded
-  (`STORAGE_VERSION_TOO_NEW`).
+- **Migrations:** ordered steps in `MIGRATIONS`. Version 1 created the stores;
+  version 2 adds `onboardingAcknowledged: false` to an existing version 1
+  preferences row while preserving all other values. A malformed preference
+  row is left unchanged and reported as corrupt; it is never repaired into
+  different meaning. The upgrade transaction is all-or-nothing. A database
+  written by a newer schema is never downgraded (`STORAGE_VERSION_TOO_NEW`).
 - **Validation at the boundary:** every write passes `validateDayRecord`
   (`src/domain/validation.ts`) before a transaction starts. A create on an
   existing date is rejected (`DUPLICATE_DATE`); an update to a missing date is
   rejected (`RECORD_NOT_FOUND`); `updatedAt` is stamped by the repository.
-- **Atomic writes:** a single write, a `replaceAll` and a full deletion each
-  run in one transaction. A failure (including `QuotaExceededError` →
-  `STORAGE_QUOTA`) aborts the transaction and leaves the previous state in
-  place.
+- **Atomic writes:** a single write, a `replaceAll`, an import apply and a
+  full deletion each run in one transaction. A failure (including
+  `QuotaExceededError` → `STORAGE_QUOTA`) aborts the transaction and leaves
+  the previous state in place.
 - **Quarantine:** a stored record that fails validation on read is reported,
   kept in place unchanged, and excluded from trusted reads. It is never
   dropped or repaired. The Settings screen lists quarantined records.
-- **Full deletion:** clears both stores and deletes the database itself
-  (`deleteEverything`). The database is then reopened empty so the app stays
-  usable. The Settings screen asks for confirmation first.
 - **Failure states:** storage errors are typed (`src/storage/contract.ts`).
   When no storage can be opened, the app shows an explanation and a retry
   action; it does not fall back to memory-only records.
@@ -69,47 +70,100 @@ not change any approved specification; the governing rules remain
 - The export is created in the browser as a Blob download. Nothing is
   uploaded.
 
-## 3. Import
+## 3. Import (O-01 implemented)
 
-- **Parsing and validation (`parseImportFile`):** the file is read as text,
-  parsed as JSON, and the format tag and version are checked. A structurally
-  invalid file, wrong format or unsupported version is rejected with a
-  message. Within a valid file, each record is validated individually;
-  valid records are kept and invalid or duplicate entries are listed with
-  their position, date and reason (`rejected`). Nothing is written during
-  preview.
-- **Plan (`planMergeImport`):** merge mode keeps existing records for the same
-  date and reports the skipped dates; replace mode replaces the whole record
-  set. Both plans are pure functions and are unit-tested.
-- **Apply — paused (open decision O-01):** the owner has not yet chosen the
-  default import mode. Until O-01 is decided, the Settings screen shows the
-  preview, the rejected list and a note that applying is paused. The
-  repository functions needed for apply (`replaceAllRecords`,
-  `updatePreferences`) are implemented and tested.
+**Parsing and validation (`parseImportFile`):** the file is read as text,
+parsed as JSON, and the format tag and version are checked. A structurally
+invalid file, wrong format or unsupported version is rejected with a
+message. Within a valid file, each record is validated individually. Valid
+records are kept; invalid or duplicate entries are listed with their position,
+date and reason (`rejected`). Nothing is written during preview.
 
-## 4. Service worker and offline operation
+**Rejected records block apply.** If the preview contains any rejected record,
+the apply control is disabled and the interface says that the file must be
+corrected and exported again. The journal is not changed. This follows the
+validation pipeline rule that a record failing validation fails the import.
+A legacy preference object without `onboardingAcknowledged` is accepted and
+normalized to `false`; malformed preferences reject the file.
+
+**Preview and plans (`planImport`, `planMergeImport`, `planReplaceImport`):**
+both plans are pure functions and are unit-tested.
+
+- **Merge (default, O-01):**
+  - a missing date is listed as a record to add;
+  - an existing record with identical user content (ignoring `updatedAt`) is
+    listed as unchanged and left untouched;
+  - an existing date with different content is a **conflict**. The user sees
+    each conflict date with an explicit choice: *Keep my existing record*
+    (default) or *Use the imported record for this date*. The plan is
+    deterministic and idempotent; existing records are never overwritten
+    silently;
+  - the preview shows separate counts and lists for records to add, existing
+    records unchanged, conflicts and rejected records.
+- **Replace (explicit destructive action):**
+  - the user must select Replace all records, read the consequences (records
+    removed, replaced, unchanged, preferences), and confirm in a destructive
+    confirmation dialog;
+  - the complete valid incoming set replaces the journal.
+
+**Preferences:** when the file contains preferences, the preview offers an
+optional restore checkbox (default on). When chosen, the file's preferences
+replace current preferences in the same transaction; otherwise current
+preferences are kept.
+
+**Apply (`applyImport` → repository `applyImport`):** validates every record
+and the preferences before starting a transaction, then writes the records
+(and optional preferences) in one transaction. A failure aborts the whole
+transaction, so the import is atomic: no partial application. On success the
+app reloads records and preferences from the repository and clears the
+preview.
+
+## 4. Full deletion (honest outcomes)
+
+`deleteEverything` first clears the `records` and `preferences` stores in one
+transaction. Only if that succeeds does it close the connection and ask
+IndexedDB to delete the database itself. The result reports the actual
+outcome:
+
+| `databaseDeletion` | Meaning | Interface behaviour |
+|---|---|---|
+| `deleted` | Stores cleared and the database itself removed | Reports that records, preferences and the local database were deleted; reopens a fresh empty database |
+| `failed` | Stores cleared, but the database itself could not be removed | Reports that records and preferences were cleared but the database could not be removed; app reopens the cleared database and tells the user to clear site data in browser settings |
+| `blocked` | Stores cleared, but another open connection blocked database deletion | Reports plainly that records and preferences were cleared and another Gekkabijin window kept the database open; offers Try again after closing other windows |
+
+If the store-clearing transaction fails, no success is reported and the
+previous data stays in place. The confirmation dialog explains that the app
+cannot guarantee deletion of copies outside its control: browser or device
+backups, filesystem remnants, and export files saved earlier. The interface
+never claims complete deletion when the underlying operation did not succeed.
+
+## 5. Service worker and offline operation
 
 - **Service worker (`public/sw.js`):** registered in production builds only
   (`import.meta.env.PROD`). During development no service worker is
   registered, so the dev server is never cached.
-- **Precache list:** the Vite plugin in `vite.config.ts` writes the hashed
-  build files, the manifest, the icons and `index.html` into `dist/sw.js`, and
-  replaces a build version constant. The cache name is
-  `gekkabijin-shell-<build version>`.
+- **Precache list and version:** the Vite plugin in `vite.config.ts` writes the
+  hashed build files, the manifest, the icons and `index.html` into
+  `dist/sw.js`. The build version is a SHA-256 over the relative path and full
+  content of every precached file plus the worker source, so any content
+  change produces a new cache name `gekkabijin-shell-<build version>`.
 - **Cache contents:** application shell files only. Service-worker requests to
   other origins are not intercepted and not cached. Journal records stay in
   IndexedDB only and never enter Cache Storage.
 - **Fetch strategy:** navigation requests are answered with the cached
   `index.html` (section hash only, D-07). Same-origin static files are served
-  from the cache first, otherwise from the network.
+  from the cache first, otherwise from the network. Cache matching uses
+  `ignoreVary: true` so cached files work offline.
 - **Updates:** a new build installs a new worker in the waiting state. The app
   shows a non-blocking banner offering to reload when convenient; the new
   worker activates only after the user chooses (or when all tabs are closed).
-  Old caches are removed on activation.
+  Old caches are removed on activation. A failed or interrupted update leaves
+  the old active worker serving the shell; nothing is reloaded over
+  unsaved work.
 - **Manifest:** `public/manifest.webmanifest` (name, short name, description,
   theme colours, display `standalone`, icons including a maskable icon).
 
-## 5. What is not present
+## 6. What is not present
 
 - No backend, account, cloud sync, analytics, telemetry or remote asset.
 - No push notification, badge or notification permission request (D-25).

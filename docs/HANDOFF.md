@@ -1,13 +1,13 @@
 # Gekkabijin — Development Guide and Implementation Handoff
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
-**Document:** docs/HANDOFF.md (WO-03 edition)
+**Document:** docs/HANDOFF.md (WO-03A edition)
 **Current state:** Stage A specification work (with the WO-01A audit
 corrections, the WO-01B observation-lifecycle rules, the WO-01C
 boundary-confirmation rules and the WO-01C-A BC-19 conflict-state correction)
 has been **accepted by the product owner and published to `main`**
 (WO-01D, 2026-12-01); the WO-01D-A decision-register correction is published
-(WO-01D-A, 2026-12-01); D-01…D-25 are approved. **Stage B — the pure domain
+(WO-01D-A, 2026-12-01); D-01…D-26 are approved. **Stage B — the pure domain
 engine — was implemented under WO-02 (2026-12-01) on the `progress` branch.**
 **WO-03 (2026-12-18/19) implemented Stages C–G on `progress`:** an IndexedDB
 repository with schema migrations, validation at every write, quarantine and
@@ -15,10 +15,17 @@ full deletion (`src/storage/`); the application state and all five sections
 wired to the domain engine with demo data removed; local JSON export, import
 preview with a rejected-record list, merge/replace planning, and full
 deletion; a production app-shell service worker with offline startup and an
-update banner. **Import apply is paused pending O-01; calendar marker shapes
-and wording are provisional pending O-06; O-07 is open (non-blocking); the
-D-18 medication wording review is outstanding. Independent review of the
-WO-03 diff was not performed.** Nothing is merged to `main`.
+update banner. **WO-03A (2026-12-19) completed O-01 (merge by default;
+replacement only after explicit destructive confirmation), implemented atomic
+import apply with conflict resolution and rejected-record blocking, schema v2
+with `onboardingAcknowledged`, honest deletion outcomes, the permanent medical
+boundary (D-26) with required general and forecast disclosures, portal-based
+dialog accessibility, content-hash service-worker versioning, browser tests
+for updates and merge/replace flows, and fresh verification screenshots.**
+**Calendar marker shapes and wording are provisional pending O-06; O-07 is
+open (non-blocking) with the strict rule retained; the D-18 medication wording
+review was not performed. Independent review of the WO-03A or complete
+`progress` diff was not performed.** Nothing is merged to `main`.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -115,6 +122,17 @@ specifications and remain in force.
     The application bundle is byte-identical to the baseline (the domain layer
     is not imported by the UI). Delivered on `progress`; the merge to `main`
     awaits the owner's review of the WO-02 delivery report.
+13. **WO-03 (2026-12-18/19)** implemented Stages C–G on `progress`: IndexedDB
+    schema v1, repository-backed app state, all five sections on the domain
+    engine, export, import preview, full deletion, provisional markers,
+    service worker/offline and verification. Import apply was left paused
+    pending O-01. **WO-03A (2026-12-19)** completed O-01: merge by default,
+    conflict choices, atomic apply, rejected records blocking apply, replace
+    behind explicit destructive confirmation; schema v2 and honest deletion
+    outcomes; permanent medical boundary D-26 with the required disclosures;
+    portal dialog with inert background; content-hash service-worker version;
+    update/offline/import e2e coverage; fresh screenshots and completion report.
+    The owner retains acceptance; nothing is merged to `main`.
 
 ## 2. Repository and workflow (D-09)
 
@@ -144,15 +162,20 @@ npm run preview             # serve the production build at http://localhost:417
 npm run test:e2e            # Playwright: app on 5173 and offline tests on the 4173 preview (CI=1 for verification runs)
 node scripts/verify-spec-examples.mjs   # spec arithmetic + schema + eligibility checks
 node scripts/verify-docs.mjs            # documentation consistency checks
+
+# WO-03A verification screenshots (requires `npm run build` then a preview on 127.0.0.1:4173)
+SCREENSHOT_URL=http://127.0.0.1:4173 npm run screenshots
 ```
 
 The app keeps records in IndexedDB in this browser on this device; the
 production service worker precaches the app shell for offline use and never
-stores records. Browser storage is not automatically encrypted. Import apply
-is paused pending the owner's decision O-01; export and full deletion work.
-Exact verification results and the list of open items are in
-`docs/reports/WO-03-COMPLETION-REPORT.md`; storage and offline behaviour are
-described in `docs/STORAGE-AND-OFFLINE.md`.
+stores records. Browser storage is not automatically encrypted. Export,
+merge-by-default import with conflict choices and atomic apply, explicit
+replace confirmation and honest deletion outcomes are implemented. The
+permanent medical boundary and required disclosures are recorded in
+`docs/MEDICAL-BOUNDARY.md`. Exact verification results and the list of open
+items are in `docs/reports/WO-03A-COMPLETION-REPORT.md`; storage and offline
+behaviour are described in `docs/STORAGE-AND-OFFLINE.md`.
 
 ## 4. Document map
 
@@ -167,10 +190,11 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/REMINDER-SPEC.md` | Boundary-confirmation questions, interaction-state model, reminder and follow-up lifecycle (timing, pacing, dismissal, notification independence; never writes records) |
 | `docs/VISUAL-STATES.md` | Calendar visual states for the five record kinds, question surfaces, approximate-boundary display, accessibility requirements, proposed marker direction (O-06) |
 | `docs/HEALTH-GUIDANCE.md` | Optional medication question, private medicationContext field, non-diagnostic guidance wording |
+| `docs/MEDICAL-BOUNDARY.md` | Permanent medical boundary (D-26), required general and forecast disclosures, medication-context rules, enforcement |
 | `docs/LIFECYCLE-EXAMPLES.md` | The twenty validated lifecycle examples (LC-01…LC-20) and the twenty-four boundary-confirmation examples (BC-01…BC-24) with record sets, interaction answers and reminder eligibility |
 | `docs/VALIDATION-SPEC.md` | Input boundaries, precision rules, duplicate rejection, import pipeline, conflict rules, error taxonomy |
 | `docs/TEST-PLAN.md` | Status convention, verified baseline results, full planned case matrix |
-| `docs/DECISIONS.md` | D-01…D-25 approved (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), carried-forward approvals, open decisions O-01…O-07 |
+| `docs/DECISIONS.md` | D-01…D-25 approved (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), D-26 approved (WO-03A, 2026-12-19), carried-forward approvals, open decisions (O-01 resolved; O-06, O-07 open) |
 | `docs/ASSETS.md` | Asset inventory: artwork, icons, screenshots, fonts, licences |
 | `docs/STORAGE-AND-OFFLINE.md` | Implemented local storage, export/import format and status, service-worker and offline behaviour |
 | `docs/HANDOFF.md` | This guide |
@@ -223,6 +247,13 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
     medical-language review before implementation or release (D-18,
     `docs/HEALTH-GUIDANCE.md` §5). Medication or health context is never
     required, never transmitted, and never presented as a cause.
+12. Keep the permanent medical boundary (D-26, `docs/MEDICAL-BOUNDARY.md`):
+    Gekkabijin is a journal, not a medical tool. Never add medical advice,
+    diagnosis, treatment recommendations, clinical interpretation, health or
+    risk assessments, fertility guarantees, pregnancy detection, reassurance,
+    warnings or clinically validated claims. Never state or imply that the
+    product is medically reviewed or medically validated. Keep the required
+    general and forecast disclosures beside the relevant surfaces.
 
 ## 7. Current known defects and open items to carry
 
@@ -236,24 +267,33 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 - Calendar overflow at 320 px and dialog focus handling: addressed in the
   WO-03 interface (`Dialog` traps focus and marks the background inert); the
   e2e suite checks 320 px overflow on all five sections.
-- Open owner items (not resolved by implementation): **O-01** import default
-  mode (import apply paused), **O-06** calendar marker artwork and wording
-  (provisional treatment in use), **O-07** strict approximate-boundary rule in
-  use (non-blocking), **D-18** user-facing medication-context wording needs
-  medical-language review before it is shown as final.
-- Not yet done: independent review of the WO-03 diff; deployment; real-device
-  and screen-reader testing; regeneration of the reference screenshots
-  (`docs/screenshots/` still shows the Stage A baseline).
+- Import apply (O-01): resolved 2026-12-19 under WO-03A — merge by default,
+  explicit conflict choices, atomic apply, rejected records block apply,
+  replacement behind explicit destructive confirmation; covered by unit and
+  e2e tests. Deletion now reports deleted / blocked / failed honestly;
+  background database deletion can still be blocked by another open app
+  connection (covered by an e2e test and retry flow).
+- WO-03A closed the WO-03 dialog gaps: `Dialog` now renders in a portal,
+  marks other body children inert, uses unique `useId` ids and restores focus.
+- Open owner items: **O-06** calendar marker artwork and wording (provisional
+  treatment in use; fresh WO-03A screenshots prepared for review), **O-07**
+  strict approximate-boundary rule retained (open, non-blocking), **D-18**
+  user-facing medication-context wording review was not performed and remains
+  an acceptance item.
+- Not yet done: independent review of the WO-03A and complete `progress` diff
+  (no independent reviewer was available); deployment; real-device and
+  screen-reader testing; Firefox/WebKit verification. Fresh WO-03A
+  verification screenshots exist in `docs/screenshots/`; the older 12 Stage A
+  baseline screenshots are retained as historical evidence.
 
 ## 8. Recommended next stage (requires a new work order)
 
-WO-03 (Stages C–G) is delivered on `progress` and awaits the owner's review
-and decisions. The owner is asked to: decide **O-01** (recommended: merge as
-import default, with an explicit confirmation before replace); approve or
-revise **O-06** marker artwork and wording; confirm **O-07**; and arrange the
-D-18 medical-language review of the medication-context wording. After O-01,
-import apply is implemented with merge/replace tests. An independent review
-of the full `progress` diff, deployment (D-11 hosting direction), real-device
-accessibility testing and refreshed screenshots are the remaining release
-steps; each begins only with an explicit work order. Nothing is merged to
-`main` until the owner accepts the delivery.
+WO-03A is delivered on `progress` and awaits the owner's review. O-01 is
+resolved and import apply is implemented. The owner is asked to: review the
+fresh WO-03A screenshots and approve or revise **O-06** marker artwork and
+wording; confirm **O-07**; and arrange the D-18 medical-language review of the
+medication-context wording. An independent review of the WO-03A and complete
+`progress` diff, deployment (D-11 hosting direction), real-device and
+screen-reader accessibility testing and Firefox/WebKit verification are the
+remaining release steps; each begins only with an explicit work order. Nothing
+is merged to `main` until the owner accepts the delivery.

@@ -68,6 +68,8 @@ const required = [
   'docs/reports/WO-01C-A-COMPLETION-REPORT.md',
   'docs/reports/WO-01D-COMPLETION-REPORT.md',
   'docs/reports/WO-01D-A-COMPLETION-REPORT.md',
+  'docs/MEDICAL-BOUNDARY.md',
+  'docs/reports/WO-03A-COMPLETION-REPORT.md',
 ];
 for (const path of required) expectFile(path, 'required deliverable');
 
@@ -105,6 +107,20 @@ const artwork = [
   'docs/assets/gekkabijin-social-preview.png',
 ];
 for (const a of artwork) requiredAssets.push(a);
+// WO-03A fresh verification screenshots (see docs/ASSETS.md §4b).
+const wo03aScreenshots = [
+  'wo03a-today-desktop-1440.png',
+  'wo03a-calendar-desktop-1440.png',
+  'wo03a-calendar-markers-closeup.png',
+  'wo03a-calendar-legend-detail.png',
+  'wo03a-calendar-320.png',
+  'wo03a-calendar-mobile-390.png',
+  'wo03a-today-mobile-390.png',
+  'wo03a-log-desktop-1440.png',
+  'wo03a-insights-desktop-1440.png',
+  'wo03a-settings-desktop-1440.png',
+];
+for (const s of wo03aScreenshots) requiredAssets.push(`docs/screenshots/${s}`);
 for (const path of requiredAssets) expectFile(path, 'asset file (see docs/ASSETS.md)');
 
 // ---------------------------------------------------------------------------
@@ -128,6 +144,8 @@ expectContains(decisions, 'START_AFTER_OBSERVATION', 'DECISIONS.md D-20 recovery
 expectContains(decisions, 'ASSOCIATION_AMBIGUOUS', 'DECISIONS.md D-24 ambiguity flag');
 expectContains(decisions, 'Approved (WO-01C', 'DECISIONS.md D-19…D-25 approved in WO-01C');
 expectContains(decisions, 'owner acceptance with Stage A under WO-01D, 2026-12-01', 'DECISIONS.md D-19…D-25 owner acceptance source and date');
+expectContains(decisions, 'D-26', 'DECISIONS.md permanent medical boundary');
+expectContains(decisions, '**Resolved 2026-12-19 (WO-03A §4.1)', 'DECISIONS.md O-01 resolution');
 
 // ---------------------------------------------------------------------------
 // Domain model: classification states, association rules, lifecycle states,
@@ -256,6 +274,7 @@ expectContains(log, 'WO-01B', 'PROGRESS-LOG.md WO-01B entry');
 expectContains(log, 'WO-01C', 'PROGRESS-LOG.md WO-01C entry');
 expectContains(log, 'WO-01D', 'PROGRESS-LOG.md WO-01D entry');
 expectContains(log, 'WO-01D-A', 'PROGRESS-LOG.md WO-01D-A entry');
+expectContains(log, 'WO-03A', 'PROGRESS-LOG.md WO-03A entry');
 
 // ---------------------------------------------------------------------------
 // WO-01B behaviour specifications: key rules of each document
@@ -288,6 +307,18 @@ for (const term of [
   'approximate — around',
 ]) {
   expectContains(visual, term, 'VISUAL-STATES.md');
+}
+
+const medical = expectFile('docs/MEDICAL-BOUNDARY.md', 'permanent medical boundary');
+for (const term of [
+  'permanent product boundary',
+  'Gekkabijin is a personal journal, not a medical tool',
+  'Cycle estimates are mathematical forecasts calculated from your previously recorded history',
+  'never infer medical meaning',
+  'medicationContext',
+  'medically reviewed',
+]) {
+  expectContains(medical, term, 'MEDICAL-BOUNDARY.md');
 }
 
 const health = expectFile('docs/HEALTH-GUIDANCE.md', 'health-context guidance specification');

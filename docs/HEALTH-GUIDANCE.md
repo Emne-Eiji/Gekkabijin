@@ -3,8 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/HEALTH-GUIDANCE.md
 **Stage:** A (WO-01B, work package 4) — specification only; no medication subsystem, no guidance-content implementation, and no UI implementation is authorized by this document
-**Status:** Stage A specification; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
-**Governing decisions:** D-18 (approved in WO-01B); D-05 (WO-01); D-13, D-14 (WO-01A); lifecycle states per D-15 (`docs/DOMAIN-MODEL.md` §3.6)
+**Status:** Stage A specification; accepted by the product owner with Stage A (WO-01D, 2026-12-01); the optional descriptive `medicationContext` journal field is implemented. WO-03A (2026-12-19) recorded the permanent medical boundary (D-26) in `docs/MEDICAL-BOUNDARY.md`: Gekkabijin is not a medical tool, must not offer medical advice, interpretations, recommendations or reassurance, and must not be presented as medically reviewed or clinically validated. User-facing medication wording review under §5 was **not performed** and remains an acceptance item; this document does not claim such a review.
+**Governing decisions:** D-18 (approved in WO-01B; boundary clarified under WO-03A); D-26 (WO-03A); D-05 (WO-01); D-13, D-14 (WO-01A); lifecycle states per D-15 (`docs/DOMAIN-MODEL.md` §3.6)
 
 ---
 
@@ -74,6 +74,11 @@ stored in the optional journal field of the day record
   user's own note, in the user's own words. Any association between context
   and bleeding is the user's own conclusion, never the product's
   (`docs/future-plan/PRODUCT-VISION.md`, contextual records).
+- **Descriptive context only (WO-03A clarification).** The implemented field
+  is optional, neutral in wording ("Medication or contraception context
+  (optional)") and stored like any other note. It is never analysed, never
+  used to infer a cause and never presented as a cause. The application does
+  not give medication guidance or claim medical review.
 - **Future-compatible.** This single field is the minimal, schema-version-1
   bridge to the contextual-records direction (F-002), which remains future
   work, documented and not approved
@@ -117,6 +122,15 @@ appropriate medical wording before implementation or release. The wording in
 this document is specification text defining required behaviour and
 boundaries, not reviewed product copy; the review is a recorded acceptance
 precondition (see `docs/TEST-PLAN.md`, HG cases), not a formality.
+
+**WO-03A status (2026-12-19):** the optional question and signposting text of
+§2–§4 were not added to the interface. The product uses neutral descriptive
+labels for the `medicationContext` field and states that it is optional, local
+and never analysed. The permanent boundary of D-26 and
+`docs/MEDICAL-BOUNDARY.md` applies to all copy. The medical-language review has
+not been performed, and no part of the product is described as medically
+reviewed, medically validated or clinically validated. Any future
+guidance-content implementation requires a separate owner-approved work order.
 
 ## 6. Non-goals
 

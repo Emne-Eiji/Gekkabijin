@@ -329,3 +329,37 @@ evidence lives in stage reports under `docs/reports/`.
 - Open items unchanged: O-01 (import default mode), O-06 (marker artwork and
   wording), O-07 (non-blocking), D-18 medication wording review. Independent
   review of the WO-03 diff was not performed. Nothing was merged to `main`.
+
+## 2026-12-19 — WO-03A: O-01 import apply, honest deletion, permanent medical boundary
+
+- **O-01 resolved by the owner:** merge is the approved default import mode;
+  replacement is available only as an explicitly selected destructive action
+  with explicit confirmation. Merge is deterministic and idempotent, never
+  silently overwrites existing records, previews additions, unchanged records,
+  conflicts and rejected records separately, surfaces conflicts for user
+  resolution (default: keep existing), blocks apply when rejected records are
+  present, and applies atomically with optional preference restoration.
+  Implementation and tests were delivered on `progress`.
+- **Permanent medical boundary (D-26):** Gekkabijin is a journal and
+  reflection tool, not a medical tool or medical-advice platform. Required
+  general and forecast disclosures were added at first use, on Today, in
+  Calendar, on Insights and in Settings / About, with a visible forecast card
+  on Insights. Medication context remains descriptive only. The D-18
+  medication wording review was not performed and remains an acceptance item;
+  no medical-review or validation claim is made.
+- **Persistence and deletion hardening:** schema version 2 adds
+  `onboardingAcknowledged` via an ordered migration; import apply writes
+  records and preferences in one transaction; deletion reports `deleted`,
+  `blocked` or `failed` honestly, including blocked database deletion by
+  another open connection and retry recovery.
+- **Accessibility and update verification:** dialogs render in a portal, mark
+  the rest of the page inert, use unique ids and restore focus; the service
+  worker version is derived from file contents; e2e tests cover waiting
+  updates, failed updates keeping the old worker, offline return to online,
+  rejected imports, replace confirmation and blocked deletion.
+- **O-06 remains open:** provisional marker shapes and wording remain in use,
+  with the legend note; fresh WO-03A screenshots were captured from the
+  production build for owner review. **O-07 remains open, non-blocking:** the
+  strict rule is retained (approximate boundaries stay calculation-inert).
+- Independent review of the WO-03A / complete `progress` diff was not
+  performed. Nothing was merged to `main`; the owner retains acceptance.

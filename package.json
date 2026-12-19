@@ -17,7 +17,7 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:e2e": "playwright test",
-    "screenshots": "node scripts/capture-screenshots.mjs"
+    "screenshots": "node scripts/capture-wo03a-screenshots.mjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.2.5",
