@@ -1,61 +1,121 @@
+import { useMemo } from 'react';
 import { useAppState } from '../../app/AppState';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { DropIcon, EstimateIcon, JournalIcon } from '../../components/ui/Icons';
-import { getPredictedPeriodDates, getRecordedPeriodDates } from '../../data/mockSelectors';
+import { MARKERS, buildDayStates } from '../../data/calendarStates';
 import { formatLongDate } from '../../lib/dateUtils';
 
+const flowLabels: Record<string, string> = {
+  spotting: 'Spotting',
+  light: 'Light',
+  medium: 'Medium',
+  heavy: 'Heavy',
+};
+
+const classificationLabels: Record<string, string> = {
+  unclassified: 'Not classified',
+  menstrual: 'Menstrual period',
+  'non-menstrual': 'Not menstrual',
+};
+
 export function DateDetailPanel() {
-  const { selectedDate, entries, cycles, preferences, openLog } = useAppState();
-  const entry = entries[selectedDate];
-  const recorded = getRecordedPeriodDates(entries).has(selectedDate);
-  const predicted = getPredictedPeriodDates(cycles, preferences).has(selectedDate) && !recorded;
+  const { selectedDate, todayISO, records, view, preferences, openLog } = useAppState();
+  const record = records.find((item) => item.date === selectedDate);
+  const dayStates = useMemo(() => buildDayStates(records, view), [records, view]);
+  const state = dayStates.get(selectedDate);
+  const marker = state?.marker ?? null;
+  const isEstimate = (state?.estimate ?? false) && preferences.showEstimates && marker === null;
+  const isFuture = selectedDate > todayISO;
 
   return (
-    <Card className="date-detail" padding="lg" aria-live="polite">
+    <Card className="date-detail" padding="lg">
       <p className="date-detail__eyebrow">Selected date</p>
       <h2 className="date-detail__title">{formatLongDate(selectedDate)}</h2>
       <div className="date-detail__badges">
-        {recorded && <StatusBadge tone="recorded" icon={<DropIcon />}>Recorded period</StatusBadge>}
-        {predicted && <StatusBadge tone="predicted" icon={<EstimateIcon />}>Estimated period</StatusBadge>}
-        {entry && <StatusBadge tone="journal" icon={<JournalIcon />}>Journal entry</StatusBadge>}
-        {!recorded && !predicted && !entry && <StatusBadge tone="neutral">No record</StatusBadge>}
+        {marker && <StatusBadge tone="recorded" icon={<DropIcon />}>{MARKERS[marker].label}</StatusBadge>}
+        {state?.approximateStart && <StatusBadge tone="warning">Approximate start</StatusBadge>}
+        {state?.approximateEnd && <StatusBadge tone="warning">Approximate end</StatusBadge>}
+        {state?.journal && <StatusBadge tone="journal" icon={<JournalIcon />}>Journal entry</StatusBadge>}
+        {isEstimate && <StatusBadge tone="predicted" icon={<EstimateIcon />}>Estimated period day</StatusBadge>}
+        {state?.conflict && <StatusBadge tone="warning">Boundary conflict — needs review</StatusBadge>}
+        {!state?.conflict && state?.pendingAssertion && (
+          <StatusBadge tone="warning">Boundary kept — not yet classified as menstrual</StatusBadge>
+        )}
+        {!state?.conflict && state?.conflictedAssertion && (
+          <StatusBadge tone="warning">Boundary on a non-menstrual day — conflict</StatusBadge>
+        )}
+        {!marker && !isEstimate && !state?.journal && !state?.pendingAssertion && !state?.conflictedAssertion && (
+          <StatusBadge tone="neutral">No record</StatusBadge>
+        )}
       </div>
 
-      {entry ? (
+      {record ? (
         <dl className="detail-list">
-          {entry.periodState !== 'none' && (
-            <div><dt>Period</dt><dd>{labelPeriod(entry.periodState)}{entry.flow ? ` · ${entry.flow} flow` : ''}</dd></div>
+          {record.bleeding && (
+            <div>
+              <dt>Bleeding</dt>
+              <dd>
+                {classificationLabels[record.bleeding.classification] ?? record.bleeding.classification}
+                {record.bleeding.flow ? ` · ${flowLabels[record.bleeding.flow] ?? record.bleeding.flow} flow` : ''}
+              </dd>
+            </div>
           )}
-          {entry.pain !== undefined && <div><dt>Cramps / pain</dt><dd>{['None', 'Mild', 'Moderate', 'Strong'][entry.pain]}</dd></div>}
-          {entry.moods.length > 0 && <div><dt>Mood</dt><dd>{entry.moods.join(', ')}</dd></div>}
-          {entry.energy && <div><dt>Energy</dt><dd>{entry.energy}</dd></div>}
-          {(entry.symptoms.length > 0 || entry.customSymptoms.length > 0) && (
-            <div><dt>Symptoms</dt><dd>{[...entry.symptoms, ...entry.customSymptoms].join(', ')}</dd></div>
+          {(record.menstrualStart || record.menstrualStartApprox) && (
+            <div>
+              <dt>Period start</dt>
+              <dd>{record.menstrualStartApprox ? 'Approximate date (not used in calculations)' : 'Exact date'}</dd>
+            </div>
           )}
-          {entry.notes && <div><dt>Notes</dt><dd>{entry.notes}</dd></div>}
+          {(record.menstrualEnd || record.menstrualEndApprox) && (
+            <div>
+              <dt>Period end</dt>
+              <dd>{record.menstrualEndApprox ? 'Approximate date (not used in calculations)' : 'Exact date'}</dd>
+            </div>
+          )}
+          {record.journal?.pain !== undefined && (
+            <div><dt>Cramps / pain</dt><dd>{['None', 'Mild', 'Moderate', 'Strong'][record.journal.pain]}</dd></div>
+          )}
+          {(record.journal?.moods?.length ?? 0) > 0 && (
+            <div><dt>Mood</dt><dd>{record.journal?.moods?.join(', ')}</dd></div>
+          )}
+          {record.journal?.energy && (
+            <div><dt>Energy</dt><dd>{record.journal.energy}</dd></div>
+          )}
+          {((record.journal?.symptoms?.length ?? 0) > 0 || (record.journal?.customSymptoms?.length ?? 0) > 0) && (
+            <div>
+              <dt>Symptoms</dt>
+              <dd>{[...(record.journal?.symptoms ?? []), ...(record.journal?.customSymptoms ?? [])].join(', ')}</dd>
+            </div>
+          )}
+          {record.journal?.notes && <div><dt>Notes</dt><dd>{record.journal.notes}</dd></div>}
+          {record.journal?.medicationContext && (
+            <div><dt>Medication or contraception context</dt><dd>{record.journal.medicationContext}</dd></div>
+          )}
         </dl>
       ) : (
         <EmptyState
-          title="No journal entry"
-          message={predicted ? 'This date is shown as an estimate. You can add a record when the day arrives.' : 'You can record how this day felt, whenever you are ready.'}
+          title={isEstimate ? 'Estimated period day' : 'No record for this day'}
+          message={
+            isEstimate
+              ? 'This day is only an estimate from your recorded history. It is not a record, and nothing was assumed about it.'
+              : 'A day without a record means only that nothing was recorded. It does not mean bleeding did or did not happen.'
+          }
         />
       )}
 
-      <Button onClick={() => openLog(selectedDate, 'calendar')}>
-        {entry ? 'Edit this day' : 'Record this day'}
+      {isEstimate && record && (
+        <p className="field-hint">
+          This day also falls in the current estimate window. The estimate is separate from your record.
+        </p>
+      )}
+
+      <Button onClick={() => openLog(selectedDate, 'calendar')} disabled={isFuture}>
+        {record ? 'Edit this day' : 'Record this day'}
       </Button>
+      {isFuture && <p className="field-hint">Future dates can’t be recorded — the journal records what happened.</p>}
     </Card>
   );
-}
-
-function labelPeriod(state: string): string {
-  switch (state) {
-    case 'start': return 'Start';
-    case 'ongoing': return 'Period day';
-    case 'end': return 'End';
-    default: return 'None';
-  }
 }

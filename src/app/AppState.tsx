@@ -1,45 +1,102 @@
+/**
+ * Gekkabijin — application state (Stage D, WO-03).
+ *
+ * A thin container over the repository (`docs/ARCHITECTURE.md` §5 rule 3):
+ * it loads records and preferences from IndexedDB on startup, writes every
+ * change through the repository, and derives the cycle view, reminders and
+ * interaction state from the domain engine. It holds no authoritative data
+ * of its own: the stored records are the single source of truth.
+ */
+
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
-import type { DailyEntry, Preferences, Section, ThemePreference } from '../data/types';
-import { DEMO_TODAY, demoCycles, demoEntries, demoPreferences } from '../data/mockData';
+import {
+  deriveCycleView,
+  deriveReminders,
+  detectRecoveredStartConflict,
+  interactionKey,
+  isMenstrual,
+  localTodayOf,
+  markPresented as markPresentedInState,
+  parseLocalDate,
+  withConflicts,
+  type CycleView,
+  type DayRecord,
+  type InteractionAnswer,
+  type InteractionState,
+  type LocalDate,
+  type QuestionType,
+  type Reminder,
+} from '../domain';
+import {
+  DEFAULT_PREFERENCES,
+  type QuarantinedRecord,
+  type Repository,
+  type StorageError,
+  type StorageResult,
+  type StoredPreferences,
+} from '../storage/contract';
+import { createIndexedDbRepository } from '../storage/indexedDbRepository';
+import type { CalendarMonth, Section, ThemePreference } from '../data/types';
 
-interface CalendarMonth {
-  year: number;
-  monthIndex: number;
-}
+export type AppStatus = 'loading' | 'ready' | 'error';
 
-interface AppStateValue {
-  section: Section;
-  todayISO: string;
-  entries: Record<string, DailyEntry>;
-  cycles: typeof demoCycles;
-  preferences: Preferences;
-  resolvedTheme: 'light' | 'dark';
-  selectedDate: string;
-  calendarMonth: CalendarMonth;
-  logDate: string;
-  logReturnTo: Section;
-  toast: string | null;
-  isLoading: boolean;
+export interface AppStateValue {
+  readonly status: AppStatus;
+  readonly storageError: StorageError | null;
+  readonly quarantined: readonly QuarantinedRecord[];
+  readonly todayISO: LocalDate;
+  readonly records: readonly DayRecord[];
+  readonly view: CycleView;
+  readonly reminders: readonly Reminder[];
+  readonly interaction: InteractionState;
+  readonly preferences: StoredPreferences;
+  readonly resolvedTheme: 'light' | 'dark';
+  readonly section: Section;
+  readonly selectedDate: LocalDate;
+  readonly calendarMonth: CalendarMonth;
+  readonly logDate: LocalDate;
+  readonly logReturnTo: Section;
+  readonly toast: string | null;
+
   navigate: (section: Section) => void;
   openLog: (date: string, returnTo?: Section) => void;
   closeLog: () => void;
-  saveEntry: (entry: DailyEntry) => void;
-  resetDemoData: (mode: 'empty' | 'example') => void;
-  updatePreferences: (patch: Partial<Preferences>) => void;
+  saveRecord: (record: DayRecord, mode: 'create' | 'update') => Promise<StorageResult<DayRecord>>;
+  deleteRecord: (date: string) => Promise<StorageResult<boolean>>;
+  replaceAllRecords: (records: readonly DayRecord[]) => Promise<StorageResult<number>>;
+  deleteAllData: () => Promise<StorageResult<void>>;
+  updatePreferences: (patch: Partial<StoredPreferences>) => Promise<boolean>;
+  dismissReminder: (key: string) => Promise<void>;
+  saveAnswer: (period: LocalDate, question: QuestionType, answer: InteractionAnswer) => Promise<void>;
+  noteQuestionPresented: (period: LocalDate, question: QuestionType) => Promise<void>;
   setSelectedDate: (date: string) => void;
   setCalendarMonth: (month: CalendarMonth) => void;
   dismissToast: () => void;
+  reload: () => Promise<void>;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
+
+const SECTIONS: readonly Section[] = ['today', 'calendar', 'log', 'insights', 'settings'];
+
+function isSection(value: string): value is Section {
+  return (SECTIONS as readonly string[]).includes(value);
+}
+
+function sectionFromLocation(): Section {
+  if (typeof window === 'undefined') return 'today';
+  const candidate = window.location.hash.replace(/^#/, '');
+  return isSection(candidate) ? candidate : 'today';
+}
 
 function getSystemTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined' || !window.matchMedia) return 'light';
@@ -50,27 +107,125 @@ function resolveTheme(preference: ThemePreference): 'light' | 'dark' {
   return preference === 'system' ? getSystemTheme() : preference;
 }
 
+function monthOf(date: string): CalendarMonth {
+  return { year: Number(date.slice(0, 4)), monthIndex: Number(date.slice(5, 7)) - 1 };
+}
+
+function sortRecords(records: readonly DayRecord[]): DayRecord[] {
+  return [...records].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [section, setSection] = useState<Section>('today');
-  const [entries, setEntries] = useState<Record<string, DailyEntry>>(demoEntries);
-  const [cycles, setCycles] = useState<typeof demoCycles>(demoCycles);
-  const [preferences, setPreferences] = useState<Preferences>(demoPreferences);
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
-    resolveTheme(demoPreferences.theme),
-  );
-  const [selectedDate, setSelectedDate] = useState<string>(DEMO_TODAY);
-  const [calendarMonth, setCalendarMonth] = useState<CalendarMonth>({ year: 2026, monthIndex: 10 });
-  const [logDate, setLogDate] = useState<string>(DEMO_TODAY);
+  const repoRef = useRef<Repository | null>(null);
+  if (repoRef.current === null) repoRef.current = createIndexedDbRepository();
+
+  const [status, setStatus] = useState<AppStatus>('loading');
+  const [storageError, setStorageError] = useState<StorageError | null>(null);
+  const [quarantined, setQuarantined] = useState<readonly QuarantinedRecord[]>([]);
+  const [records, setRecords] = useState<readonly DayRecord[]>([]);
+  const [preferences, setPreferences] = useState<StoredPreferences>(DEFAULT_PREFERENCES);
+  const [todayISO, setTodayISO] = useState<LocalDate>(() => localTodayOf(new Date()));
+  const [section, setSection] = useState<Section>(() => sectionFromLocation());
+  const [selectedDate, setSelectedDateState] = useState<LocalDate>(() => localTodayOf(new Date()));
+  const [calendarMonth, setCalendarMonth] = useState<CalendarMonth>(() => monthOf(localTodayOf(new Date())));
+  const [logDate, setLogDate] = useState<LocalDate>(() => localTodayOf(new Date()));
   const [logReturnTo, setLogReturnTo] = useState<Section>('today');
   const [toast, setToast] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() => resolveTheme(DEFAULT_PREFERENCES.theme));
 
-  // Brief skeleton-loading demonstration only. No network or storage is used.
-  useEffect(() => {
-    const timer = window.setTimeout(() => setIsLoading(false), 350);
-    return () => window.clearTimeout(timer);
+  const load = useCallback(async () => {
+    const repo = repoRef.current;
+    if (!repo) return;
+    setStatus('loading');
+    setStorageError(null);
+    const opened = await repo.open();
+    if (!opened.ok) {
+      setStorageError(opened.error);
+      setStatus('error');
+      return;
+    }
+    const [recordsResult, preferencesResult] = await Promise.all([repo.loadAll(), repo.loadPreferences()]);
+    if (!recordsResult.ok) {
+      setStorageError(recordsResult.error);
+      setStatus('error');
+      return;
+    }
+    if (!preferencesResult.ok) {
+      setStorageError(preferencesResult.error);
+      setStatus('error');
+      return;
+    }
+    setRecords(sortRecords(recordsResult.value));
+    setPreferences(preferencesResult.value);
+    setQuarantined(opened.value.quarantined);
+    setStatus('ready');
   }, []);
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // The device-local calendar date is refreshed when the app regains focus.
+  useEffect(() => {
+    const update = () => setTodayISO(localTodayOf(new Date()));
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.removeEventListener('focus', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+
+  // Section-level browser history (D-07): the URL carries the section only.
+  useEffect(() => {
+    const initial = sectionFromLocation();
+    if (window.location.hash !== `#${initial}`) {
+      window.history.replaceState({ section: initial }, '', `#${initial}`);
+    }
+    const onPop = () => setSection(sectionFromLocation());
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onPop);
+    };
+  }, []);
+
+  const pushSection = useCallback((next: Section) => {
+    setSection(next);
+    if (window.location.hash !== `#${next}`) {
+      window.history.pushState({ section: next }, '', `#${next}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const navigate = useCallback(
+    (next: Section) => {
+      if (next === 'log') {
+        const today = localTodayOf(new Date());
+        setLogDate(today);
+        setLogReturnTo('today');
+      }
+      pushSection(next);
+    },
+    [pushSection],
+  );
+
+  const openLog = useCallback(
+    (date: string, returnTo: Section = 'calendar') => {
+      const parsed = parseLocalDate(date);
+      setLogDate(parsed);
+      setLogReturnTo(returnTo);
+      pushSection('log');
+    },
+    [pushSection],
+  );
+
+  const closeLog = useCallback(() => {
+    pushSection(logReturnTo);
+  }, [logReturnTo, pushSection]);
+
+  // Theme application.
   useEffect(() => {
     const next = resolveTheme(preferences.theme);
     setResolvedTheme(next);
@@ -89,97 +244,219 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3200);
+    const timer = window.setTimeout(() => setToast(null), 3600);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const navigate = useCallback((next: Section) => {
-    setSection(next);
-    if (next === 'log') {
-      setLogDate(DEMO_TODAY);
-      setLogReturnTo('today');
+  const updatePreferences = useCallback(
+    async (patch: Partial<StoredPreferences>): Promise<boolean> => {
+      const repo = repoRef.current;
+      if (!repo) return false;
+      const next: StoredPreferences = { ...preferences, ...patch };
+      const saved = await repo.savePreferences(next);
+      if (!saved.ok) {
+        setToast(saved.error.message);
+        return false;
+      }
+      setPreferences(saved.value);
+      return true;
+    },
+    [preferences],
+  );
+
+  const saveRecord = useCallback(
+    async (record: DayRecord, mode: 'create' | 'update'): Promise<StorageResult<DayRecord>> => {
+      const repo = repoRef.current;
+      if (!repo) {
+        return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      }
+      const result = await repo.putRecord(record, mode);
+      if (result.ok) {
+        setRecords((previous) =>
+          sortRecords([...previous.filter((item) => item.date !== result.value.date), result.value]),
+        );
+      }
+      return result;
+    },
+    [],
+  );
+
+  const deleteRecord = useCallback(async (date: string): Promise<StorageResult<boolean>> => {
+    const repo = repoRef.current;
+    if (!repo) {
+      return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
     }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
-
-  const openLog = useCallback((date: string, returnTo: Section = 'calendar') => {
-    setLogDate(date);
-    setLogReturnTo(returnTo);
-    setSection('log');
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
-
-  const closeLog = useCallback(() => {
-    setSection(logReturnTo);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [logReturnTo]);
-
-  const saveEntry = useCallback((entry: DailyEntry) => {
-    setEntries((prev) => ({ ...prev, [entry.date]: entry }));
-    setToast('Saved to temporary demo state. Not stored on this device.');
-  }, []);
-
-  const resetDemoData = useCallback((mode: 'empty' | 'example') => {
-    if (mode === 'empty') {
-      setEntries({});
-      setCycles([]);
-      setToast('Fictional demo data cleared from memory only.');
-    } else {
-      setEntries(demoEntries);
-      setCycles(demoCycles);
-      setToast('Fictional example data restored.');
+    const result = await repo.deleteRecord(date);
+    if (result.ok && result.value) {
+      setRecords((previous) => previous.filter((item) => item.date !== date));
     }
+    return result;
   }, []);
 
-  const updatePreferences = useCallback((patch: Partial<Preferences>) => {
-    setPreferences((prev) => ({ ...prev, ...patch }));
+  const replaceAllRecords = useCallback(async (next: readonly DayRecord[]): Promise<StorageResult<number>> => {
+    const repo = repoRef.current;
+    if (!repo) {
+      return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+    }
+    const replaced = await repo.replaceAll(next);
+    if (!replaced.ok) return replaced;
+    const loaded = await repo.loadAll();
+    if (loaded.ok) setRecords(sortRecords(loaded.value));
+    return replaced;
   }, []);
+
+  const deleteAllData = useCallback(async (): Promise<StorageResult<void>> => {
+    const repo = repoRef.current;
+    if (!repo) {
+      return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+    }
+    const result = await repo.deleteEverything();
+    if (result.ok) {
+      // Reopen a fresh, empty database so the app keeps working after deletion.
+      const reopened = await repo.open();
+      if (!reopened.ok) {
+        setStorageError(reopened.error);
+        setStatus('error');
+        return result;
+      }
+      setRecords([]);
+      setPreferences(DEFAULT_PREFERENCES);
+      setQuarantined(reopened.value.quarantined);
+      const today = localTodayOf(new Date());
+      setSelectedDateState(today);
+      setCalendarMonth(monthOf(today));
+    }
+    return result;
+  }, []);
+
+  const dismissReminder = useCallback(
+    async (key: string) => {
+      if (preferences.reminderDismissals.includes(key)) return;
+      await updatePreferences({ reminderDismissals: [...preferences.reminderDismissals, key] });
+    },
+    [preferences.reminderDismissals, updatePreferences],
+  );
+
+  const saveAnswer = useCallback(
+    async (period: LocalDate, question: QuestionType, answer: InteractionAnswer) => {
+      await updatePreferences({
+        answers: { ...preferences.answers, [interactionKey(period, question)]: answer },
+      });
+    },
+    [preferences.answers, updatePreferences],
+  );
+
+  const noteQuestionPresented = useCallback(
+    async (period: LocalDate, question: QuestionType) => {
+      const current: InteractionState = {
+        answers: preferences.answers,
+        presentations: preferences.presentations,
+        conflicts: { starts: [], ends: [] },
+      };
+      const next = markPresentedInState(current, period, question, localTodayOf(new Date()));
+      await updatePreferences({ presentations: next.presentations });
+    },
+    [preferences.answers, preferences.presentations, updatePreferences],
+  );
+
+  // Derived state — always recomputed from the stored records (never stored).
+  const recoveredStarts = useMemo(
+    () =>
+      records
+        .filter((record) => record.menstrualStart === true && isMenstrual(record))
+        .map((record) => parseLocalDate(record.date))
+        .filter((start) => detectRecoveredStartConflict(records, start) !== null),
+    [records],
+  );
+
+  const view = useMemo(
+    () => deriveCycleView(records, { today: todayISO, recoveredStarts }),
+    [records, todayISO, recoveredStarts],
+  );
+
+  const interaction = useMemo<InteractionState>(
+    () =>
+      withConflicts(
+        { answers: preferences.answers, presentations: preferences.presentations, conflicts: { starts: [], ends: [] } },
+        { starts: view.conflicts.conflictedStarts, ends: view.conflicts.heldEnds },
+      ),
+    [preferences.answers, preferences.presentations, view.conflicts.conflictedStarts, view.conflicts.heldEnds],
+  );
+
+  const reminders = useMemo(
+    () => deriveReminders(records, todayISO, new Set(preferences.reminderDismissals), interaction),
+    [records, todayISO, preferences.reminderDismissals, interaction],
+  );
+
+  const setSelectedDate = useCallback((date: string) => setSelectedDateState(parseLocalDate(date)), []);
 
   const dismissToast = useCallback(() => setToast(null), []);
 
   const value = useMemo<AppStateValue>(
     () => ({
-      section,
-      todayISO: DEMO_TODAY,
-      entries,
-      cycles,
+      status,
+      storageError,
+      quarantined,
+      todayISO,
+      records,
+      view,
+      reminders,
+      interaction,
       preferences,
       resolvedTheme,
+      section,
       selectedDate,
       calendarMonth,
       logDate,
       logReturnTo,
       toast,
-      isLoading,
       navigate,
       openLog,
       closeLog,
-      saveEntry,
-      resetDemoData,
+      saveRecord,
+      deleteRecord,
+      replaceAllRecords,
+      deleteAllData,
       updatePreferences,
+      dismissReminder,
+      saveAnswer,
+      noteQuestionPresented,
       setSelectedDate,
       setCalendarMonth,
       dismissToast,
+      reload: load,
     }),
     [
-      section,
-      entries,
-      cycles,
+      status,
+      storageError,
+      quarantined,
+      todayISO,
+      records,
+      view,
+      reminders,
+      interaction,
       preferences,
       resolvedTheme,
+      section,
       selectedDate,
       calendarMonth,
       logDate,
       logReturnTo,
       toast,
-      isLoading,
       navigate,
       openLog,
       closeLog,
-      saveEntry,
-      resetDemoData,
+      saveRecord,
+      deleteRecord,
+      replaceAllRecords,
+      deleteAllData,
       updatePreferences,
+      dismissReminder,
+      saveAnswer,
+      noteQuestionPresented,
+      setSelectedDate,
       dismissToast,
+      load,
     ],
   );
 

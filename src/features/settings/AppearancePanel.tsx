@@ -21,9 +21,12 @@ export function AppearancePanel() {
         name="theme"
         options={themeOptions}
         value={preferences.theme}
-        onChange={(theme) => updatePreferences({ theme: theme as ThemePreference })}
+        onChange={(theme) => void updatePreferences({ theme: theme as ThemePreference })}
       />
-      <p className="field-hint">Currently showing: {resolvedTheme} theme. Appearance changes apply immediately in this demo.</p>
+      <p className="field-hint">
+        Currently showing: {resolvedTheme} theme. Appearance changes apply immediately and are saved on this
+        device.
+      </p>
     </Card>
   );
 }

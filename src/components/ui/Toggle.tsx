@@ -17,6 +17,7 @@ export function Toggle({ label, description, checked, onChange, id }: ToggleProp
         id={id}
         type="button"
         role="switch"
+        aria-label={label}
         aria-checked={checked}
         className={`toggle ${checked ? 'is-on' : ''}`}
         onClick={() => onChange(!checked)}

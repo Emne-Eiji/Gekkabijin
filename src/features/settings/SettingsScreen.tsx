@@ -1,6 +1,5 @@
 import { useAppState } from '../../app/AppState';
 import { SectionHeader } from '../../components/layout/SectionHeader';
-import { LoadingSkeleton } from '../../components/layout/LoadingSkeleton';
 import { Card } from '../../components/ui/Card';
 import { Toggle } from '../../components/ui/Toggle';
 import { AppearancePanel } from './AppearancePanel';
@@ -9,9 +8,7 @@ import { DataManagementPanel } from './DataManagementPanel';
 import { CereusMark } from '../../components/botanical/CereusMark';
 
 export function SettingsScreen() {
-  const { preferences, updatePreferences, isLoading } = useAppState();
-
-  if (isLoading) return <LoadingSkeleton />;
+  const { preferences, updatePreferences, quarantined } = useAppState();
 
   return (
     <section aria-labelledby="settings-title">
@@ -21,46 +18,37 @@ export function SettingsScreen() {
         subtitle="Keep the experience gentle, private and under your control."
       />
 
+      {quarantined.length > 0 && (
+        <Card padding="lg" className="quarantine-card">
+          <h2 className="settings-title">Records set aside for review</h2>
+          <p className="muted-copy">
+            {quarantined.length} stored record{quarantined.length === 1 ? '' : 's'} failed validation when the
+            journal opened. {quarantined.length === 1 ? 'It was' : 'They were'} kept on this device, not deleted
+            and not changed, and excluded from calculations until corrected.
+          </p>
+          <ul className="detail-list">
+            {quarantined.map((item) => (
+              <li key={`${item.date}-${item.reason}`}>
+                <strong className="numeric">{item.date || 'Unknown date'}</strong>: {item.reason}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <div className="settings-grid">
-        <Card padding="lg" id="cycle-preferences">
-          <h2 className="settings-title">Cycle preferences</h2>
-          <p className="muted-copy">Used as gentle defaults for the demo overview. Production calculations will be connected in the next phase.</p>
-          <div className="settings-fields">
-            <label className="field">
-              <span className="field-label">Typical cycle length</span>
-              <span className="field-input-row">
-                <input
-                  className="input input--number"
-                  type="number"
-                  min={15}
-                  max={60}
-                  value={preferences.typicalCycleLength}
-                  onChange={(e) => updatePreferences({ typicalCycleLength: clamp(Number(e.target.value), 15, 60) })}
-                />
-                <span className="field-unit">days</span>
-              </span>
-            </label>
-            <label className="field">
-              <span className="field-label">Typical period length</span>
-              <span className="field-input-row">
-                <input
-                  className="input input--number"
-                  type="number"
-                  min={1}
-                  max={14}
-                  value={preferences.typicalPeriodLength}
-                  onChange={(e) => updatePreferences({ typicalPeriodLength: clamp(Number(e.target.value), 1, 14) })}
-                />
-                <span className="field-unit">days</span>
-              </span>
-            </label>
-          </div>
+        <Card padding="lg" id="estimates">
+          <h2 className="settings-title">Estimates</h2>
+          <p className="muted-copy">
+            There is no typical cycle length setting. Estimates always come from your own recorded cycle
+            intervals, and only when at least three exist.
+          </p>
           <Toggle
-            id="show-predictions"
+            id="show-estimates"
             label="Show period estimates"
-            description="Display estimated next period dates when enough recorded history exists. Estimates are never certain."
-            checked={preferences.showPredictions}
-            onChange={(showPredictions) => updatePreferences({ showPredictions })}
+            description="Display the estimated next period window when enough recorded history exists. Estimates are never certain."
+            checked={preferences.showEstimates}
+            onChange={(showEstimates) => void updatePreferences({ showEstimates })}
           />
         </Card>
 
@@ -77,18 +65,13 @@ export function SettingsScreen() {
             </div>
           </div>
           <dl className="detail-list">
-            <div><dt>Phase</dt><dd>WO-01 UI/UX frontend skeleton</dd></div>
-            <div><dt>Data in this preview</dt><dd>Fictional, temporary, in-memory only</dd></div>
-            <div><dt>Next implementation owner</dt><dd>GLM 5.4 — persistence, calculations, PWA behavior</dd></div>
+            <div><dt>Version</dt><dd>WO-03 local-first journal</dd></div>
+            <div><dt>Storage</dt><dd>IndexedDB in this browser on this device</dd></div>
+            <div><dt>Encryption</dt><dd>Browser storage is not automatically encrypted</dd></div>
             <div><dt>Visual inspiration</dt><dd>Night-blooming cereus and refined kimono textile aesthetics. The moon is a visual metaphor only.</dd></div>
           </dl>
         </Card>
       </div>
     </section>
   );
-}
-
-function clamp(value: number, min: number, max: number): number {
-  if (Number.isNaN(value)) return min;
-  return Math.min(max, Math.max(min, value));
 }

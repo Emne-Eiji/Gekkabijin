@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { fromInput, type DayRecord, type LocalDate } from '../../src/domain';
+import { DEFAULT_PREFERENCES, type StoredPreferences } from '../../src/storage/contract';
+import {
+  EXPORT_FORMAT,
+  EXPORT_FORMAT_VERSION,
+  buildExportFile,
+  exportFileName,
+  parseImportFile,
+  planMergeImport,
+  serializeExportFile,
+} from '../../src/data/transfer';
+
+const TODAY = '2026-12-19' as LocalDate;
+
+function localDate(value: string): LocalDate {
+  const parsed = fromInput(value, TODAY);
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  return parsed.value;
+}
+
+function record(date: string, extra: Partial<DayRecord> = {}): DayRecord {
+  return { date: localDate(date), ...extra } as DayRecord;
+}
+
+const preferences: StoredPreferences = {
+  ...DEFAULT_PREFERENCES,
+  theme: 'dark',
+  showEstimates: false,
+  reminderDismissals: ['open:2026-12-01'],
+};
+
+describe('export format', () => {
+  it('builds a versioned export document with sorted records and preferences', () => {
+    const file = buildExportFile(
+      [record('2026-12-02', { journal: { notes: 'b' } }), record('2026-12-01', { journal: { notes: 'a' } })],
+      preferences,
+      new Date(2026, 11, 19, 12, 0, 0),
+    );
+    expect(file.format).toBe(EXPORT_FORMAT);
+    expect(file.formatVersion).toBe(EXPORT_FORMAT_VERSION);
+    expect(file.recordCount).toBe(2);
+    expect(file.records.map((item) => item.date)).toEqual(['2026-12-01', '2026-12-02']);
+    expect(file.preferences).toEqual(preferences);
+  });
+
+  it('names the file by the device-local date', () => {
+    expect(exportFileName(new Date(2026, 11, 19, 12, 0, 0))).toBe('gekkabijin-backup-2026-12-19.json');
+  });
+
+  it('round-trips an export through parseImportFile without losing valid records', () => {
+    const records = [
+      record('2026-12-01', { bleeding: { classification: 'menstrual', flow: 'medium' }, menstrualStart: true }),
+      record('2026-12-02', { bleeding: { classification: 'unclassified' }, journal: { notes: 'note' } }),
+      record('2026-12-03', { menstrualStartApprox: true, journal: { customSymptoms: ['my symptom'] } }),
+    ];
+    const text = serializeExportFile(buildExportFile(records, preferences, new Date(2026, 11, 19, 12, 0, 0)));
+    const parsed = parseImportFile(text, TODAY);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.records).toHaveLength(3);
+      expect(parsed.value.rejected).toEqual([]);
+      expect(parsed.value.records[0]).toEqual(records[0]);
+      expect(parsed.value.preferences).toEqual(preferences);
+    }
+  });
+});
+
+describe('import validation', () => {
+  it('rejects a file that is not JSON', () => {
+    const result = parseImportFile('not json {', TODAY);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/not valid JSON/);
+  });
+
+  it('rejects a JSON file that is not a Gekkabijin export', () => {
+    const result = parseImportFile(JSON.stringify({ format: 'something-else', formatVersion: 1, records: [] }), TODAY);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/not a Gekkabijin export/);
+  });
+
+  it('rejects an unsupported format version', () => {
+    const result = parseImportFile(
+      JSON.stringify({ format: EXPORT_FORMAT, formatVersion: 99, records: [] }),
+      TODAY,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/version 99/);
+  });
+
+  it('keeps valid records and reports invalid and duplicated ones with their reason', () => {
+    const text = JSON.stringify({
+      format: EXPORT_FORMAT,
+      formatVersion: EXPORT_FORMAT_VERSION,
+      records: [
+        { date: '2026-12-01', journal: { notes: 'valid' } },
+        { date: '2026-12-01', journal: { notes: 'duplicate date' } },
+        { date: '2026-12-02', bleeding: { classification: 'maybe' } },
+        { date: '2026-12-25', journal: { notes: 'future' } },
+        { date: '2026-12-03', menstrualStart: true, menstrualStartApprox: true },
+      ],
+    });
+    const result = parseImportFile(text, TODAY);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.records.map((item) => item.date)).toEqual(['2026-12-01']);
+      expect(result.value.rejected).toHaveLength(4);
+      expect(result.value.rejected.map((item) => item.index)).toEqual([1, 2, 3, 4]);
+      expect(result.value.rejected[0]?.reason).toMatch(/DUPLICATE_DATE/);
+      expect(result.value.rejected[1]?.reason).toMatch(/ENUM_INVALID/);
+      expect(result.value.rejected[2]?.reason).toMatch(/DATE_FUTURE/);
+      expect(result.value.rejected[3]?.reason).toMatch(/BOUNDARY_PRECISION_CONFLICT/);
+    }
+  });
+
+  it('rejects a file whose preferences are malformed', () => {
+    const text = JSON.stringify({
+      format: EXPORT_FORMAT,
+      formatVersion: EXPORT_FORMAT_VERSION,
+      records: [],
+      preferences: { theme: 'neon' },
+    });
+    const result = parseImportFile(text, TODAY);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/preferences/);
+  });
+});
+
+describe('merge plan', () => {
+  it('adds only missing dates and never overwrites existing records', () => {
+    const existing = [record('2026-12-01', { journal: { notes: 'mine' } })];
+    const incoming = [
+      record('2026-12-01', { journal: { notes: 'theirs' } }),
+      record('2026-12-02', { journal: { notes: 'new' } }),
+    ];
+    const plan = planMergeImport(existing, incoming);
+    expect(plan.toWrite.map((item) => item.date)).toEqual(['2026-12-02']);
+    expect(plan.skippedExistingDates).toEqual(['2026-12-01']);
+  });
+});

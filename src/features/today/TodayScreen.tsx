@@ -1,6 +1,5 @@
 import { useAppState } from '../../app/AppState';
 import { SectionHeader } from '../../components/layout/SectionHeader';
-import { LoadingSkeleton } from '../../components/layout/LoadingSkeleton';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -8,30 +7,65 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { CycleRing } from '../../components/botanical/CycleRing';
 import { MoonBotanicalHeader } from '../../components/botanical/MoonBotanicalHeader';
 import { DropIcon, EstimateIcon, JournalIcon, PlusIcon } from '../../components/ui/Icons';
-import {
-  getCycleDay,
-  getNextPeriodEstimate,
-  getRecentActivity,
-  hasSufficientHistory,
-} from '../../data/mockSelectors';
+import { getRecentActivity } from '../../data/selectors';
 import { formatLongDate, formatRange, formatShortDate } from '../../lib/dateUtils';
+import type { DayRecord } from '../../domain';
+import type { Reminder } from '../../domain';
+
+function todayStatus(record: DayRecord | undefined): { label: string; tone: 'recorded' | 'neutral' } {
+  if (!record) return { label: 'Nothing recorded today', tone: 'neutral' };
+  const classification = record.bleeding?.classification;
+  if (classification === 'menstrual') return { label: 'Period recorded today', tone: 'recorded' };
+  if (classification === 'non-menstrual') {
+    return { label: 'Bleeding recorded today — not classified as menstrual', tone: 'neutral' };
+  }
+  if (record.bleeding !== undefined) {
+    return { label: 'Bleeding recorded today — not yet classified', tone: 'neutral' };
+  }
+  return { label: 'Journal entry recorded today', tone: 'neutral' };
+}
+
+function reminderText(reminder: Reminder): string {
+  switch (reminder.type) {
+    case 'incomplete-observation':
+      return 'You recorded a menstrual observation with no start or end yet. You can add a boundary whenever you like. Nothing is required.';
+    case 'end-only':
+      return 'You recorded the end of a period, but no start date. You can add when it began in that day’s record.';
+    case 'open-period':
+      return `Your period that started on ${formatShortDate(reminder.key.replace('open:', ''))} is still open. Has the bleeding ended? You can record the end day if it has.`;
+  }
+}
+
+function reminderLabel(reminder: Reminder): string {
+  switch (reminder.type) {
+    case 'incomplete-observation':
+      return 'Incomplete observation';
+    case 'end-only':
+      return 'Period end without a start';
+    case 'open-period':
+      return 'Open period check-in';
+  }
+}
 
 export function TodayScreen() {
-  const { todayISO, cycles, entries, preferences, isLoading, openLog, navigate } = useAppState();
+  const { todayISO, records, view, reminders, preferences, openLog, navigate, dismissReminder } = useAppState();
 
-  if (isLoading) return <LoadingSkeleton />;
+  const todayRecord = records.find((record) => record.date === todayISO);
+  const recent = getRecentActivity(records, 5);
+  const status = todayStatus(todayRecord);
+  const estimate = view.estimate;
+  const showEstimateCard = estimate.status === 'estimate' && view.windowStatus !== 'expired' && preferences.showEstimates;
 
-  const cycleDay = getCycleDay(cycles, todayISO);
-  const estimate = getNextPeriodEstimate(cycles, preferences);
-  const recent = getRecentActivity(entries);
-  const todayEntry = entries[todayISO];
-  const sufficient = hasSufficientHistory(cycles);
-  const avgCycle = preferences.typicalCycleLength;
-  const avgPeriod = preferences.typicalPeriodLength;
-
-  const periodStatus = todayEntry?.periodState && todayEntry.periodState !== 'none'
-    ? 'Period recorded today'
-    : 'No period recorded today';
+  const estimateCopy = (() => {
+    if (estimate.status !== 'estimate') {
+      return 'Not enough recorded history yet. An estimate appears after at least three recorded cycle intervals.';
+    }
+    if (!preferences.showEstimates) return 'Estimates are turned off in Settings.';
+    if (view.windowStatus === 'expired') {
+      return 'The last estimate window has passed. A new estimate appears after your next recorded period start.';
+    }
+    return null;
+  })();
 
   return (
     <section aria-labelledby="today-title">
@@ -46,24 +80,66 @@ export function TodayScreen() {
         }
       />
 
+      {reminders.length > 0 && (
+        <Card className="reminder-card" padding="lg" id="follow-ups">
+          <div className="card-heading">
+            <JournalIcon />
+            <h2>Gentle follow-ups</h2>
+          </div>
+          <p className="muted-copy">
+            Optional reminders from your own records. They never change a record, and you can dismiss them
+            at any time.
+          </p>
+          <ul className="reminder-list">
+            {reminders.map((reminder) => (
+              <li key={reminder.key} className="reminder-item">
+                <div>
+                  <p className="activity-item__title">{reminderLabel(reminder)}</p>
+                  <p className="activity-item__detail">{reminderText(reminder)}</p>
+                </div>
+                <div className="reminder-item__actions">
+                  {reminder.type === 'open-period' && (
+                    <Button variant="secondary" size="sm" onClick={() => openLog(todayISO, 'today')}>
+                      Record today
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void dismissReminder(reminder.key)}
+                    aria-label={`Dismiss follow-up: ${reminderLabel(reminder)}`}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <div className="today-hero">
         <Card className="today-hero__main" padding="lg">
           <MoonBotanicalHeader />
           <div className="today-hero__content">
             <div>
-              <StatusBadge tone={todayEntry?.periodState && todayEntry.periodState !== 'none' ? 'recorded' : 'neutral'} icon={<DropIcon />}>
-                {periodStatus}
+              <StatusBadge tone={status.tone} icon={<DropIcon />}>
+                {status.label}
               </StatusBadge>
               <h2 className="today-hero__headline">
-                {cycleDay ? <>Day <span className="numeric">{cycleDay}</span> of your cycle</> : 'Your cycle, at your pace'}
+                {view.cycleDay !== null ? (
+                  <>Day <span className="numeric">{view.cycleDay}</span> since your last recorded start</>
+                ) : (
+                  'Your cycle, at your pace'
+                )}
               </h2>
               <p className="today-hero__copy">
-                {cycleDay
-                  ? 'Based on your recorded history. Cycles can vary, and that is okay.'
-                  : 'Add a few records and Gekkabijin will begin to show your personal patterns.'}
+                {view.cycleDay !== null
+                  ? 'Counted from your most recent recorded period start. Cycles can vary, and that is okay.'
+                  : 'Record a period start and Gekkabijin will show your cycle day from your own records.'}
               </p>
             </div>
-            <CycleRing cycleDay={cycleDay} cycleLength={avgCycle} periodLength={avgPeriod} />
+            <CycleRing cycleDay={view.cycleDay} />
           </div>
         </Card>
 
@@ -73,21 +149,17 @@ export function TodayScreen() {
               <EstimateIcon />
               <h2>Next period estimate</h2>
             </div>
-            {estimate ? (
+            {showEstimateCard && estimate.status === 'estimate' ? (
               <>
-                <p className="stat-display numeric">{formatRange(estimate.startDate, estimate.endDate)}</p>
+                <p className="stat-display numeric">{formatRange(estimate.windowStart, estimate.windowEnd)}</p>
                 <StatusBadge tone="predicted" icon={<EstimateIcon />}>Estimate only</StatusBadge>
                 <p className="muted-copy">
-                  Based on {estimate.basedOnCycles} recorded cycles. This is an estimate, not a
-                  certainty, and not a medical or fertility indicator.
+                  Based on {estimate.basedOn} recorded interval{estimate.basedOn === 1 ? '' : 's'}. This is
+                  an estimate from your history, not a certainty, and not a medical or fertility indicator.
                 </p>
               </>
             ) : (
-              <p className="muted-copy">
-                {sufficient
-                  ? 'Estimates are turned off in Settings.'
-                  : 'Not enough recorded history yet. Estimates appear after more cycles are recorded.'}
-              </p>
+              <p className="muted-copy">{estimateCopy}</p>
             )}
           </Card>
 
@@ -96,15 +168,17 @@ export function TodayScreen() {
               <JournalIcon />
               <h2>Today’s journal</h2>
             </div>
-            {todayEntry ? (
+            {todayRecord ? (
               <p className="muted-copy">
-                {todayEntry.notes || 'You have a demo entry for today. Open it to review or update.'}
+                {todayRecord.journal?.notes?.trim()
+                  ? todayRecord.journal.notes
+                  : 'You have a record for today. Open it to review or update.'}
               </p>
             ) : (
               <p className="muted-copy">Nothing recorded yet today. A quick check-in takes only a moment.</p>
             )}
             <Button variant="secondary" onClick={() => openLog(todayISO, 'today')}>
-              {todayEntry ? 'Open today’s record' : 'Start a quick check-in'}
+              {todayRecord ? 'Open today’s record' : 'Start a quick check-in'}
             </Button>
           </Card>
         </div>
@@ -134,7 +208,7 @@ export function TodayScreen() {
         ) : (
           <EmptyState
             title="No activity yet"
-            message="When you record days, symptoms or notes, they will appear here as a gentle history."
+            message="When you record days, bleeding, symptoms or notes, they will appear here as a gentle history."
             action={<Button onClick={() => openLog(todayISO, 'today')}>Record your first day</Button>}
           />
         )}

@@ -10,18 +10,19 @@ export function PrivacyPanel() {
         <h2 className="settings-title">Privacy</h2>
       </div>
       <p className="muted-copy">
-        Gekkabijin is designed around a local-only architecture. Your records are intended to stay
-        on your device, under your control.
+        Gekkabijin keeps your journal in this browser on this device. Nothing is sent to a server, and there
+        is no account.
       </p>
       <ul className="privacy-list">
         <li><StatusBadge tone="success">No account</StatusBadge> No registration or sign-in.</li>
         <li><StatusBadge tone="success">No cloud</StatusBadge> No personal-data backend or synchronization.</li>
         <li><StatusBadge tone="success">No tracking</StatusBadge> No analytics, telemetry, advertising or tracking pixels.</li>
-        <li><StatusBadge tone="neutral">This preview</StatusBadge> Fictional demo data lives only in temporary memory.</li>
+        <li><StatusBadge tone="neutral">Local storage</StatusBadge> Records are stored in IndexedDB on this device.</li>
       </ul>
       <p className="field-hint">
-        Production IndexedDB storage, local export/import, complete deletion and offline service
-        worker behavior will be implemented and tested in the next engineering phase.
+        Browser storage is not automatically encrypted. Anyone who can use this device and browser profile, or
+        read its files or backups, may be able to see your records. Protect your device with a screen lock and
+        keep exported files somewhere safe. Clearing this site’s data in the browser removes the journal.
       </p>
     </Card>
   );

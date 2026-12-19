@@ -25,19 +25,6 @@ import type { ThemePreference } from '../storage/contract';
 
 export type { ThemePreference };
 
-// Temporary demo compatibility shim (WP0). Removed with the demo path in WP3.
-export type {
-  CycleRecord,
-  DailyEntry,
-  EnergyLevel,
-  FlowIntensity,
-  InsightSummary,
-  NextPeriodEstimate,
-  PainLevel,
-  PeriodState,
-  Preferences,
-} from './legacyDemo';
-
 /** The five sections of the application (D-07 — the only thing a URL carries). */
 export type Section = 'today' | 'calendar' | 'log' | 'insights' | 'settings';
 

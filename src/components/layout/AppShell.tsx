@@ -3,7 +3,6 @@ import { useAppState } from '../../app/AppState';
 import { navItems } from '../../app/navigation';
 import { NavIcon, ShieldIcon } from '../ui/Icons';
 import { CereusMark } from '../botanical/CereusMark';
-import { DemoNotice } from '../ui/DemoNotice';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { section, navigate, toast, dismissToast } = useAppState();
@@ -41,7 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ShieldIcon />
           <div>
             <p className="sidebar__privacy-title">Local-only by design</p>
-            <p className="sidebar__privacy-copy">No account. No cloud. Demo data only in this preview.</p>
+            <p className="sidebar__privacy-copy">No account. No cloud. Records stay on this device.</p>
           </div>
         </div>
       </aside>
@@ -54,7 +53,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <p className="mobile-header__descriptor">A private cycle journal</p>
           </div>
         </div>
-        <DemoNotice compact />
       </header>
 
       <main id="main-content" className="main-content" tabIndex={-1}>

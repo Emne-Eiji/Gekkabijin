@@ -1,27 +1,24 @@
 import { useAppState } from '../../app/AppState';
 import { SectionHeader } from '../../components/layout/SectionHeader';
-import { LoadingSkeleton } from '../../components/layout/LoadingSkeleton';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { CalendarGrid } from './CalendarGrid';
 import { DateDetailPanel } from './DateDetailPanel';
 import { ChevronIcon, DropIcon, EstimateIcon, JournalIcon } from '../../components/ui/Icons';
 import { formatMonthYear } from '../../lib/dateUtils';
+import { MARKERS } from '../../data/calendarStates';
 
 export function CalendarScreen() {
-  const { calendarMonth, setCalendarMonth, todayISO, isLoading } = useAppState();
+  const { calendarMonth, setCalendarMonth, todayISO } = useAppState();
   const { year, monthIndex } = calendarMonth;
 
-  if (isLoading) return <LoadingSkeleton />;
-
   const goMonth = (delta: number) => {
-    const date = new Date(year, monthIndex + delta, 1);
-    setCalendarMonth({ year: date.getFullYear(), monthIndex: date.getMonth() });
+    const total = year * 12 + monthIndex + delta;
+    setCalendarMonth({ year: Math.floor(total / 12), monthIndex: ((total % 12) + 12) % 12 });
   };
 
   const goToday = () => {
-    const [y, m] = todayISO.split('-').map(Number);
-    setCalendarMonth({ year: y, monthIndex: m - 1 });
+    setCalendarMonth({ year: Number(todayISO.slice(0, 4)), monthIndex: Number(todayISO.slice(5, 7)) - 1 });
   };
 
   return (
@@ -29,7 +26,7 @@ export function CalendarScreen() {
       <SectionHeader
         eyebrow="Records and estimates"
         title="Calendar"
-        subtitle="Recorded days are shown with solid marks. Estimated days use dashed outlines and are never presented as facts."
+        subtitle="Recorded days use solid marks. Estimated days use dashed outlines and are never presented as facts. Missing days mean nothing was recorded."
       />
 
       <div className="calendar-layout">
@@ -48,10 +45,28 @@ export function CalendarScreen() {
           <CalendarGrid />
 
           <ul className="calendar-legend" aria-label="Calendar legend">
-            <li><span className="legend-swatch legend-swatch--recorded" aria-hidden="true" /><DropIcon /> Recorded period</li>
-            <li><span className="legend-swatch legend-swatch--predicted" aria-hidden="true" /><EstimateIcon /> Estimated period</li>
-            <li><span className="legend-swatch legend-swatch--journal" aria-hidden="true" /><JournalIcon /> Journal entry</li>
+            {(Object.keys(MARKERS) as Array<keyof typeof MARKERS>).map((key) => (
+              <li key={key}>
+                <span className={`legend-swatch legend-swatch--${key}`} aria-hidden="true">
+                  <span className={`marker ${MARKERS[key].className}`} />
+                </span>
+                {MARKERS[key].legend}
+              </li>
+            ))}
+            <li>
+              <span className="legend-swatch legend-swatch--predicted" aria-hidden="true" />
+              <EstimateIcon /> Estimated period day (not recorded)
+            </li>
+            <li>
+              <span className="legend-swatch legend-swatch--journal" aria-hidden="true" />
+              <JournalIcon /> Journal entry
+            </li>
+            <li>
+              <span className="legend-swatch legend-swatch--approx" aria-hidden="true">~</span>
+              <DropIcon /> Approximate boundary
+            </li>
           </ul>
+          <p className="field-hint">Marker shapes and labels are a provisional treatment pending owner approval (O-06).</p>
         </Card>
 
         <DateDetailPanel />

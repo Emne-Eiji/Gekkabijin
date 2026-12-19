@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { readFile } from 'node:fs/promises';
 
 async function navTo(page: Page, label: 'Today' | 'Calendar' | 'Log' | 'Insights' | 'Settings') {
   const width = page.viewportSize()?.width ?? 1440;
@@ -8,62 +9,140 @@ async function navTo(page: Page, label: 'Today' | 'Calendar' | 'Log' | 'Insights
   await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
 }
 
-test('navigates all five primary sections', async ({ page }) => {
-  await page.goto('/');
-  await navTo(page, 'Today');
-  await navTo(page, 'Calendar');
+async function recordUnclassifiedBleeding(page: Page) {
   await navTo(page, 'Log');
+  await page.getByRole('switch', { name: 'Bleeding observed on this day' }).click();
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect(page.getByText('Saved on this device.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
+}
+
+test('navigates all five primary sections with section-only URLs', async ({ page }) => {
+  await page.goto('/');
+  for (const section of ['Today', 'Calendar', 'Log', 'Insights', 'Settings'] as const) {
+    await navTo(page, section);
+    expect(page.url()).toMatch(new RegExp(`#${section.toLowerCase()}$`));
+  }
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+});
+
+test('first launch is empty and contains no demo records or demo wording', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Nothing recorded today')).toBeVisible();
+  await expect(page.getByText('No activity yet')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/demo|fictional/i);
+
+  await navTo(page, 'Calendar');
+  await expect(page.getByText('No record').first()).toBeVisible();
+
   await navTo(page, 'Insights');
-  await navTo(page, 'Settings');
+  await expect(page.getByText('Not enough history yet')).toBeVisible();
 });
 
-test('calendar selects dates and navigates months', async ({ page }) => {
-  await page.goto('/');
-  await navTo(page, 'Calendar');
-  await page.getByRole('button', { name: /November 15, 2026/ }).click();
-  await expect(page.getByRole('heading', { name: /Sunday, November 15, 2026/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Next month' }).click();
-  await expect(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
-  await page.locator('#main-content').getByRole('button', { name: 'Today', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'November 2026' })).toBeVisible();
-});
-
-test('daily log saves a temporary demo entry', async ({ page }) => {
+test('daily log saves a persisted record, asks the start question and survives reload', async ({ page }) => {
   await page.goto('/');
   await navTo(page, 'Log');
-  await page.getByText('Period day', { exact: true }).click();
+  await page.getByRole('switch', { name: 'Bleeding observed on this day' }).click();
+  await page.getByText('Menstrual period', { exact: true }).click();
   await page.getByRole('button', { name: 'Medium', exact: true }).click();
-  await page.getByRole('button', { name: 'calm', exact: true }).click();
-  await page.getByLabel('Personal notes').fill('Demo note for testing.');
-  await page.getByRole('button', { name: 'Save demo entry' }).click();
-  await expect(page.getByText('Saved to temporary demo state. Not stored on this device.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Calm', exact: true }).click();
+  await page.getByLabel('Personal notes').fill('First test note.');
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect(page.getByText('Saved on this device.').first()).toBeVisible();
+
+  // The one optional boundary question is shown, never blocking.
+  await expect(page.getByRole('heading', { name: 'One optional question' })).toBeVisible();
+  await page.getByRole('button', { name: 'Yes, it started today' }).click();
+  await expect(page.getByText('Period start marked on this day.')).toBeVisible();
+
   await navTo(page, 'Today');
   await expect(page.getByText('Period recorded today')).toBeVisible();
+  await expect(page.getByText('since your last recorded start')).toBeVisible();
+  await expect(page.getByText('First test note.')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('Period recorded today')).toBeVisible();
+  await expect(page.getByText('First test note.')).toBeVisible();
+
+  await navTo(page, 'Calendar');
+  await expect(page.getByRole('button', { name: /Open period day/ }).first()).toBeVisible();
 });
 
-test('settings appearance, privacy and planned data dialogs work', async ({ page }) => {
+test('calendar selects dates, navigates months and opens the log for a day', async ({ page }) => {
   await page.goto('/');
+  await navTo(page, 'Calendar');
+  const title = page.locator('.calendar-toolbar__title');
+  const initialMonth = await title.textContent();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect(title).not.toHaveText(initialMonth ?? '');
+  await page.locator('#main-content').getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(title).toHaveText(initialMonth ?? '');
+
+  await page.locator('.calendar-grid__body button.calendar-day').nth(14).click();
+  await expect(page.locator('.date-detail__title')).toContainText('15');
+  await expect(page.getByRole('button', { name: /Record this day|Edit this day/ })).toBeVisible();
+});
+
+test('settings saves theme and estimates, exports a backup, previews an import and deletes all data', async ({ page }) => {
+  await page.goto('/');
+  await recordUnclassifiedBleeding(page);
+
   await navTo(page, 'Settings');
-  await expect(page.getByRole('heading', { name: 'Privacy' })).toBeVisible();
   await page.getByText('Dark', { exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('switch', { name: 'Show period estimates' }).click();
+  await expect(page.getByRole('switch', { name: 'Show period estimates' })).toHaveAttribute('aria-checked', 'false');
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('switch', { name: 'Show period estimates' })).toHaveAttribute('aria-checked', 'false');
   await page.getByText('Light', { exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-  await page.getByRole('button', { name: 'Preview' }).first().click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Local export — next phase' })).toBeVisible();
-  await page.getByRole('button', { name: 'Understood' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Export produces a versioned JSON file.
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export backup file' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^gekkabijin-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const path = await download.path();
+  const exported = JSON.parse(await readFile(path, 'utf8'));
+  expect(exported.format).toBe('gekkabijin-export');
+  expect(exported.formatVersion).toBe(1);
+  expect(exported.records).toHaveLength(1);
+  await expect(page.getByText(/Export prepared with 1 record/)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Clear fictional demo data' }).click();
-  await page.getByRole('button', { name: 'Clear demo data' }).click();
+  // Import validation: unsupported version is rejected with an error.
+  await page.locator('#import-file').setInputFiles({
+    name: 'bad.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'gekkabijin-export', formatVersion: 99, records: [] })),
+  });
+  await expect(page.getByRole('alert')).toContainText(/version 99/);
+
+  // Import validation: a valid file shows a preview and does not write yet (O-01 open).
+  await page.locator('#import-file').setInputFiles({
+    name: 'valid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(exported)),
+  });
+  await expect(page.getByText('1 valid record found')).toBeVisible();
+  await expect(page.getByText(/open decision O-01/)).toBeVisible();
+
+  // Delete all data with explicit confirmation.
+  await page.getByRole('button', { name: 'Delete all data' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete everything permanently' }).click();
+  await expect(page.getByText('All local journal data was deleted from this browser.')).toBeVisible();
+
   await navTo(page, 'Today');
+  await expect(page.getByText('Nothing recorded today')).toBeVisible();
   await expect(page.getByText('No activity yet')).toBeVisible();
-  await navTo(page, 'Settings');
-  await page.getByRole('button', { name: 'Restore example data' }).click();
-  await navTo(page, 'Today');
-  await expect(page.getByText('Recent activity')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('No activity yet')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
 test('does not request external application assets or personal-data endpoints', async ({ page }) => {
@@ -88,5 +167,15 @@ test('practical accessibility smoke checks on primary sections', async ({ page }
     await navTo(page, section);
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations, `${section} accessibility violations`).toEqual([]);
+  }
+});
+
+test('no horizontal overflow at 320px width on the primary sections', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/');
+  for (const section of ['Today', 'Calendar', 'Log', 'Insights', 'Settings'] as const) {
+    await navTo(page, section);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${section} horizontal overflow in CSS px`).toBeLessThanOrEqual(0);
   }
 });
