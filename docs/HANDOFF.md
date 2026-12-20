@@ -270,9 +270,11 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 - Import apply (O-01): resolved 2026-12-19 under WO-03A — merge by default,
   explicit conflict choices, atomic apply, rejected records block apply,
   replacement behind explicit destructive confirmation; covered by unit and
-  e2e tests. Deletion now reports deleted / blocked / failed honestly;
-  background database deletion can still be blocked by another open app
-  connection (covered by an e2e test and retry flow).
+  e2e tests. WO-03A-B corrected the IndexedDB deletion lifecycle: a blocked
+  deletion keeps the same request pending and finishes automatically when
+  other open connections close; a failed request reports failure and offers a
+  working retry without relying on the closed original connection. The status
+  and retry flows are covered by unit and e2e tests.
 - WO-03A closed the WO-03 dialog gaps: `Dialog` now renders in a portal,
   marks other body children inert, uses unique `useId` ids and restores focus.
 - Open owner items: **O-06** calendar marker artwork and wording (provisional
@@ -280,19 +282,20 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
   strict approximate-boundary rule retained (open, non-blocking), **D-18**
   user-facing medication-context wording review was not performed and remains
   an acceptance item.
-- Not yet done: independent review of the WO-03A and complete `progress` diff
-  (no independent reviewer was available); deployment; real-device and
-  screen-reader testing; Firefox/WebKit verification. Fresh WO-03A
+- Not yet done: independent review of the WO-03A, WO-03A-B and complete
+  `progress` diff (no independent reviewer was available); deployment;
+  real-device and screen-reader testing; Firefox/WebKit verification. Fresh WO-03A
   verification screenshots exist in `docs/screenshots/`; the older 12 Stage A
   baseline screenshots are retained as historical evidence.
 
 ## 8. Recommended next stage (requires a new work order)
 
-WO-03A is delivered on `progress` and awaits the owner's review. O-01 is
-resolved and import apply is implemented. The owner is asked to: review the
-fresh WO-03A screenshots and approve or revise **O-06** marker artwork and
-wording; confirm **O-07**; and arrange the D-18 medical-language review of the
-medication-context wording. An independent review of the WO-03A and complete
+WO-03A and the WO-03A-B deletion lifecycle correction are delivered on
+`progress` and await the owner's review. O-01 is resolved and import apply is
+implemented. The owner is asked to: review the fresh WO-03A screenshots and
+approve or revise **O-06** marker artwork and wording; confirm **O-07**; and
+arrange the D-18 medical-language review of the medication-context wording. An
+independent review of the WO-03A, WO-03A-B and complete
 `progress` diff, deployment (D-11 hosting direction), real-device and
 screen-reader accessibility testing and Firefox/WebKit verification are the
 remaining release steps; each begins only with an explicit work order. Nothing

@@ -70,6 +70,7 @@ const required = [
   'docs/reports/WO-01D-A-COMPLETION-REPORT.md',
   'docs/MEDICAL-BOUNDARY.md',
   'docs/reports/WO-03A-COMPLETION-REPORT.md',
+  'docs/reports/WO-03A-B-COMPLETION-REPORT.md',
 ];
 for (const path of required) expectFile(path, 'required deliverable');
 
@@ -275,6 +276,7 @@ expectContains(log, 'WO-01C', 'PROGRESS-LOG.md WO-01C entry');
 expectContains(log, 'WO-01D', 'PROGRESS-LOG.md WO-01D entry');
 expectContains(log, 'WO-01D-A', 'PROGRESS-LOG.md WO-01D-A entry');
 expectContains(log, 'WO-03A', 'PROGRESS-LOG.md WO-03A entry');
+expectContains(log, 'WO-03A-B', 'PROGRESS-LOG.md WO-03A-B entry');
 
 // ---------------------------------------------------------------------------
 // WO-01B behaviour specifications: key rules of each document

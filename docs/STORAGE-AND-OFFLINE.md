@@ -118,24 +118,39 @@ transaction, so the import is atomic: no partial application. On success the
 app reloads records and preferences from the repository and clears the
 preview.
 
-## 4. Full deletion (honest outcomes)
+## 4. Full deletion (tracked lifecycle)
 
-`deleteEverything` first clears the `records` and `preferences` stores in one
-transaction. Only if that succeeds does it close the connection and ask
-IndexedDB to delete the database itself. The result reports the actual
-outcome:
+Full deletion has an explicit lifecycle: `idle`, `deleting`, `blocked`,
+`deleted` and `failed`. `blocked` is not terminal. The contract exposes
+`DeletionStatus`, `getDeletionStatus()` and `subscribeDeletion()` so the
+application can mirror the real state.
 
-| `databaseDeletion` | Meaning | Interface behaviour |
+When a connection is open, `deleteEverything` first clears the `records` and
+`preferences` stores in one transaction. It then closes that connection and
+asks IndexedDB to delete the database. `blocked` keeps the same deletion
+request pending; a later `success` or `error` on that request drives the
+terminal state. A call made while `deleting` or `blocked` returns the same
+pending promise and never starts a second competing request. The operation
+does not require an open connection, so a retry after failure works without
+the connection that the failed attempt closed. `open()` refuses while deletion
+is `deleting` or `blocked` so the repository cannot block itself.
+
+| State | Meaning | Interface behaviour |
 |---|---|---|
-| `deleted` | Stores cleared and the database itself removed | Reports that records, preferences and the local database were deleted; reopens a fresh empty database |
-| `failed` | Stores cleared, but the database itself could not be removed | Reports that records and preferences were cleared but the database could not be removed; app reopens the cleared database and tells the user to clear site data in browser settings |
-| `blocked` | Stores cleared, but another open connection blocked database deletion | Reports plainly that records and preferences were cleared and another Gekkabijin window kept the database open; offers Try again after closing other windows |
+| `idle` | No deletion operation is tracked | Ordinary Settings controls |
+| `deleting` | Stores are being cleared or the database removal request is in progress | Shows `Deleting your journal data…`; delete control disabled |
+| `blocked` | Stores were cleared when a connection was open, and the same pending request is waiting for another connection to close | Says deletion is waiting for another open Gekkabijin window or connection to close; no success or failure claim; no retry click is needed. A later `success` changes the UI to deleted automatically; a later `error` changes it to failed |
+| `deleted` | The database itself was removed | Reports `Your Gekkabijin journal database has been deleted.` and that browser/operating-system backups and export files are not removed; opens a fresh empty database connection |
+| `failed` | The request errored or the store-clearing transaction failed | Reports failure with the actual error message; preserves the typed error and cause for diagnosis; keeps the failed status visible even after reopening the cleared database; offers a functional Try again action |
 
-If the store-clearing transaction fails, no success is reported and the
-previous data stays in place. The confirmation dialog explains that the app
-cannot guarantee deletion of copies outside its control: browser or device
-backups, filesystem remnants, and export files saved earlier. The interface
-never claims complete deletion when the underlying operation did not succeed.
+The terminal `DeleteOutcome.databaseDeletion` is `deleted` or `failed`. If a
+deletion request reports `blocked` and later errors, only failure is
+reported; if it later succeeds, only success is reported. If the store-clearing
+transaction fails, no success is reported, no data is cleared, and the previous
+journal stays in place. The confirmation dialog explains that the app cannot
+guarantee deletion of copies outside its control: browser or device backups,
+filesystem remnants, and export files saved earlier. The interface never
+claims complete deletion when the underlying operation did not succeed.
 
 ## 5. Service worker and offline operation
 

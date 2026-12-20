@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
-WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03 and WO-03A
+WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A and WO-03A-B
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -48,13 +48,15 @@ then the documents below as needed.
 - The application in `src/` is the **implemented local-first journal on
   `progress`** (WO-03 and WO-03A): five sections on the pure domain engine,
   IndexedDB schema v2 persistence, export, merge-by-default import with
-  conflict choices and explicit replace confirmation, atomic import apply,
-  honest deletion outcomes, the permanent medical boundary with required
-  disclosures, provisional calendar markers, and a production service worker
-  for offline use with a waiting-update flow. O-01 is resolved; marker artwork
-  and wording are provisional pending O-06; O-07 remains open under the strict
-  rule; the D-18 wording review was not performed and remains an acceptance
-  item. Independent review of the WO-03A / `progress` diff was not performed.
+  conflict choices and explicit replace confirmation, atomic import apply, a
+  tracked deletion lifecycle (blocked waits and completes automatically;
+  failed reports failure and retries safely), the permanent medical boundary
+  with required disclosures, provisional calendar markers, and a production
+  service worker for offline use with a waiting-update flow. O-01 is resolved;
+  marker artwork and wording are provisional pending O-06; O-07 remains open
+  under the strict rule; the D-18 wording review was not performed and remains
+  an acceptance item. Independent review of the WO-03A / WO-03A-B / `progress`
+  diff was not performed.
   Nothing is merged to `main`. See [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
@@ -111,3 +113,4 @@ specifications govern.
 | [reports/WO-02-COMPLETION-REPORT.md](reports/WO-02-COMPLETION-REPORT.md) | The WO-02 Stage B report: engineering readiness (O-05), the pure domain engine and module inventory, the traceability of decisions and specifications to implementation and tests, the full verification evidence, the independent review findings, delivery archive |
 | [reports/WO-03-COMPLETION-REPORT.md](reports/WO-03-COMPLETION-REPORT.md) | The WO-03 report: Stages C–G implementation on `progress`, owner-decision and independent-review status, privacy/network audit, verification evidence, delivery archive and SHA-256 |
 | [reports/WO-03A-COMPLETION-REPORT.md](reports/WO-03A-COMPLETION-REPORT.md) | The WO-03A report: O-01 import apply, honest deletion, permanent medical boundary and disclosures, accessibility and update work, fresh verification results, screenshots, independent-review status, archive and open owner items |
+| [reports/WO-03A-B-COMPLETION-REPORT.md](reports/WO-03A-B-COMPLETION-REPORT.md) | The WO-03A-B correction report: confirmed IndexedDB deletion lifecycle defect, tracked request correction, state machine, lifecycle tests A–G, focused and full verification results, commit hashes and remaining limitations |

@@ -24,6 +24,7 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 | WO-02 Stage B domain engine | Completed under WO-02 on `progress`; awaits owner review |
 | WO-03 Stages C–G implementation | Completed under WO-03 on `progress`; awaits owner review |
 | WO-03A O-01 import apply, honest deletion, permanent medical boundary (D-26), disclosures, accessibility/update verification and fresh screenshots | Completed on `progress` (2026-12-19); awaits owner review and independent review |
+| WO-03A-B IndexedDB deletion lifecycle correction and verification | Completed on `progress` (2026-12-20); awaits independent review and owner acceptance |
 
 ## 2. Current approved implementation stages (each begins only via a work order)
 
@@ -32,9 +33,9 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 | Stage B — Domain implementation | Pure calculation engine, validating `LocalDate`, table-driven unit tests | Completed under WO-02 on `progress`; awaits owner review |
 | Stage C — Persistence | IndexedDB repository, versioned schema, migrations, failure states | Implemented under WO-03 on `progress` (see `docs/STORAGE-AND-OFFLINE.md`) |
 | Stage D — Interface connection | Screens read domain selectors; demo constants removed; history integration (D-07) | Implemented under WO-03 on `progress`; marker artwork/wording provisional pending O-06 |
-| Stage E — Export, import, deletion | Local, validated, atomic, recoverable (see `docs/VALIDATION-SPEC.md` §5) | Implemented under WO-03/WO-03A on `progress`: export; import preview; merge by default with explicit conflict choices and idempotent merge; rejected records block apply; atomic apply; replace only after explicit destructive confirmation; honest deletion outcomes (deleted / blocked by another open connection / failed) |
+| Stage E — Export, import, deletion | Local, validated, atomic, recoverable (see `docs/VALIDATION-SPEC.md` §5) | Implemented under WO-03/WO-03A on `progress`: export; import preview; merge by default with explicit conflict choices and idempotent merge; rejected records block apply; atomic apply; replace only after explicit destructive confirmation; tracked deletion lifecycle (deleting / blocked waiting for another open connection / deleted / failed with retry) |
 | Stage F — Service worker and offline | App-shell precache, updates, offline matrix | Implemented under WO-03 on `progress` |
-| Stage G — Audit and release readiness | Privacy/network audit, a11y/responsive evidence, docs | WO-03A verification and delivery report on `progress`; fresh verification screenshots captured; permanent medical boundary recorded (D-26); **independent review not performed**; awaits owner decision on O-06 (provisional markers), confirmation of O-07 and the D-18 wording review (not performed) |
+| Stage G — Audit and release readiness | Privacy/network audit, a11y/responsive evidence, docs | WO-03A verification and delivery report on `progress`; WO-03A-B deletion lifecycle correction and verification report; fresh verification screenshots captured; permanent medical boundary recorded (D-26); **independent review not performed**; awaits owner decision on O-06 (provisional markers), confirmation of O-07 and the D-18 wording review (not performed) |
 
 The 22–32 engineer-day planning estimate (D-12) covers these stages and is a
 planning estimate only, to be reassessed as stages are specified.

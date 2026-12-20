@@ -115,13 +115,15 @@ The interface is organised into five sections:
 
 | State | Content |
 |---|---|
-| **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store (schema v2): records, boundary questions, reminders, estimates, validated **merge-by-default import** with conflict choices and explicit replacement confirmation, atomic apply, export, honest full-deletion outcomes, provisional calendar markers, and an app-shell service worker for offline use with a waiting-update banner |
+| **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store (schema v2): records, boundary questions, reminders, estimates, validated **merge-by-default import** with conflict choices and explicit replacement confirmation, atomic apply, export, a tracked full-deletion lifecycle (deleting, waiting for an open connection, deleted, failed with retry), provisional calendar markers, and an app-shell service worker for offline use with a waiting-update banner |
 | **Decisions in force** | O-01 is resolved: merge is the default import mode; replacement is an explicit destructive action with confirmation. **O-06** calendar marker artwork and wording remain provisional (fresh WO-03A screenshots are provided for owner review). **O-07** strict rule is retained: approximate boundaries never influence calculations (open, non-blocking). **D-18** medication context is descriptive only; the user-facing wording review was **not performed** and remains an acceptance item — no medical-review claim is made. The permanent medical boundary is recorded as D-26 (`docs/MEDICAL-BOUNDARY.md`) |
-| **Verified** | Typecheck, unit tests (domain, storage, transfer, calendar states, content boundary), production build, Playwright e2e on desktop and mobile Chromium (import merge/conflict/idempotence/override/replace, rejected records blocking apply, blocked deletion recovery, service-worker update flow, offline reload, disclosures, accessibility smoke checks, no external requests, 320 px overflow), and both specification checkers |
-| **Not done** | Independent review of the WO-03A / `progress` diff, deployment, real-device and screen-reader testing, and Firefox/WebKit verification |
+| **Verified** | Typecheck, unit tests (domain, storage, transfer, calendar states, content boundary), production build, Playwright e2e on desktop and mobile Chromium (import merge/conflict/idempotence/override/replace, rejected records blocking apply, blocked deletion waiting and automatic recovery, failure retry, service-worker update flow, offline reload, disclosures, accessibility smoke checks, no external requests, 320 px overflow), and both specification checkers |
+| **Not done** | Independent review of the WO-03A / WO-03A-B / `progress` diff, deployment, real-device and screen-reader testing, and Firefox/WebKit verification |
 
 Nothing is claimed that was not run: see
 [`docs/reports/WO-03A-COMPLETION-REPORT.md`](docs/reports/WO-03A-COMPLETION-REPORT.md)
+and
+[`docs/reports/WO-03A-B-COMPLETION-REPORT.md`](docs/reports/WO-03A-B-COMPLETION-REPORT.md)
 for the exact commands and results, and
 [`docs/STORAGE-AND-OFFLINE.md`](docs/STORAGE-AND-OFFLINE.md) for storage,
 export/import and offline behaviour. **Browser storage is not automatically
@@ -290,9 +292,10 @@ entry points:
   only after selecting it and confirming a destructive dialog. A file with
   rejected records cannot be applied. Import apply is atomic.
 - **Deletion reports honestly.** The confirmation explains that browser or
-  device backups and earlier export files cannot be deleted by the app. The
-  result distinguishes database deleted, deletion blocked by another open app
-  window, and store clearing failed; no success is reported when the operation
+  device backups and earlier export files cannot be deleted by the app. A
+  deletion waits when another open app connection blocks it, then finishes
+  automatically when that connection closes. A failed deletion stays visibly
+  failed and offers a working retry; no success is reported when the operation
   did not succeed.
 
 ### Accessibility
@@ -313,7 +316,8 @@ Completed stages: domain engine (WO-02) → persistence → interface connection
 export/import and deletion → service worker and offline → audit and release
 readiness (WO-03), followed by WO-03A (O-01 import apply, honest deletion,
 permanent medical boundary and disclosures, dialog accessibility, update
-verification and fresh screenshots), all on `progress` pending owner review.
+verification and fresh screenshots) and WO-03A-B (IndexedDB deletion lifecycle
+correction and verification), all on `progress` pending owner review.
 Each stage begins only with an explicit work order. Longer-term ideas are recorded as *not approved*
 directions in
 [`docs/future-plan/`](docs/future-plan/).

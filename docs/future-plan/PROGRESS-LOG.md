@@ -363,3 +363,26 @@ evidence lives in stage reports under `docs/reports/`.
   strict rule is retained (approximate boundaries stay calculation-inert).
 - Independent review of the WO-03A / complete `progress` diff was not
   performed. Nothing was merged to `main`; the owner retains acceptance.
+
+## 2026-12-20 — WO-03A-B: IndexedDB deletion lifecycle correction
+
+- **Confirmed defect:** blocked database deletion was resolved as final and its
+  pending request was lost; retry depended on a connection the first attempt
+  had closed; later success or asynchronous error could not update the UI; a
+  failed deletion could look like an empty fresh journal.
+- **Correction:** one tracked deletion request stays pending through `blocked`
+  until its actual `success` or `error`. `blocked` is non-terminal and updates
+  the UI to a waiting state; closing the other connection lets the same request
+  finish and update automatically. Calls while pending return the same promise,
+  so duplicate requests cannot start. Retry after failure works without the
+  closed original connection. A fresh connection is opened after terminal
+  outcomes, and failed status stays visible after reopening.
+- **Tests and verification:** storage tests cover immediate success, blocked
+  then automatic success, blocked then asynchronous error, retry after failure,
+  duplicate-request protection and repository lifecycle (A–G). E2E tests cover
+  blocked-to-success and failure-to-retry on desktop and mobile Chromium.
+  Full verification: 402 unit tests, 34 E2E tests, build, 1119 specification
+  checks and documentation checks passed.
+- **Scope:** source, tests and directly related documentation only; WO-03A
+  commits preserved; no merge to `main`; independent review not performed under
+  this work order.

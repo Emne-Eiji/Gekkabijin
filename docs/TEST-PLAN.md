@@ -2,7 +2,7 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/TEST-PLAN.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C, corrected by WO-01C-A) — specification; implemented stages record their fresh verification results in §2f and §10
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C, corrected by WO-01C-A) — specification; implemented stages record their fresh verification results in §2f, §10 and §11
 **Status:** Stage A audit corrections, observation-lifecycle rules, boundary-confirmation rules and the BC-19 conflict-state correction applied (WO-01A, WO-01B, WO-01C, WO-01C-A); accepted by the product owner with Stage A (WO-01D, 2026-12-01); Stages B–G implemented under WO-02, WO-03 and WO-03A on `progress`; implementation status of the case matrix is recorded in §6, §7, §10 and the stage reports
 
 ---
@@ -463,3 +463,41 @@ WO-03A evidence details:
   (not performed; no reviewer available). D-18 medical-language review was not
   performed. O-06 remains open with provisional markers; O-07 remains open with
   the strict rule retained.
+
+## 11. WO-03A-B verification record (2026-12-20)
+
+Environment: Windows (Git Bash), Node v26.15.1, npm 11.21.3, Playwright
+Chromium. Commands were run on the corrected `progress` worktree.
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency install | `npm ci` | Exit 0; 0 vulnerabilities |
+| TypeScript | `npm run typecheck` | Exit 0 |
+| Test TypeScript | `npm run typecheck:tests` | Exit 0 |
+| Focused storage suite | `npx vitest run tests/unit/storage.test.ts` | **33 passed (33)**, exit 0 |
+| Focused deletion E2E | `CI=1 npx playwright test tests/e2e/app.spec.ts -g "delete\|deletion"` | **6 passed (6)**, desktop + mobile Chromium, exit 0 |
+| Unit suite | `npm run test:unit` | **402 passed (402)**, 18 files, exit 0 |
+| Production build | `npm run build` | Exit 0 |
+| Full E2E suite | `CI=1 npm run test:e2e` | **34 passed (34)**, desktop + mobile Chromium, exit 0 |
+| Spec arithmetic | `node scripts/verify-spec-examples.mjs` | ALL CHECKS PASSED (1119 checks), exit 0 |
+| Documentation consistency | `node scripts/verify-docs.mjs` | ALL CHECKS PASSED (32 required documents, 31 asset files, 21 living documents), exit 0 |
+| Privacy/network | e2e external-request assertions unchanged | Passed; no external application requests |
+| Git scope | `git status`, `git diff --check` | Only intended source, test and documentation files changed; `main` untouched |
+
+WO-03A-B deletion coverage:
+
+- Repository tests cover immediate success (A), blocked then automatic
+  success without retry (B/D), blocked then asynchronous error (C), retry
+  after terminal failure without the closed original connection (E), no
+  duplicate deletion request while pending (F), and repository lifecycle after
+  deletion or failure including fresh empty initialization (G).
+- Store-clear failure still leaves records unchanged and reports
+  `STORAGE_WRITE_FAILED`; deletion request errors report
+  `STORAGE_DELETE_FAILED` and preserve the original cause.
+- Browser tests cover blocked deletion staying on Settings, showing the
+  waiting state, then updating to success automatically after the other
+  connection closes, and failure showing a Try again action that succeeds.
+- **Not verified in WO-03A-B:** independent review (not performed), D-18
+  medical-language review (not performed), O-06 final marker artwork/wording
+  and O-07 confirmation (owner decisions outstanding), Firefox/WebKit,
+  real-device and screen-reader testing.
