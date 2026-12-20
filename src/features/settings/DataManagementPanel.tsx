@@ -10,6 +10,7 @@ import {
   exportFileName,
   parseImportFile,
   planImport,
+  validateImportFileSize,
   serializeExportFile,
   type ConflictResolution,
   type ImportMode,
@@ -76,6 +77,13 @@ export function DataManagementPanel() {
     setResolutions({});
     setRestorePreferences(true);
     if (!file) return;
+    // File-level size validation happens before the file is read: an
+    // oversized file is never read into text, parsed or applied (IR-02).
+    const sizeCheck = validateImportFileSize(file.size);
+    if (!sizeCheck.ok) {
+      setImportError(sizeCheck.error);
+      return;
+    }
     try {
       const text = await file.text();
       const parsed = parseImportFile(text, todayISO);
@@ -195,8 +203,8 @@ export function DataManagementPanel() {
           <div>
             <p className="data-action__title">Import local data</p>
             <p className="data-action__copy">
-              Read a Gekkabijin backup file. The whole file is checked before anything is written. Merge is the
-              default: existing records stay unless you explicitly choose to use an imported record.
+              Read a Gekkabijin backup file (up to 10 MB). The whole file is checked before anything is written.
+              Merge is the default: existing records stay unless you explicitly choose to use an imported record.
             </p>
           </div>
           <div className="data-action__control">

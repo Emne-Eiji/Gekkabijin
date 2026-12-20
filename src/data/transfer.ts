@@ -48,6 +48,32 @@ export type ImportParseResult =
   | { readonly ok: true; readonly value: ImportPreview }
   | { readonly ok: false; readonly error: string };
 
+/**
+ * The documented maximum import file size (WO-03C, IR-02;
+ * `docs/VALIDATION-SPEC.md` §5 step 1): 10 MB, defined as 10 × 1024 × 1024
+ * bytes (10,485,760 bytes). The limit is enforced before the file is read or
+ * parsed; a file at the limit is accepted, one byte over is rejected.
+ */
+export const IMPORT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+export const IMPORT_FILE_TOO_LARGE_MESSAGE =
+  'This file is larger than the 10 MB import limit. Choose a smaller Gekkabijin export file. Nothing was changed.';
+
+export type ImportSizeResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
+
+/** UTF-8 byte length of a text value, without reading a file from disk. */
+export function textByteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/** Reject an oversized import file before its text is read or parsed. */
+export function validateImportFileSize(byteLength: number): ImportSizeResult {
+  if (!Number.isFinite(byteLength) || byteLength > IMPORT_MAX_FILE_BYTES) {
+    return { ok: false, error: IMPORT_FILE_TOO_LARGE_MESSAGE };
+  }
+  return { ok: true };
+}
+
 export type ImportMode = 'merge' | 'replace';
 
 /** How the user chooses to resolve one same-date conflict in merge mode. */
@@ -164,6 +190,10 @@ export function exportFileName(now: Date): string {
  * reported.
  */
 export function parseImportFile(text: string, today: LocalDate): ImportParseResult {
+  // File-level size validation runs first, before JSON parsing or any record
+  // validation: an oversized malformed file is rejected for its size only.
+  const sizeCheck = validateImportFileSize(textByteLength(text));
+  if (!sizeCheck.ok) return sizeCheck;
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

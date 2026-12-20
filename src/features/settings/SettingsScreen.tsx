@@ -24,7 +24,7 @@ export function SettingsScreen() {
           <h2 className="settings-title">Records set aside for review</h2>
           <p className="muted-copy">
             {quarantined.length} stored record{quarantined.length === 1 ? '' : 's'} failed validation when the
-            journal opened. {quarantined.length === 1 ? 'It was' : 'They were'} kept on this device, not deleted
+            journal was read. {quarantined.length === 1 ? 'It was' : 'They were'} kept on this device, not deleted
             and not changed, and excluded from calculations until corrected.
           </p>
           <ul className="detail-list">

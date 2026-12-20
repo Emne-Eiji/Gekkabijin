@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBObjectStore as FakeIDBObjectStore } from 'fake-indexeddb';
 import type { DayRecord } from '../../src/domain';
-import type { DeletionStatus, Repository, StoredPreferences } from '../../src/storage/contract';
+import type { DeletionStatus, QuarantinedRecord, Repository, StoredPreferences } from '../../src/storage/contract';
 import { DEFAULT_PREFERENCES } from '../../src/storage/contract';
 import { createIndexedDbRepository } from '../../src/storage/indexedDbRepository';
 import {
@@ -384,6 +384,8 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     expect(corrupt.ok).toBe(false);
     if (!corrupt.ok) expect(corrupt.error.code).toBe('STORAGE_CORRUPT');
 
+    expect(repo.getQuarantined().map((item) => item.date)).toEqual(['2026-12-01']);
+
     // The quarantined record is kept in place, not deleted or repaired.
     const check = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
     await check.open();
@@ -398,6 +400,72 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     rawCheck.close();
     check.close();
     repo.close();
+  });
+
+  it('IR-05 — surfaces corrupt records discovered after open through loadAll without duplicate counts', async () => {
+    const factory = new IDBFactory();
+    const name = 'quarantine-after-open';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-02', { journal: { notes: 'valid' } }), 'create');
+
+    const updates: (readonly QuarantinedRecord[])[] = [];
+    const unsubscribe = repo.subscribeQuarantine((list) => updates.push(list));
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toEqual([]);
+
+    // Another connection writes corrupt records after the app has opened.
+    const raw = await rawOpen(factory, name);
+    await rawPut(raw, RECORDS_STORE, { date: '2026-12-01', bleeding: { classification: 'not-a-state' } });
+    await rawPut(raw, RECORDS_STORE, { date: '2026-12-03', menstrualStart: true, menstrualStartApprox: true });
+    raw.close();
+
+    const all = await repo.loadAll();
+    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-02']);
+    const reported = updates[updates.length - 1];
+    expect(reported?.map((item) => item.date).sort()).toEqual(['2026-12-01', '2026-12-03']);
+    expect(repo.getQuarantined()).toHaveLength(2);
+
+    // Reading the same corrupt records again adds no duplicate entries and
+    // emits no repeated notification.
+    const notificationCount = updates.length;
+    const again = await repo.loadAll();
+    expect(again.ok && again.value.map((item) => item.date)).toEqual(['2026-12-02']);
+    expect(updates.length).toBe(notificationCount);
+    expect(repo.getQuarantined()).toHaveLength(2);
+    expect(repo.getQuarantined().map((item) => item.date).sort()).toEqual(['2026-12-01', '2026-12-03']);
+
+    unsubscribe();
+    repo.close();
+  });
+
+  it('IR-OBS-07 — deletion result status is the primary discriminator; failure is never success', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-discriminator';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01'), 'create');
+    const deleted = await repo.deleteEverything();
+    expect(deleted.status).toBe('deleted');
+    expect('ok' in deleted).toBe(false);
+
+    const failureFactory = new IDBFactory();
+    const failureName = 'delete-discriminator-failure';
+    const failedRepo = await freshRepository({ factory: failureFactory, name: failureName });
+    await failedRepo.repo.putRecord(record('2026-12-01'), 'create');
+    vi.spyOn(failureFactory, 'deleteDatabase').mockImplementation(() => {
+      const request = fakeDeleteRequest(true);
+      queueMicrotask(() => request.onerror?.(new Event('error')));
+      return request;
+    });
+    const failed = await failedRepo.repo.deleteEverything();
+    expect(failed.status).toBe('failed');
+    expect('ok' in failed).toBe(false);
+    // A caller that checks only the primary discriminator cannot read this
+    // terminal failure as success.
+    expect(failed.status === 'deleted').toBe(false);
+    if (failed.status === 'failed') {
+      expect(failed.error.code).toBe('STORAGE_DELETE_FAILED');
+      expect(failed.databaseDeletion).toBe('failed');
+    }
   });
 
   it('returns defaults for an empty preference store and round-trips saved preferences', async () => {
@@ -447,14 +515,12 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'light' });
 
     const deleted = await repo.deleteEverything();
-    expect(deleted.ok).toBe(true);
-    if (deleted.ok) {
-      expect(deleted.value).toEqual({
-        recordsCleared: true,
-        preferencesCleared: true,
-        databaseDeletion: 'deleted',
-      });
-    }
+    expect(deleted).toEqual({
+      status: 'deleted',
+      recordsCleared: true,
+      preferencesCleared: true,
+      databaseDeletion: 'deleted',
+    });
     expect(repo.getDeletionStatus()).toEqual({
       state: 'deleted',
       recordsCleared: true,
@@ -517,11 +583,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     const deleted = await deletion;
     unsubscribe();
 
-    expect(deleted.ok).toBe(true);
-    if (deleted.ok) {
-      expect(deleted.value.databaseDeletion).toBe('deleted');
-      expect(deleted.value.recordsCleared).toBe(true);
-      expect(deleted.value.preferencesCleared).toBe(true);
+    expect(deleted.status).toBe('deleted');
+    if (deleted.status === 'deleted') {
+      expect(deleted.databaseDeletion).toBe('deleted');
+      expect(deleted.recordsCleared).toBe(true);
+      expect(deleted.preferencesCleared).toBe(true);
     }
     expect(repo.getDeletionStatus().state).toBe('deleted');
     expect(repo.getDeletionStatus().error).toBeNull();
@@ -561,13 +627,13 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     const deleted = await deletion;
     unsubscribe();
 
-    expect(deleted.ok).toBe(true);
-    if (deleted.ok) {
-      expect(deleted.value.databaseDeletion).toBe('failed');
-      expect(deleted.value.recordsCleared).toBe(true);
-      expect(deleted.value.preferencesCleared).toBe(true);
-      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
-      expect(deleted.value.error?.cause).toBe(request.error);
+    expect(deleted.status).toBe('failed');
+    if (deleted.status === 'failed') {
+      expect(deleted.databaseDeletion).toBe('failed');
+      expect(deleted.recordsCleared).toBe(true);
+      expect(deleted.preferencesCleared).toBe(true);
+      expect(deleted.error.code).toBe('STORAGE_DELETE_FAILED');
+      expect(deleted.error.cause).toBe(request.error);
     }
     const status = repo.getDeletionStatus();
     expect(status.state).toBe('failed');
@@ -598,11 +664,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     });
 
     const first = await repo.deleteEverything();
-    expect(first.ok).toBe(true);
-    if (first.ok) {
-      expect(first.value.databaseDeletion).toBe('failed');
-      expect(first.value.recordsCleared).toBe(true);
-      expect(first.value.error?.code).toBe('STORAGE_DELETE_FAILED');
+    expect(first.status).toBe('failed');
+    if (first.status === 'failed') {
+      expect(first.databaseDeletion).toBe('failed');
+      expect(first.recordsCleared).toBe(true);
+      expect(first.error.code).toBe('STORAGE_DELETE_FAILED');
     }
     expect(repo.getDeletionStatus().state).toBe('failed');
 
@@ -613,11 +679,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     if (!write.ok) expect(write.error.code).toBe('STORAGE_UNAVAILABLE');
 
     const retry = await repo.deleteEverything();
-    expect(retry.ok).toBe(true);
-    if (retry.ok) {
-      expect(retry.value.recordsCleared).toBe(true);
-      expect(retry.value.preferencesCleared).toBe(true);
-      expect(retry.value.databaseDeletion).toBe('deleted');
+    expect(retry.status).toBe('deleted');
+    if (retry.status === 'deleted') {
+      expect(retry.recordsCleared).toBe(true);
+      expect(retry.preferencesCleared).toBe(true);
+      expect(retry.databaseDeletion).toBe('deleted');
     }
     expect(repo.getDeletionStatus().state).toBe('deleted');
     expect(spy).toHaveBeenCalledTimes(2);
@@ -655,7 +721,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
 
     other.close();
     const results = await Promise.all([first, second, third]);
-    expect(results.every((result) => result.ok && result.value.databaseDeletion === 'deleted')).toBe(true);
+    expect(results.every((result) => result.status === 'deleted')).toBe(true);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(repo.getDeletionStatus().state).toBe('deleted');
   });
@@ -669,7 +735,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
 
     const deleted = await repo.deleteEverything();
-    expect(deleted.ok && deleted.value.databaseDeletion).toBe('deleted');
+    expect(deleted.status).toBe('deleted');
 
     // The old, closed repository cannot read or write stale in-memory records.
     const staleRead = await repo.loadAll();
@@ -701,7 +767,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     });
 
     const failed = await failedRepo.repo.deleteEverything();
-    expect(failed.ok && failed.value.databaseDeletion).toBe('failed');
+    expect(failed.status).toBe('failed');
     expect(failedRepo.repo.getDeletionStatus().state).toBe('failed');
     const closedRead = await failedRepo.repo.loadAll();
     expect(closedRead.ok).toBe(false);
@@ -717,7 +783,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
 
     spy.mockRestore();
     const retry = await failedRepo.repo.deleteEverything();
-    expect(retry.ok && retry.value.databaseDeletion).toBe('deleted');
+    expect(retry.status).toBe('deleted');
     expect(failedRepo.repo.getDeletionStatus().state).toBe('deleted');
   });
 
@@ -732,11 +798,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     });
 
     const deleted = await repo.deleteEverything();
-    expect(deleted.ok).toBe(true);
-    if (deleted.ok) {
-      expect(deleted.value.databaseDeletion).toBe('failed');
-      expect(deleted.value.recordsCleared).toBe(true);
-      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
+    expect(deleted.status).toBe('failed');
+    if (deleted.status === 'failed') {
+      expect(deleted.databaseDeletion).toBe('failed');
+      expect(deleted.recordsCleared).toBe(true);
+      expect(deleted.error.code).toBe('STORAGE_DELETE_FAILED');
     }
     expect(repo.getDeletionStatus().state).toBe('failed');
 
@@ -762,13 +828,13 @@ describe('IndexedDB repository — quarantine and preferences', () => {
 
     const deleted = await repo.deleteEverything();
     spy.mockRestore();
-    expect(deleted.ok).toBe(true);
-    if (deleted.ok) {
-      expect(deleted.value.databaseDeletion).toBe('failed');
-      expect(deleted.value.recordsCleared).toBe(true);
-      expect(deleted.value.preferencesCleared).toBe(true);
-      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
-      expect(deleted.value.error?.cause).toBeInstanceOf(Error);
+    expect(deleted.status).toBe('failed');
+    if (deleted.status === 'failed') {
+      expect(deleted.databaseDeletion).toBe('failed');
+      expect(deleted.recordsCleared).toBe(true);
+      expect(deleted.preferencesCleared).toBe(true);
+      expect(deleted.error.code).toBe('STORAGE_DELETE_FAILED');
+      expect(deleted.error.cause).toBeInstanceOf(Error);
     }
     expect(repo.getDeletionStatus().state).toBe('failed');
 
@@ -788,8 +854,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
       throw Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' });
     });
     const deleted = await repo.deleteEverything();
-    expect(deleted.ok).toBe(false);
-    if (!deleted.ok) expect(deleted.error.code).toBe('STORAGE_WRITE_FAILED');
+    expect(deleted.status).toBe('failed');
+    if (deleted.status === 'failed') {
+      expect(deleted.databaseDeletion).toBe('not-attempted');
+      expect(deleted.error.code).toBe('STORAGE_WRITE_FAILED');
+    }
     expect(repo.getDeletionStatus()).toMatchObject({
       state: 'failed',
       recordsCleared: false,

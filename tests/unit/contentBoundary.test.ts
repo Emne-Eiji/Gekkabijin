@@ -47,6 +47,16 @@ describe('permanent product boundary (WO-03A §2.1)', () => {
     expect(files.length).toBeGreaterThan(20);
   });
 
+  it('keeps the unreviewed Insights signposting sentence absent pending D-18 (WO-03C, IR-03)', () => {
+    const insights = readFileSync(join(process.cwd(), 'src', 'features', 'insights', 'InsightsScreen.tsx'), 'utf8');
+    expect(insights).not.toContain(
+      'For questions about your health, speak with a qualified healthcare professional.',
+    );
+    // The approved general and forecast disclosures remain present.
+    expect(insights).toContain('GENERAL_DISCLOSURE');
+    expect(insights).toContain('FORECAST_DISCLOSURE');
+  });
+
   it('does not contain affirmative medical-advice or diagnostic copy', () => {
     const text = sourceText();
     const prohibited = [

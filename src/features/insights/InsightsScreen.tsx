@@ -170,7 +170,7 @@ export function InsightsScreen() {
         <p className="muted-copy">{GENERAL_DISCLOSURE}</p>
         <p className="muted-copy">
           These summaries describe only what you have recorded. Approximate dates are never used in these
-          calculations. For questions about your health, speak with a qualified healthcare professional.
+          calculations.
         </p>
       </Card>
     </section>

@@ -157,7 +157,7 @@ export interface RepositoryInfo {
   readonly version: number;
   /** The number of records currently stored. */
   readonly recordCount: number;
-  /** Records that were quarantined when the store was opened or migrated. */
+  /** Records quarantined during open and any reads so far (WO-03C, IR-05). */
   readonly quarantined: readonly QuarantinedRecord[];
 }
 
@@ -188,19 +188,36 @@ export interface DeletionStatus {
 }
 
 /** Terminal result of the database-level deletion request. */
-export type DatabaseDeletionOutcome = 'deleted' | 'failed';
+export type DatabaseDeletionOutcome = 'deleted' | 'failed' | 'not-attempted';
 
 /**
- * The terminal outcome of full deletion: the stores were cleared in one
- * transaction (or the whole database was removed), and the database itself
- * was either removed or the removal failed.
+ * The terminal outcome of full deletion, as a discriminated union (WO-03C,
+ * IR-OBS-07). The primary discriminator is `status`: a terminal failure is
+ * never represented as success. A blocked request is not terminal and is
+ * reported through `DeletionStatus` while the promise stays pending.
+ *
+ * - `status: 'deleted'` — the stores were cleared (or had already been
+ *   cleared) and the application-owned database itself was removed.
+ * - `status: 'failed'` — either the store-clearing transaction failed
+ *   (`databaseDeletion: 'not-attempted'`, nothing was cleared) or the
+ *   database removal failed (`databaseDeletion: 'failed'`, the stores were
+ *   cleared when `recordsCleared`/`preferencesCleared` are true). `error`
+ *   names the failure.
  */
-export interface DeleteOutcome {
-  readonly recordsCleared: boolean;
-  readonly preferencesCleared: boolean;
-  readonly databaseDeletion: DatabaseDeletionOutcome;
-  readonly error?: StorageError;
-}
+export type DeleteOutcome =
+  | {
+      readonly status: 'deleted';
+      readonly recordsCleared: true;
+      readonly preferencesCleared: true;
+      readonly databaseDeletion: 'deleted';
+    }
+  | {
+      readonly status: 'failed';
+      readonly recordsCleared: boolean;
+      readonly preferencesCleared: boolean;
+      readonly databaseDeletion: 'failed' | 'not-attempted';
+      readonly error: StorageError;
+    };
 
 /**
  * The repository boundary (`docs/ARCHITECTURE.md` §5, rule 2). The
@@ -262,10 +279,24 @@ export interface Repository {
    * request is already deleting or blocked returns that same pending promise;
    * it never starts a second competing deletion request.
    */
-  deleteEverything(): Promise<StorageResult<DeleteOutcome>>;
+  deleteEverything(): Promise<DeleteOutcome>;
 
   /** The current or last full-deletion lifecycle snapshot. */
   getDeletionStatus(): DeletionStatus;
+
+  /**
+   * The quarantined records discovered so far in this repository session.
+   * New quarantine entries discovered by any read (for example `loadAll`)
+   * are included; duplicates are never added.
+   */
+  getQuarantined(): readonly QuarantinedRecord[];
+
+  /**
+   * Subscribe to quarantine changes (WO-03C, IR-05). The listener is called
+   * immediately with the current list and again whenever a read discovers a
+   * new quarantined record. Returns an unsubscribe function.
+   */
+  subscribeQuarantine(listener: (quarantined: readonly QuarantinedRecord[]) => void): () => void;
 
   /**
    * Subscribe to full-deletion lifecycle changes. The listener is called

@@ -5,7 +5,7 @@
  * answers are interaction state only and never touch a record.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAppState } from '../../app/AppState';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -35,6 +35,23 @@ export function BoundaryQuestionCard({ question, eventDate, onDismiss }: Boundar
   const [recoveryPrecision, setRecoveryPrecision] = useState<'exact' | 'approximate'>('exact');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [sameDateConfirm, setSameDateConfirm] = useState(false);
+  const actionInFlight = useRef(false);
+
+  // Prevent duplicate activation from writing a second assertion while an
+  // answer is being saved (WO-03C, IR-06).
+  const runExclusive = async (action: () => Promise<void>) => {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
+    setSaving(true);
+    try {
+      await action();
+    } finally {
+      actionInFlight.current = false;
+      setSaving(false);
+    }
+  };
 
   const periodOf = (key: string): LocalDate => key.split(':')[0] as LocalDate;
 
@@ -108,24 +125,48 @@ export function BoundaryQuestionCard({ question, eventDate, onDismiss }: Boundar
       finish('Period start marked on this day.');
     };
 
+    const persistRecoveredStart = async (date: LocalDate) => {
+      const applied = applyRecoveredStart(records, date, recoveryPrecision, eventDate);
+      if (!applied.ok) {
+        setError(applied.error.message);
+        return;
+      }
+      if (!(await saveAssertionRecord(applied.value.records, date))) return;
+      await saveAnswer(period, 'recovery', { state: 'answered-terminal', date: todayISO });
+      finish(
+        applied.value.outcome.resolvesTo === 'earlier-date'
+          ? `Recorded a start on ${formatLongDate(date)}.`
+          : 'Start recorded for this day.',
+      );
+    };
+
     const startedEarlier = async () => {
       const parsed = fromInput(recoveryDate, todayISO);
       if (!parsed.ok) {
         setError(parsed.error.message);
         return;
       }
-      const applied = applyRecoveredStart(records, parsed.value, recoveryPrecision, eventDate);
-      if (!applied.ok) {
-        setError(applied.error.message);
+      // D-20 / BC-17: a recovery date equal to the recording date resolves to
+      // the "started today" path only after an explicit confirmation. No
+      // assertion and no interaction answer are written before confirmation.
+      if (parsed.value === eventDate) {
+        setError(null);
+        setSameDateConfirm(true);
         return;
       }
-      if (!(await saveAssertionRecord(applied.value.records, parsed.value))) return;
-      await saveAnswer(period, 'recovery', { state: 'answered-terminal', date: todayISO });
-      finish(
-        applied.value.outcome.resolvesTo === 'earlier-date'
-          ? `Recorded a start on ${formatLongDate(parsed.value)}.`
-          : 'Start recorded for this day.',
-      );
+      await persistRecoveredStart(parsed.value);
+    };
+
+    const confirmSameDate = async () => {
+      const result = applyStartConfirmation(records, eventDate);
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
+      if (!(await saveAssertionRecord(result.value, eventDate))) return;
+      await saveAnswer(period, 'start', { state: 'answered-terminal', date: todayISO });
+      setSameDateConfirm(false);
+      finish('Period start marked on this day.');
     };
 
     return (
@@ -133,14 +174,21 @@ export function BoundaryQuestionCard({ question, eventDate, onDismiss }: Boundar
         <h2>One optional question</h2>
         <p className="muted-copy">Did your period start on this day?</p>
         <div className="question-card__actions">
-          <Button onClick={() => void startedToday()}>Yes, it started today</Button>
-          <Button variant="secondary" onClick={() => setRecoveryOpen(true)}>No, it started earlier</Button>
+          <Button disabled={saving} onClick={() => void runExclusive(startedToday)}>
+            Yes, it started today
+          </Button>
+          <Button variant="secondary" disabled={saving} onClick={() => setRecoveryOpen(true)}>
+            No, it started earlier
+          </Button>
           <Button
             variant="ghost"
-            onClick={() => {
-              void saveAnswer(period, 'start', { state: 'answered-unknown', date: todayISO });
-              finish('No problem — we will not ask again for this period.');
-            }}
+            disabled={saving}
+            onClick={() =>
+              void runExclusive(async () => {
+                await saveAnswer(period, 'start', { state: 'answered-unknown', date: todayISO });
+                finish('No problem — we will not ask again for this period.');
+              })
+            }
           >
             I don’t remember
           </Button>
@@ -148,31 +196,61 @@ export function BoundaryQuestionCard({ question, eventDate, onDismiss }: Boundar
         </div>
         {recoveryOpen && (
           <div className="recovery-form">
-            <label className="field" htmlFor="recovery-date">
-              <span className="field-label">When did it start?</span>
-              <input
-                id="recovery-date"
-                className="input"
-                type="date"
-                value={recoveryDate}
-                max={eventDate}
-                onChange={(e) => setRecoveryDate(e.target.value)}
-              />
-            </label>
-            <SegmentedControl
-              label="Date precision"
-              name="recovery-precision"
-              options={[
-                { value: 'exact', label: 'Exact' },
-                { value: 'approximate', label: 'Approximate' },
-              ]}
-              value={recoveryPrecision}
-              onChange={(value) => setRecoveryPrecision(value as 'exact' | 'approximate')}
-            />
-            <p className="field-hint">
-              An approximate date is kept and shown with a qualifier, but it is never used in calculations.
-            </p>
-            <Button onClick={() => void startedEarlier()}>Save start date</Button>
+            {sameDateConfirm ? (
+              <div role="group" aria-label="Confirm same-day period start">
+                <p className="muted-copy">
+                  You entered {formatLongDate(eventDate)}, which is the day of this journal event. This answer
+                  will be treated as the “the period started today” path and will mark an exact period start on
+                  that day.
+                </p>
+                <div className="question-card__actions">
+                  <Button disabled={saving} onClick={() => void runExclusive(confirmSameDate)}>
+                    Yes, confirm it started today
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={saving}
+                    onClick={() => {
+                      // Cancel writes nothing and does not advance the workflow.
+                      setSameDateConfirm(false);
+                      setError(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <label className="field" htmlFor="recovery-date">
+                  <span className="field-label">When did it start?</span>
+                  <input
+                    id="recovery-date"
+                    className="input"
+                    type="date"
+                    value={recoveryDate}
+                    max={eventDate}
+                    onChange={(e) => setRecoveryDate(e.target.value)}
+                  />
+                </label>
+                <SegmentedControl
+                  label="Date precision"
+                  name="recovery-precision"
+                  options={[
+                    { value: 'exact', label: 'Exact' },
+                    { value: 'approximate', label: 'Approximate' },
+                  ]}
+                  value={recoveryPrecision}
+                  onChange={(value) => setRecoveryPrecision(value as 'exact' | 'approximate')}
+                />
+                <p className="field-hint">
+                  An approximate date is kept and shown with a qualifier, but it is never used in calculations.
+                </p>
+                <Button disabled={saving} onClick={() => void runExclusive(startedEarlier)}>
+                  Save start date
+                </Button>
+              </>
+            )}
           </div>
         )}
         {error && <p role="alert" className="field-error">{error}</p>}

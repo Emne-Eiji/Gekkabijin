@@ -48,6 +48,7 @@ import {
   type StoredPreferences,
 } from '../storage/contract';
 import { createIndexedDbRepository } from '../storage/indexedDbRepository';
+import { browserDayRefreshEnvironment, createLocalDayRefresh } from './localDayRefresh';
 import type { CalendarMonth, Section, ThemePreference } from '../data/types';
 
 export type AppStatus = 'loading' | 'ready' | 'error';
@@ -78,7 +79,7 @@ export interface AppStateValue {
   deleteRecord: (date: string) => Promise<StorageResult<boolean>>;
   replaceAllRecords: (records: readonly DayRecord[]) => Promise<StorageResult<number>>;
   applyImport: (input: ImportApply) => Promise<StorageResult<number>>;
-  deleteAllData: () => Promise<StorageResult<DeleteOutcome>>;
+  deleteAllData: () => Promise<DeleteOutcome>;
   updatePreferences: (patch: Partial<StoredPreferences>) => Promise<boolean>;
   dismissReminder: (key: string) => Promise<void>;
   saveAnswer: (period: LocalDate, question: QuestionType, answer: InteractionAnswer) => Promise<void>;
@@ -196,14 +197,34 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // The device-local calendar date is refreshed when the app regains focus.
+  // New quarantine entries discovered by any repository read (for example
+  // a corrupt record written by another connection and seen on the next
+  // loadAll) update the Settings quarantine status in the current session
+  // (WO-03C, IR-05). No polling is introduced.
   useEffect(() => {
-    const update = () => setTodayISO(localTodayOf(new Date()));
+    const repo = repoRef.current;
+    if (!repo) return;
+    return repo.subscribeQuarantine((list) => setQuarantined(list));
+  }, []);
+
+  // The device-local calendar date is refreshed on application start, when
+  // the app regains focus or visibility, and by a timer to the next local
+  // midnight (CALCULATION-SPEC §2.2; WO-03C, IR-04). The timer is native to
+  // the local calendar, so 23-hour and 25-hour DST days are handled, and is
+  // rescheduled after every refresh.
+  useEffect(() => {
+    const controller = createLocalDayRefresh(
+      (now) => setTodayISO(localTodayOf(now)),
+      browserDayRefreshEnvironment(),
+    );
+    const update = () => controller.refresh();
     window.addEventListener('focus', update);
     document.addEventListener('visibilitychange', update);
+    controller.start();
     return () => {
       window.removeEventListener('focus', update);
       document.removeEventListener('visibilitychange', update);
+      controller.stop();
     };
   }, []);
 
@@ -349,10 +370,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return applied;
   }, []);
 
-  const deleteAllData = useCallback(async (): Promise<StorageResult<DeleteOutcome>> => {
+  const deleteAllData = useCallback(async (): Promise<DeleteOutcome> => {
     const repo = repoRef.current;
     if (!repo) {
-      return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      return {
+        status: 'failed',
+        recordsCleared: false,
+        preferencesCleared: false,
+        databaseDeletion: 'not-attempted',
+        error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' },
+      };
     }
     // This promise resolves only on a terminal result. A blocked request stays
     // pending, and the subscription above updates the visible state if it
@@ -360,7 +387,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     // request from the repository; after failure it starts a safe retry
     // without relying on the connection that the first attempt closed.
     const result = await repo.deleteEverything();
-    if (!result.ok) return result;
+    if (result.databaseDeletion === 'not-attempted') {
+      // The store-clearing transaction failed; the connection was not closed.
+      return result;
+    }
 
     // Open a fresh connection after successful removal, or reopen the cleared
     // database after a failed removal so the app stays usable. In the failed

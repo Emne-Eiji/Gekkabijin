@@ -134,6 +134,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
 
   let db: IDBDatabase | null = null;
   let quarantine: QuarantinedRecord[] = [];
+  const quarantineListeners = new Set<(quarantined: readonly QuarantinedRecord[]) => void>();
   let deletionStatus: DeletionStatus = {
     state: 'idle',
     recordsCleared: false,
@@ -141,7 +142,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     error: null,
   };
   const deletionListeners = new Set<(status: DeletionStatus) => void>();
-  let activeDeletion: Promise<StorageResult<DeleteOutcome>> | null = null;
+  let activeDeletion: Promise<DeleteOutcome> | null = null;
   let storesClearedForDeletion = false;
 
   function setDeletionStatus(status: DeletionStatus): void {
@@ -165,9 +166,33 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     return localTodayOf(clock());
   }
 
+  function notifyQuarantine(): void {
+    const snapshot = [...quarantine];
+    for (const listener of [...quarantineListeners]) listener(snapshot);
+  }
+
+  function resetQuarantine(): void {
+    quarantine = [];
+    notifyQuarantine();
+  }
+
+  function getQuarantined(): readonly QuarantinedRecord[] {
+    return [...quarantine];
+  }
+
+  function subscribeQuarantine(listener: (quarantined: readonly QuarantinedRecord[]) => void): () => void {
+    quarantineListeners.add(listener);
+    listener([...quarantine]);
+    return () => {
+      quarantineListeners.delete(listener);
+    };
+  }
+
   function recordQuarantine(date: string, reason: string): void {
     const existing = quarantine.find((item) => item.date === date && item.reason === reason);
-    if (!existing) quarantine.push({ date, reason });
+    if (existing) return;
+    quarantine.push({ date, reason });
+    notifyQuarantine();
   }
 
   /** Validate a stored record; invalid ones are quarantined and excluded. */
@@ -216,7 +241,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
       );
     }
     closeDatabase();
-    quarantine = [];
+    resetQuarantine();
 
     return new Promise<StorageResult<RepositoryInfo>>((resolve) => {
       let request: IDBOpenDBRequest;
@@ -546,7 +571,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     }
   }
 
-  async function runDeletion(): Promise<StorageResult<DeleteOutcome>> {
+  async function runDeletion(): Promise<DeleteOutcome> {
     if (!factory) {
       const error: StorageError = {
         code: 'STORAGE_DELETE_FAILED',
@@ -554,11 +579,17 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
       };
       setDeletionStatus({
         state: 'failed',
-        recordsCleared: false,
-        preferencesCleared: false,
+        recordsCleared: storesClearedForDeletion,
+        preferencesCleared: storesClearedForDeletion,
         error,
       });
-      return { ok: false, error };
+      return {
+        status: 'failed',
+        recordsCleared: storesClearedForDeletion,
+        preferencesCleared: storesClearedForDeletion,
+        databaseDeletion: 'failed',
+        error,
+      };
     }
 
     let recordsCleared = storesClearedForDeletion;
@@ -590,17 +621,23 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
           preferencesCleared: false,
           error,
         });
-        return { ok: false, error };
+        return {
+          status: 'failed',
+          recordsCleared: false,
+          preferencesCleared: false,
+          databaseDeletion: 'not-attempted',
+          error,
+        };
       }
-      quarantine = [];
+      resetQuarantine();
       closeDatabase();
     }
 
     // Keep one deletion request alive until its terminal event. `blocked` only
     // means another open connection is delaying the same request.
-    return new Promise<StorageResult<DeleteOutcome>>((resolve) => {
+    return new Promise<DeleteOutcome>((resolve) => {
       let settled = false;
-      const settle = (result: StorageResult<DeleteOutcome>) => {
+      const settle = (result: DeleteOutcome) => {
         if (settled) return;
         settled = true;
         resolve(result);
@@ -614,13 +651,8 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
         request.onsuccess = () => {
           if (settled) return;
           storesClearedForDeletion = true;
-          const outcome: DeleteOutcome = {
-            recordsCleared: true,
-            preferencesCleared: true,
-            databaseDeletion: 'deleted',
-          };
           setDeletionStatus({ state: 'deleted', recordsCleared: true, preferencesCleared: true, error: null });
-          settle(ok(outcome));
+          settle({ status: 'deleted', recordsCleared: true, preferencesCleared: true, databaseDeletion: 'deleted' });
         };
         request.onerror = () => {
           if (settled) return;
@@ -630,14 +662,14 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
               'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
             cause: request.error,
           };
-          const outcome: DeleteOutcome = {
+          setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
+          settle({
+            status: 'failed',
             recordsCleared,
             preferencesCleared,
             databaseDeletion: 'failed',
             error,
-          };
-          setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
-          settle(ok(outcome));
+          });
         };
       } catch (cause) {
         const error: StorageError = {
@@ -645,21 +677,21 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
           message: 'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
           cause,
         };
-        const outcome: DeleteOutcome = {
+        setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
+        settle({
+          status: 'failed',
           recordsCleared,
           preferencesCleared,
           databaseDeletion: 'failed',
           error,
-        };
-        setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
-        settle(ok(outcome));
+        });
       }
     });
   }
 
-  function deleteEverything(): Promise<StorageResult<DeleteOutcome>> {
+  function deleteEverything(): Promise<DeleteOutcome> {
     if (activeDeletion) return activeDeletion;
-    let run: Promise<StorageResult<DeleteOutcome>>;
+    let run: Promise<DeleteOutcome>;
     run = runDeletion().finally(() => {
       if (activeDeletion === run) activeDeletion = null;
     });
@@ -684,6 +716,8 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     deleteEverything,
     getDeletionStatus,
     subscribeDeletion,
+    getQuarantined,
+    subscribeQuarantine,
     close,
   };
 }

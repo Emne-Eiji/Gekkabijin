@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
 import { FORECAST_DISCLOSURE, GENERAL_DISCLOSURE } from '../../src/content/disclosures';
+import { IMPORT_MAX_FILE_BYTES } from '../../src/data/transfer';
 
 const SEEDED_PREFERENCES = {
   theme: 'light',
@@ -85,6 +86,48 @@ async function exportJournal(page: Page) {
     records: Array<Record<string, any>>;
     preferences: Record<string, unknown>;
   };
+}
+
+async function storedRecord(page: Page, date: string): Promise<Record<string, unknown> | null> {
+  return page.evaluate(
+    (recordDate) =>
+      new Promise<Record<string, unknown> | null>((resolve, reject) => {
+        const request = indexedDB.open('gekkabijin');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('records', 'readonly');
+          const get = tx.objectStore('records').get(recordDate);
+          get.onsuccess = () => {
+            db.close();
+            resolve((get.result as Record<string, unknown> | undefined) ?? null);
+          };
+          get.onerror = () => reject(get.error);
+        };
+      }),
+    date,
+  );
+}
+
+async function storedAnswers(page: Page): Promise<Record<string, unknown>> {
+  return page.evaluate(
+    () =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        const request = indexedDB.open('gekkabijin');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('preferences', 'readonly');
+          const get = tx.objectStore('preferences').get('app');
+          get.onsuccess = () => {
+            db.close();
+            const row = get.result as { value?: { answers?: Record<string, unknown> } } | undefined;
+            resolve(row?.value?.answers ?? {});
+          };
+          get.onerror = () => reject(get.error);
+        };
+      }),
+  );
 }
 
 function backupFile(
@@ -526,6 +569,134 @@ test('failed database deletion is reported and the Try again action succeeds', a
   await expect(page.getByText('No activity yet')).toBeVisible();
   await page.reload();
   await expect(page.getByText('No activity yet')).toBeVisible();
+});
+
+test('import rejects a file above the 10 MB limit before parsing and changes nothing (IR-02)', async ({ page }) => {
+  const existingDate = daysAgo(2);
+  await seedJournal(page, [{ date: existingDate, journal: { notes: 'Safe note.' } }]);
+  await navTo(page, 'Settings');
+
+  const oversized = '{' + 'x'.repeat(IMPORT_MAX_FILE_BYTES);
+  await page.locator('#import-file').setInputFiles({
+    name: 'oversized.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(oversized),
+  });
+  await expect(page.getByRole('alert')).toContainText('larger than the 10 MB import limit');
+  await expect(page.getByText(/^Preview:/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Apply merge/ })).toHaveCount(0);
+
+  const exported = await exportJournal(page);
+  expect(exported.records).toHaveLength(1);
+  expect(exported.records[0]?.journal?.notes).toBe('Safe note.');
+});
+
+test('same-date recovery requires explicit confirmation before writing (IR-06)', async ({ page }) => {
+  await page.goto('/');
+  await navTo(page, 'Log');
+  await page.getByRole('switch', { name: 'Bleeding observed on this day' }).click();
+  await page.getByText('Menstrual period', { exact: true }).click();
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect(page.getByRole('heading', { name: 'One optional question' })).toBeVisible();
+
+  const today = localISO(new Date());
+  await page.getByRole('button', { name: 'No, it started earlier' }).click();
+  await page.locator('#recovery-date').fill(today);
+  await page.getByRole('button', { name: 'Save start date' }).click();
+
+  const confirmGroup = page.getByRole('group', { name: 'Confirm same-day period start' });
+  await expect(confirmGroup).toBeVisible();
+  await expect(confirmGroup).toContainText('treated as');
+  await expect(confirmGroup).toContainText('exact period start');
+
+  // Nothing is written before confirmation: no assertion, no answer.
+  expect((await storedRecord(page, today))?.menstrualStart).toBeUndefined();
+  expect(await storedAnswers(page)).toEqual({});
+
+  // Cancel returns without writing and does not advance the workflow.
+  await confirmGroup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmGroup).toHaveCount(0);
+  await expect(page.locator('#recovery-date')).toHaveValue(today);
+  await expect(page.getByText('Period start marked on this day.')).toHaveCount(0);
+  expect((await storedRecord(page, today))?.menstrualStart).toBeUndefined();
+  expect(await storedAnswers(page)).toEqual({});
+
+  // Confirmation writes the exact start assertion. Duplicate activation is ignored.
+  await page.getByRole('button', { name: 'Save start date' }).click();
+  await page.getByRole('button', { name: 'Yes, confirm it started today' }).dblclick();
+  await expect(page.getByText('Period start marked on this day.')).toBeVisible();
+  const stored = await storedRecord(page, today);
+  expect(stored?.menstrualStart).toBe(true);
+  expect(stored?.menstrualStartApprox).toBeUndefined();
+  const answers = await storedAnswers(page);
+  expect(Object.keys(answers).filter((key) => key.endsWith(':start'))).toHaveLength(1);
+});
+
+test('earlier recovery date saves without same-date confirmation (IR-06 regression)', async ({ page }) => {
+  await page.goto('/');
+  await navTo(page, 'Log');
+  await page.getByRole('switch', { name: 'Bleeding observed on this day' }).click();
+  await page.getByText('Menstrual period', { exact: true }).click();
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect(page.getByRole('heading', { name: 'One optional question' })).toBeVisible();
+
+  const yesterday = daysAgo(1);
+  await page.getByRole('button', { name: 'No, it started earlier' }).click();
+  await page.locator('#recovery-date').fill(yesterday);
+  await page.getByRole('button', { name: 'Save start date' }).click();
+  await expect(page.getByRole('group', { name: 'Confirm same-day period start' })).toHaveCount(0);
+  await expect(page.getByText(`Recorded a start on`)).toBeVisible();
+  const stored = await storedRecord(page, yesterday);
+  expect(stored?.menstrualStart).toBe(true);
+});
+
+test('newly quarantined record appears in Settings during the current session (IR-05)', async ({ page }) => {
+  const existingDate = daysAgo(2);
+  const corruptDate = daysAgo(1);
+  const triggerDate = daysAgo(0);
+  await seedJournal(page, [{ date: existingDate, journal: { notes: 'Safe note.' } }]);
+  await navTo(page, 'Settings');
+
+  // Another connection writes a corrupt record after the app has opened.
+  await page.evaluate(
+    (date) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gekkabijin');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('records', 'readwrite');
+          tx.objectStore('records').put({ date, bleeding: { classification: 'not-a-state' } });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    corruptDate,
+  );
+  await expect(page.getByRole('heading', { name: 'Records set aside for review' })).toHaveCount(0);
+
+  // An import apply reads the repository again in this same session.
+  await page.locator('#import-file').setInputFiles({
+    name: 'trigger.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(backupFile([{ date: triggerDate, journal: { notes: 'Trigger note.' } }])),
+  });
+  await expect(page.getByText('Preview: trigger.json')).toBeVisible();
+  await page.getByRole('button', { name: /Apply merge/ }).click();
+  await expect(page.getByText(/Merge complete/)).toBeVisible();
+
+  // Settings shows the newly quarantined record without a reload.
+  const card = page.locator('.quarantine-card');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText(corruptDate);
+  await expect(card).toContainText('1 stored record failed validation');
+
+  // The corrupt record stays excluded from trusted data.
+  const exported = await exportJournal(page);
+  expect(exported.records.map((item) => item.date).sort()).toEqual([existingDate, triggerDate].sort());
 });
 
 test('does not request external application assets or personal-data endpoints', async ({ page }) => {

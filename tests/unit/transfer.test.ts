@@ -4,9 +4,13 @@ import { DEFAULT_PREFERENCES, type StoredPreferences } from '../../src/storage/c
 import {
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
+  IMPORT_FILE_TOO_LARGE_MESSAGE,
+  IMPORT_MAX_FILE_BYTES,
   buildExportFile,
   exportFileName,
   parseImportFile,
+  textByteLength,
+  validateImportFileSize,
   planImport,
   planMergeImport,
   planReplaceImport,
@@ -126,6 +130,55 @@ describe('import validation', () => {
     const result = parseImportFile(text, TODAY);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/preferences/);
+  });
+});
+
+describe('import file-size limit (WO-03C, IR-02)', () => {
+  const minimalValidFile = JSON.stringify({
+    format: EXPORT_FORMAT,
+    formatVersion: EXPORT_FORMAT_VERSION,
+    records: [],
+  });
+
+  function paddedValidFile(targetBytes: number): string {
+    const baseBytes = textByteLength(minimalValidFile);
+    return minimalValidFile + ' '.repeat(targetBytes - baseBytes);
+  }
+
+  it('accepts a file below the 10 MB limit', () => {
+    expect(IMPORT_MAX_FILE_BYTES).toBe(10 * 1024 * 1024);
+    expect(parseImportFile(minimalValidFile, TODAY).ok).toBe(true);
+    expect(validateImportFileSize(IMPORT_MAX_FILE_BYTES - 1)).toEqual({ ok: true });
+  });
+
+  it('accepts a valid file exactly at the 10 MB limit', () => {
+    const text = paddedValidFile(IMPORT_MAX_FILE_BYTES);
+    expect(textByteLength(text)).toBe(IMPORT_MAX_FILE_BYTES);
+    expect(validateImportFileSize(IMPORT_MAX_FILE_BYTES)).toEqual({ ok: true });
+    const result = parseImportFile(text, TODAY);
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects a file one byte above the limit with a typed size error', () => {
+    const size = validateImportFileSize(IMPORT_MAX_FILE_BYTES + 1);
+    expect(size.ok).toBe(false);
+    if (!size.ok) expect(size.error).toBe(IMPORT_FILE_TOO_LARGE_MESSAGE);
+    const text = paddedValidFile(IMPORT_MAX_FILE_BYTES + 1);
+    expect(textByteLength(text)).toBe(IMPORT_MAX_FILE_BYTES + 1);
+    const result = parseImportFile(text, TODAY);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toBe(IMPORT_FILE_TOO_LARGE_MESSAGE);
+  });
+
+  it('rejects an oversized malformed file for its size before parsing', () => {
+    const malformed = '{' + 'x'.repeat(IMPORT_MAX_FILE_BYTES);
+    expect(textByteLength(malformed)).toBeGreaterThan(IMPORT_MAX_FILE_BYTES);
+    const result = parseImportFile(malformed, TODAY);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toBe(IMPORT_FILE_TOO_LARGE_MESSAGE);
+      expect(result.error).not.toMatch(/not valid JSON/);
+    }
   });
 });
 
