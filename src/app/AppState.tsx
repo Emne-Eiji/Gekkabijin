@@ -49,6 +49,7 @@ import {
 } from '../storage/contract';
 import { createIndexedDbRepository } from '../storage/indexedDbRepository';
 import { browserDayRefreshEnvironment, createLocalDayRefresh } from './localDayRefresh';
+import { loadInitialState } from './initialLoad';
 import type { CalendarMonth, Section, ThemePreference } from '../data/types';
 
 export type AppStatus = 'loading' | 'ready' | 'error';
@@ -149,26 +150,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (!repo) return;
     setStatus('loading');
     setStorageError(null);
-    const opened = await repo.open();
-    if (!opened.ok) {
-      setStorageError(opened.error);
+    // `loadInitialState` reads the final quarantine list from the repository
+    // after the initial reads, so a quarantine entry discovered by `loadAll`
+    // is never overwritten by the earlier `open()` snapshot (WO-03C-F, IR-05).
+    const loaded = await loadInitialState(repo);
+    if (!loaded.ok) {
+      setStorageError(loaded.error);
       setStatus('error');
       return;
     }
-    const [recordsResult, preferencesResult] = await Promise.all([repo.loadAll(), repo.loadPreferences()]);
-    if (!recordsResult.ok) {
-      setStorageError(recordsResult.error);
-      setStatus('error');
-      return;
-    }
-    if (!preferencesResult.ok) {
-      setStorageError(preferencesResult.error);
-      setStatus('error');
-      return;
-    }
-    setRecords(sortRecords(recordsResult.value));
-    setPreferences(preferencesResult.value);
-    setQuarantined(opened.value.quarantined);
+    setRecords(sortRecords(loaded.value.records));
+    setPreferences(loaded.value.preferences);
+    setQuarantined(loaded.value.quarantined);
     setStatus('ready');
   }, []);
 
@@ -401,7 +394,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setStatus('error');
       return result;
     }
-    setQuarantined(reopened.value.quarantined);
+    setQuarantined(repo.getQuarantined());
     const today = localTodayOf(new Date());
     setSelectedDateState(today);
     setCalendarMonth(monthOf(today));
