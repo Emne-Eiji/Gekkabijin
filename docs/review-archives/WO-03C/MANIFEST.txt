@@ -1,15 +1,18 @@
 Gekkabijin — WO-03C Independent Review Archive — Manifest
 =========================================================
 
-Archive directory : docs/review-archives/WO-03C/
-Repository URL    : https://github.com/Emne-Eiji/Gekkabijin
-Archive branch    : review-archive/wo-03c
-Generation date   : 2026-12-20T19:17:15Z
-Report copy source: docs/reports/WO-03C-REMEDIATION-REPORT.md
-Patch command     : git diff --binary --full-index BASE FINAL
+Archive directory   : docs/review-archives/WO-03C/
+Repository URL      : https://github.com/Emne-Eiji/Gekkabijin
+Original branch     : review-archive/wo-03c
+Original commit     : f5ee6abac60fcab14c606c197d9460e6c517ad16 (unchanged)
+Follow-up branch    : review-archive/wo-03c-f (this correction)
+Follow-up date      : 2026-12-20
+Original date       : 2026-12-20T19:17:15Z
+Report copy source  : docs/reports/WO-03C-REMEDIATION-REPORT.md
+Patch command       : git diff --binary --full-index BASE FINAL
 
-Commit references
------------------
+Commit references (unchanged)
+-----------------------------
 main (unchanged, not part of this archive) : f798030b98231e469da8209d4882f5f701f78a28
 Baseline (reviewed range start)            : 7c379aa644a7588570d3a412190d924f67e8720c
 WO-03C implementation commit               : d87c744dfa10f30efc6ce57c4975dd77af4984df
@@ -20,25 +23,46 @@ Baseline note: work order WO-03C-RA quoted the baseline as
 repository. The verified baseline is the parent of the implementation commit,
 7c379aa644a7588570d3a412190d924f67e8720c, equal to origin/progress.
 
+WO-03C-F correction note
+------------------------
+The first README described applying docs/review-archives/WO-03C/WO-03C-FULL-DIFF.patch
+from the baseline checkout. That path does not exist in the baseline commit; the
+archive files exist only on the archive branch. The README now retrieves the
+archive into a separate worktree (git worktree add --detach) and then applies
+the patch to the exact baseline. The follow-up branch review-archive/wo-03c-f
+is based on f5ee6abac60fcab14c606c197d9460e6c517ad16. The patch and the report
+copy are unchanged. .gitattributes disables end-of-line conversion in this
+directory so archive files are byte-identical on every platform.
+See CORRECTION-NOTE-WO-03C-F.md.
+
 File inventory
 --------------
-README.md                        5997 bytes
-  SHA-256 7f0b28e6d4c2ddfe8f8216c0415c5d898fe1ad125895b3d8d116caa7efbe8511
-  Purpose: archive guide, commit references, inspection and verification
-  commands, validation record, known limitations.
+README.md                        10476 bytes
+  SHA-256 4eba3a8f04b8fb5efb6fc7fb6b0cc4323c667bb730f573bf0992d0252291a5ce
+  Purpose: archive guide, commit references, corrected clean-clone procedure
+  (Windows PowerShell and Bash), inspection and validation record, known
+  limitations.
 
 WO-03C-FULL-DIFF.patch          115562 bytes
   SHA-256 a7fca0f397ee89145eb848f34b9111ec46cd0ec9fd3b381550d30090b87571af
   Purpose: complete Git patch from the baseline to the final WO-03C commit;
-  29 files (implementation, tests, documentation); not truncated.
+  29 files (implementation, tests, documentation); not truncated; unchanged
+  from the original archive.
 
 WO-03C-REMEDIATION-REPORT.md    17991 bytes
   SHA-256 a08b8cdd0602f8358c97eebef3886b8c111e4ad01940d0038a3511aa97287106
-  Purpose: exact copy of docs/reports/WO-03C-REMEDIATION-REPORT.md.
+  Purpose: exact copy of docs/reports/WO-03C-REMEDIATION-REPORT.md; unchanged
+  from the original archive.
 
-SHA256SUMS                        260 bytes
-  SHA-256 75a1bb9a70a8890d0e71e3d0743fd5a380fa8506e86a22c88fd5e5019532da90
-  Purpose: SHA-256 checksums of the three files above (relative filenames).
+CORRECTION-NOTE-WO-03C-F.md      2916 bytes
+  SHA-256 9da200fcc2c6ae9f4d7fd00f92b4c9997a9bad92822ae72c1e7bea480366eb86
+  Purpose: records the README procedure issue, the correction, the clean-clone
+  validation result and the .gitattributes line-ending guard.
+
+SHA256SUMS                        435 bytes
+  SHA-256 6b0953ecf57e28e00d502e66cbe4c7aac45a6e1e38fcefc16757f70423013d85
+  Purpose: SHA-256 checksums of the archive files above except SHA256SUMS
+  itself and this MANIFEST.txt (relative filenames).
 
 MANIFEST.txt
   SHA-256: not listed (a file cannot contain its own checksum).
@@ -46,6 +70,7 @@ MANIFEST.txt
 
 Validation record (2026-12-20, authorized workspace)
 ----------------------------------------------------
+Original archive validation:
 1. Report copy byte identity:
    cmp docs/reports/WO-03C-REMEDIATION-REPORT.md
        docs/review-archives/WO-03C/WO-03C-REMEDIATION-REPORT.md
@@ -62,13 +87,22 @@ Validation record (2026-12-20, authorized workspace)
 4. Resulting tree equals the final commit:
    git add -A && git diff --cached --quiet
        ca82ead7049c9e29fd3db53466351305af68a2b3
-   Result: identical (exit 0). Temporary worktree removed afterwards; main
-   working tree was not modified.
+   Result: identical (exit 0).
 5. SHA-256 verification: sha256sum -c SHA256SUMS
-   Result: README.md OK, WO-03C-FULL-DIFF.patch OK,
-   WO-03C-REMEDIATION-REPORT.md OK.
-6. Secret and local-file review: file list and patch content checked for
-   credentials, tokens, private keys, personal data and unrelated local
-   files. Result: none found.
-7. Plain-text readability: all archive files are UTF-8 text files suitable
-   for GitHub rendering and review.
+   Result: all listed files OK.
+6. Secret and local-file review: none found.
+7. Plain-text readability: all archive files are UTF-8 text files.
+
+WO-03C-F follow-up validation:
+8. Corrected README procedure was executed in a clean clone inside the
+   authorized workspace for both PowerShell and Bash:
+   - archive branch fetched;
+   - archive worktree created at origin/review-archive/wo-03c-f;
+   - baseline 7c379aa644a7588570d3a412190d924f67e8720c checked out;
+   - git apply --check passed;
+   - git apply succeeded;
+   - git diff --cached --quiet ca82ead7049c9e29fd3db53466351305af68a2b3
+     exited 0 (tracked tree identical);
+   - no file from docs/review-archives existed in the baseline worktree;
+   - sha256sum -c SHA256SUMS passed in the archive worktree, including on a
+     Windows checkout, because .gitattributes disables CRLF conversion.
