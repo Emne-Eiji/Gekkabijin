@@ -1,0 +1,2230 @@
+diff --git a/docs/CALCULATION-SPEC.md b/docs/CALCULATION-SPEC.md
+index 5ffecb885ce8db468a212cf79c171ebd8a0d13ff..928b7d3664b1288cb308f022ec56587b50c99481 100644
+--- a/docs/CALCULATION-SPEC.md
++++ b/docs/CALCULATION-SPEC.md
+@@ -55,6 +55,14 @@ runtime, and recomputed on application start, on `visibilitychange`, and on a ti
+ to the next local midnight. A record for a given date stays on that calendar date
+ when the user travels; only "today" moves.
+ 
++**WO-03C implementation (IR-04):** the application also refreshes on `focus`.
++The next local midnight is constructed from the device's local calendar fields,
++not by adding a fixed 24 hours, so 23-hour and 25-hour daylight-saving days
++behave correctly. The boundary is recalculated after every refresh; focus and
++visibility events recompute the current date and reschedule the next boundary
++(covering clock and timezone changes as far as practical); timers and listeners
++are cleaned up on unmount. Derived cycle-day state is never persisted.
++
+ ### 2.3 Arithmetic is calendar arithmetic
+ 
+ All day arithmetic (add days, difference in days) is pure calendar arithmetic on
+diff --git a/docs/HANDOFF.md b/docs/HANDOFF.md
+index 5009034726a05085889826f484177cdd5473416d..e8846e2c85cff92f60f0ca31ead50367e31013e9 100644
+--- a/docs/HANDOFF.md
++++ b/docs/HANDOFF.md
+@@ -22,10 +22,13 @@ with `onboardingAcknowledged`, honest deletion outcomes, the permanent medical
+ boundary (D-26) with required general and forecast disclosures, portal-based
+ dialog accessibility, content-hash service-worker versioning, browser tests
+ for updates and merge/replace flows, and fresh verification screenshots.**
+-**Calendar marker shapes and wording are provisional pending O-06; O-07 is
+-open (non-blocking) with the strict rule retained; the D-18 medication wording
+-review was not performed. Independent review of the WO-03A or complete
+-`progress` diff was not performed.** Nothing is merged to `main`.
++**WO-03C (2026-12-20) remediated the six Low findings of the independent WO-03
++audit (IR-01…IR-06) and hardened the deletion result contract (IR-OBS-07) on
++`progress`; owner review is pending. Calendar marker shapes and wording are
++provisional pending O-06; O-07 is open (non-blocking) with the strict rule
++retained; the D-18 medication wording review was not performed, and the
++unreviewed Insights signposting sentence was removed under WO-03C.** Nothing is
++merged to `main`.
+ 
+ This document is the contributor guide: how the project is run, how to work in
+ the repository, and what rules bind every change. It supersedes the earlier
+@@ -133,6 +136,18 @@ specifications and remain in force.
+     portal dialog with inert background; content-hash service-worker version;
+     update/offline/import e2e coverage; fresh screenshots and completion report.
+     The owner retains acceptance; nothing is merged to `main`.
++14. **WO-03C (2026-12-20)** remediated the independent WO-03 audit Low findings:
++    import file-size limit enforced before reading or parsing (IR-02; 10 MB =
++    10,485,760 bytes); unreviewed Insights signposting sentence removed pending
++    D-18 (IR-03); first-use acknowledgement dismissed only after the IndexedDB
++    preference write succeeds, with saving, error and retry states (IR-01);
++    local-midnight refresh of today with DST-safe scheduling and deterministic
++    tests (IR-04); newly quarantined records reported by normal reads and shown
++    in Settings in the current session (IR-05); explicit same-date confirmation
++    for recovery answers (IR-06); and the deletion result hardened to a
++    discriminated union where terminal failure is never success (IR-OBS-07).
++    Living documentation reconciled; historical WO-03A report got a dated
++    correction note. Owner review pending; nothing merged to `main`.
+ 
+ ## 2. Repository and workflow (D-09)
+ 
+@@ -307,8 +322,8 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
+ 
+ ## 8. Recommended next stage (requires a new work order)
+ 
+-WO-03A and the WO-03A-B deletion lifecycle correction are delivered on
+-`progress` and await the owner's review. O-01 is resolved and import apply is
++WO-03A, the WO-03A-B deletion lifecycle correction, the workspace boundary
++correction and WO-03C are delivered on `progress` and await the owner's review. O-01 is resolved and import apply is
+ implemented. The owner is asked to: review the fresh WO-03A screenshots and
+ approve or revise **O-06** marker artwork and wording; confirm **O-07**; and
+ arrange the D-18 medical-language review of the medication-context wording. An
+diff --git a/docs/HEALTH-GUIDANCE.md b/docs/HEALTH-GUIDANCE.md
+index 5cb4aeab3bcebe940806e400ba22e300c6d942e1..cb6bbaa89f5e91f98c994b054491d769863798f7 100644
+--- a/docs/HEALTH-GUIDANCE.md
++++ b/docs/HEALTH-GUIDANCE.md
+@@ -123,8 +123,8 @@ this document is specification text defining required behaviour and
+ boundaries, not reviewed product copy; the review is a recorded acceptance
+ precondition (see `docs/TEST-PLAN.md`, HG cases), not a formality.
+ 
+-**WO-03A status (2026-12-19):** the optional question and signposting text of
+-§2–§4 were not added to the interface. The product uses neutral descriptive
++**WO-03A status (2026-12-19):** the optional question and the guidance wording
++of §2–§4 were not added to the interface. The product uses neutral descriptive
+ labels for the `medicationContext` field and states that it is optional, local
+ and never analysed. The permanent boundary of D-26 and
+ `docs/MEDICAL-BOUNDARY.md` applies to all copy. The medical-language review has
+@@ -132,6 +132,15 @@ not been performed, and no part of the product is described as medically
+ reviewed, medically validated or clinically validated. Any future
+ guidance-content implementation requires a separate owner-approved work order.
+ 
++**WO-03C correction (2026-12-20, IR-03):** the WO-03A statement above was not
++fully accurate. One unreviewed signposting sentence, "For questions about your
++health, speak with a qualified healthcare professional.", was present on the
++Insights screen. WO-03C removed that sentence from the interface. The sentence
++is excluded pending the D-18 medical-language review; no replacement
++health-related copy was added. The approved general and forecast disclosures
++remain in place, and D-18 remains outstanding. This correction does not claim
++any professional or medical review.
++
+ ## 6. Non-goals
+ 
+ - No drug interaction database, medication classifier, automated causal
+diff --git a/docs/LIFECYCLE-EXAMPLES.md b/docs/LIFECYCLE-EXAMPLES.md
+index 4e45c95acb1dfd7cce35f83455347b9ab8cc2fd0..812cfff988b3f4cd854935a0c22871a551008bd1 100644
+--- a/docs/LIFECYCLE-EXAMPLES.md
++++ b/docs/LIFECYCLE-EXAMPLES.md
+@@ -836,6 +836,12 @@ defaults per `docs/REMINDER-SPEC.md` §3.3.
+ - **User sees:** a clear validation message for the impossible date; a
+   confirmation step for the same-date case; no silent interpretation.
+ - **Reminder:** the start question is suppressed once the assertion exists.
++- **Interface (WO-03C, 2026-12-20, IR-06):** entering the recording date in
++  the recovery form opens an explicit confirmation that the answer is treated
++  as the "started today" path; nothing is written before confirmation, Cancel
++  returns to the form without writing or advancing the workflow, and only the
++  confirmed action writes the exact start assertion. Duplicate activation does
++  not write a second assertion.
+ 
+ ### BC-18 — a recovered end that overlaps a later period: both periods flagged, both excluded (D-24)
+ 
+diff --git a/docs/README.md b/docs/README.md
+index 98177ff30892f329cfd7b1e650567245121a65c7..3aba749d5aa36332e084f2618febd0f79a80aef7 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -3,8 +3,8 @@
+ **Project:** Gekkabijin (月下美人) — A private cycle journal
+ **Document:** docs/README.md
+ **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
+-WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B and the
+-workspace boundary correction
++WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
++workspace boundary correction and WO-03C
+ 
+ This index maps the repository's documentation so a new contributor can
+ understand the project without knowing its development history. Start with the
+@@ -57,8 +57,9 @@ then the documents below as needed.
+   service worker for offline use with a waiting-update flow. O-01 is resolved;
+   marker artwork and wording are provisional pending O-06; O-07 remains open
+   under the strict rule; the D-18 wording review was not performed and remains
+-  an acceptance item. Independent review of the WO-03A / WO-03A-B / `progress`
+-  diff was not performed.
++  an acceptance item. An independent WO-03 audit was completed on 2026-12-20;
++  its six Low findings are remediated under WO-03C on `progress` and await
++  owner review.
+   Nothing is merged to `main`. See [README.md § Current status](../README.md),
+   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
+   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
+@@ -116,4 +117,5 @@ specifications govern.
+ | [reports/WO-03-COMPLETION-REPORT.md](reports/WO-03-COMPLETION-REPORT.md) | The WO-03 report: Stages C–G implementation on `progress`, owner-decision and independent-review status, privacy/network audit, verification evidence, delivery archive and SHA-256 |
+ | [reports/WO-03A-COMPLETION-REPORT.md](reports/WO-03A-COMPLETION-REPORT.md) | The WO-03A report: O-01 import apply, honest deletion, permanent medical boundary and disclosures, accessibility and update work, fresh verification results, screenshots, independent-review status, archive and open owner items |
+ | [reports/WO-03A-B-COMPLETION-REPORT.md](reports/WO-03A-B-COMPLETION-REPORT.md) | The WO-03A-B correction report: confirmed IndexedDB deletion lifecycle defect, tracked request correction, state machine, lifecycle tests A–G, focused and full verification results, commit hashes and remaining limitations |
++| [reports/WO-03C-REMEDIATION-REPORT.md](reports/WO-03C-REMEDIATION-REPORT.md) | The WO-03C remediation report: independent audit findings IR-01 through IR-06 corrected with regression tests, deletion result contract hardened (IR-OBS-07), documentation reconciled, verification results and remaining limitations |
+ | [reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md](reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md) | The workspace boundary correction report: authorized root, permanent policy, relocation and hash verification of six delivery artifacts, parent-directory verification, audit findings and commit information |
+diff --git a/docs/STORAGE-AND-OFFLINE.md b/docs/STORAGE-AND-OFFLINE.md
+index a48d1232b264a9fc49256ab991d914d72648a4e4..c2cb75a801d1a473453c4569d03c3660dd5c1bd4 100644
+--- a/docs/STORAGE-AND-OFFLINE.md
++++ b/docs/STORAGE-AND-OFFLINE.md
+@@ -42,7 +42,25 @@ not change any approved specification; the governing rules remain
+   the previous state in place.
+ - **Quarantine:** a stored record that fails validation on read is reported,
+   kept in place unchanged, and excluded from trusted reads. It is never
+-  dropped or repaired. The Settings screen lists quarantined records.
++  dropped or repaired. The Settings screen lists quarantined records. Under
++  WO-03C (IR-05) the repository exposes the quarantined list through typed
++  `getQuarantined()` and `subscribeQuarantine()` members; a corrupt record
++  first seen during a normal read such as `loadAll()` (for example one
++  written by another connection after the app opened) is reported immediately,
++  duplicates are never added, and the Settings card updates in the current
++  session without a reload. No polling or background monitor is used, no raw
++  corrupt content is shown, and the safe exclusion from calculations is
++  unchanged.
++- **First-use acknowledgement (WO-03C, IR-01):** acknowledging the notice
++  awaits the authoritative IndexedDB preference write. While the write is
++  pending the button is disabled and shows a saving state, and duplicate
++  activation is ignored. The notice is dismissed only after the write
++  succeeds; on failure it stays visible with a calm error and a retry action.
++  There is no synchronous fallback, no localStorage/sessionStorage copy and no
++  reliance on `beforeunload`. Limitation: if the page is closed or reloaded
++  during the brief pending write, the write can be aborted and the notice is
++  shown again on the next launch; persistence is never claimed before the
++  write completes.
+ - **Failure states:** storage errors are typed (`src/storage/contract.ts`).
+   When no storage can be opened, the app shows an explanation and a retry
+   action; it does not fall back to memory-only records.
+@@ -72,6 +90,13 @@ not change any approved specification; the governing rules remain
+ 
+ ## 3. Import (O-01 implemented)
+ 
++**File-size limit (WO-03C, IR-02):** an import file larger than 10 MB
++(10 × 1024 × 1024 = 10,485,760 bytes) is rejected with an actionable message
++before `file.text()` is called and before JSON parsing. The parser enforces the
++same byte limit itself, so an oversized malformed file is rejected for its size
++only. A file exactly at the limit is accepted; no file is truncated and no
++partial import is attempted.
++
+ **Parsing and validation (`parseImportFile`):** the file is read as text,
+ parsed as JSON, and the format tag and version are checked. A structurally
+ invalid file, wrong format or unsupported version is rejected with a
+@@ -143,11 +168,17 @@ is `deleting` or `blocked` so the repository cannot block itself.
+ | `deleted` | The database itself was removed | Reports `Your Gekkabijin journal database has been deleted.` and that browser/operating-system backups and export files are not removed; opens a fresh empty database connection |
+ | `failed` | The request errored or the store-clearing transaction failed | Reports failure with the actual error message; preserves the typed error and cause for diagnosis; keeps the failed status visible even after reopening the cleared database; offers a functional Try again action |
+ 
+-The terminal `DeleteOutcome.databaseDeletion` is `deleted` or `failed`. If a
+-deletion request reports `blocked` and later errors, only failure is
+-reported; if it later succeeds, only success is reported. If the store-clearing
+-transaction fails, no success is reported, no data is cleared, and the previous
+-journal stays in place. The confirmation dialog explains that the app cannot
++`deleteEverything()` resolves to a discriminated `DeleteOutcome` (WO-03C,
++IR-OBS-07). Its primary discriminator is `status`: `deleted` means the stores
++were cleared and the database was removed; `failed` carries an `error` and is
++never presented as success, whether the store-clearing transaction failed
++(`databaseDeletion: 'not-attempted'`, nothing cleared) or the database removal
++failed (`databaseDeletion: 'failed'`, stores cleared as reported by
++`recordsCleared`/`preferencesCleared`). The result has no `ok` flag that could
++read a terminal failure as success. If a deletion request reports `blocked` and
++later errors, only failure is reported; if it later succeeds, only success is
++reported. If the store-clearing transaction fails, no success is reported, no
++data is cleared, and the previous journal stays in place. The confirmation dialog explains that the app cannot
+ guarantee deletion of copies outside its control: browser or device backups,
+ filesystem remnants, and export files saved earlier. The interface never
+ claims complete deletion when the underlying operation did not succeed.
+diff --git a/docs/TEST-PLAN.md b/docs/TEST-PLAN.md
+index 6e69160b7e8a1d36494c31ad0a432a0ded6bf893..d89cae7920c5cb296c414c17c09842e7dbcbe1fe 100644
+--- a/docs/TEST-PLAN.md
++++ b/docs/TEST-PLAN.md
+@@ -501,3 +501,31 @@ WO-03A-B deletion coverage:
+   medical-language review (not performed), O-06 final marker artwork/wording
+   and O-07 confirmation (owner decisions outstanding), Firefox/WebKit,
+   real-device and screen-reader testing.
++
++## 12. WO-03C verification record (2026-12-20)
++
++Environment: Windows (Git Bash), Node v26.15.1, npm 11.21.3, Playwright
++Chromium. Commands were run on the remediated `progress` worktree.
++
++| Check | Command | Result |
++|---|---|---|
++| Dependency install | `npm ci` | Exit 0; 0 vulnerabilities |
++| TypeScript | `npm run typecheck` | Exit 0 |
++| Test TypeScript | `npm run typecheck:tests` | Exit 0 |
++| Focused WO-03C unit tests | `npx vitest run tests/unit/transfer.test.ts tests/unit/onboarding.test.ts tests/unit/localDayRefresh.test.ts tests/unit/storage.test.ts tests/unit/contentBoundary.test.ts` | **74 passed (74)**, exit 0 |
++| Unit suite | `npm run test:unit` | **422 passed (422)**, 20 files, exit 0 |
++| Production build | `npm run build` | Exit 0 |
++| Full E2E suite | `CI=1 npm run test:e2e` | **42 passed (42)**, desktop + mobile Chromium, exit 0 |
++| Spec arithmetic | `node scripts/verify-spec-examples.mjs` | ALL CHECKS PASSED (1119 checks), exit 0 |
++| Documentation consistency | `node scripts/verify-docs.mjs` | ALL CHECKS PASSED (33 required documents, 31 asset files, 21 living documents), exit 0 |
++| Privacy/network | e2e external-request assertions unchanged | Passed; no external application requests |
++| Git scope | `git status`, `git diff --check` | Only intended source, test, script and documentation files changed; `main` untouched |
++
++WO-03C coverage details are in `docs/reports/WO-03C-REMEDIATION-REPORT.md`.
++
++- **Not verified in WO-03C:** owner acceptance (pending), D-18
++  medical-language review (not performed; D-18 remains outstanding), O-06
++  final marker artwork/wording and O-07 confirmation (owner decisions
++  outstanding), Firefox/WebKit, real-device and screen-reader testing. The
++  deletion error transitions remain simulation-only, as recorded in the audit
++  (IR-OBS-02).
+diff --git a/docs/VALIDATION-SPEC.md b/docs/VALIDATION-SPEC.md
+index 35351b4842611116011c2aa6b9366181a1255d1c..4e82639a347f107b621465c1fd357d1716110663 100644
+--- a/docs/VALIDATION-SPEC.md
++++ b/docs/VALIDATION-SPEC.md
+@@ -122,7 +122,11 @@ and approximate assertions per boundary (`menstrualStart` /
+ Order of operations — nothing is written to the store until every step passes:
+ 
+ 1. **File-level:** file type and extension; size limit (≤ 10 MB, engineering
+-   default); parseable envelope.
++   default; enforced under WO-03C, IR-02, as 10 × 1024 × 1024 = 10,485,760 bytes
++   before the file is read, parsed or validated, in the interface and in the
++   import parser; a file exactly at the limit is accepted and one byte above is
++   rejected, so an oversized malformed file is rejected for its size only);
++   parseable envelope.
+ 2. **Envelope:** schema version present and supported (a future version is
+    rejected with "exported by a newer version" guidance); format version recorded;
+    no unexpected top-level fields.
+diff --git a/docs/future-plan/PROGRESS-LOG.md b/docs/future-plan/PROGRESS-LOG.md
+index c9214329a869e768757fb4ca558df9d72ad824a5..2c0c45518f264b466a596e26e4b3339bf81a847e 100644
+--- a/docs/future-plan/PROGRESS-LOG.md
++++ b/docs/future-plan/PROGRESS-LOG.md
+@@ -386,3 +386,30 @@ evidence lives in stage reports under `docs/reports/`.
+ - **Scope:** source, tests and directly related documentation only; WO-03A
+   commits preserved; no merge to `main`; independent review not performed under
+   this work order.
++
++## 2026-12-20 — WO-03C: independent audit remediation
++
++- **Confirmed Low findings corrected:** IR-01 first-use acknowledgement now
++  awaits the IndexedDB write and shows saving, failure and retry states, with
++  duplicate activation blocked; IR-02 import files over 10 MB (10,485,760
++  bytes) are rejected before reading or parsing; IR-03 the unreviewed Insights
++  signposting sentence was removed pending D-18 and the living documentation
++  was reconciled; IR-04 today is refreshed at the next local midnight using
++  local calendar fields, rescheduled after each refresh, and tested across
++  month/year, leap-day and DST boundaries; IR-05 quarantine entries discovered
++  after open are reported by normal reads and update Settings in the current
++  session; IR-06 same-date recovery requires explicit confirmation before any
++  write.
++- **API hardening (IR-OBS-07):** `deleteEverything()` now resolves to a
++  discriminated `DeleteOutcome` whose primary `status` is `deleted` or
++  `failed`; a terminal failure is never represented as success. The verified
++  blocked-to-success lifecycle is preserved.
++- **Tests and verification:** new unit tests cover the acknowledgement gate,
++  import size boundaries, midnight/DST scheduling, quarantine propagation and
++  the deletion discriminator; E2E tests cover oversized import rejection,
++  same-date confirmation and cancel, earlier-date recovery, and current-session
++  quarantine visibility. Full verification results are recorded in
++  `docs/reports/WO-03C-REMEDIATION-REPORT.md`.
++- **Scope:** source, tests, scripts and documentation only; existing commits
++  preserved; O-06, O-07, D-18 and all other excluded observations unchanged;
++  no merge to `main`; owner review pending.
+diff --git a/docs/reports/WO-03A-COMPLETION-REPORT.md b/docs/reports/WO-03A-COMPLETION-REPORT.md
+index 190cc9949232e7b4331133c1bd2f2aab598da88c..e9a778c1f8654bf91c91a17e151e13813a123f3b 100644
+--- a/docs/reports/WO-03A-COMPLETION-REPORT.md
++++ b/docs/reports/WO-03A-COMPLETION-REPORT.md
+@@ -327,3 +327,18 @@ All ten files are in `docs/screenshots/` and inventoried in
+ **Stage boundary:** WO-03A work is delivered on `progress` for owner review.
+ Nothing is merged to `main`; the product owner remains the sole acceptance
+ authority.
++
++## 15. Correction note (WO-03C, 2026-12-20)
++
++WO-03C remediated the independent WO-03 audit findings IR-01 through IR-06 and
++hardened the deletion result contract (IR-OBS-07). One correction concerns a
++statement in this report and in `docs/HEALTH-GUIDANCE.md` §5 that the guidance
++signposting wording was not added to the interface. That statement was not
++fully accurate: the unreviewed sentence "For questions about your health,
++speak with a qualified healthcare professional." was present on the Insights
++screen. WO-03C removed the sentence. It is excluded pending the D-18
++medical-language review; no replacement health-related copy was added, and the
++approved general and forecast disclosures remain in place. D-18 remains
++outstanding and no medical review is claimed. See
++`docs/reports/WO-03C-REMEDIATION-REPORT.md`. This dated note is added; the
++historical report text above is unchanged.
+diff --git a/docs/reports/WO-03C-REMEDIATION-REPORT.md b/docs/reports/WO-03C-REMEDIATION-REPORT.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4e170fedd000e217af01f7c43e87235253d4138
+--- /dev/null
++++ b/docs/reports/WO-03C-REMEDIATION-REPORT.md
+@@ -0,0 +1,142 @@
++# Gekkabijin — WO-03C Remediation Report
++
++**Project:** Gekkabijin (月下美人) — A private cycle journal
++**Work order:** WO-03C — Remediation of WO-03-IR findings
++**Repository:** `Emne-Eiji/Gekkabijin`
++**Authorized branch:** `progress`
++**Date:** 2026-12-20
++**Status:** Implementation and local verification complete. **Awaiting owner review and acceptance.** No merge, release, deployment or publication was performed, and no push was performed under this work order.
++
++---
++
++## 1. Baseline
++
++| Item | Value |
++|---|---|
++| Working directory | `D:\Alien_Workspace\Cherry Studio Workspace\GEKKABIJIN` (authorized workspace) |
++| Branch | `progress` |
++| Baseline `progress` / `origin/progress` | `7c379aa644a7588570d3a412190d924f67e8720c` |
++| `main` / `origin/main` | `f798030b98231e469da8209d4882f5f701f78a28` (unchanged) |
++| Worktree at start | Clean |
++| Audit source | `WO-03-INDEPENDENT-REVIEW-REPORT.md` and `wo03-independent-review-index.md` (independent WO-03 audit, 2026-12-20) |
++
++Baseline verification was run before changes: `npm run typecheck`, `npm run typecheck:tests` and the existing unit suite passed on the baseline worktree. No unexpected Git state was found. `src/styles/tokens.css` was not changed. No dependency, lockfile, configuration or `main` change was made.
++
++## 2–8. Findings, changes, implementation and regression tests
++
++### IR-01 — First-use acknowledgement persistence race
++
++- **Original problem:** The acknowledgement triggered a fire-and-forget IndexedDB preference write, so an immediate reload or close could abort it and show the notice again. The notice was not presented with a saving lifecycle or a failure/retry path.
++- **Files changed:** `src/components/layout/WelcomePanel.tsx`; new `src/app/onboardingAcknowledgement.ts`; `docs/STORAGE-AND-OFFLINE.md`.
++- **Implementation:** The acknowledgement now awaits the authoritative `updatePreferences({ onboardingAcknowledged: true })` write through an explicit gate (`createAcknowledgementGate`). While saving, the button is disabled, shows `Saving acknowledgement…` and sets `aria-busy`. The preference state updates only after `savePreferences` succeeds, so the notice dismisses only then. A duplicate activation while the write is pending returns the same pending result and starts no second write. On failure the notice stays visible with a calm `role="alert"` error and a `Try saving again` action. No `beforeunload`, localStorage, sessionStorage or second source of truth was added. The unavoidable limitation (a page closed during the brief pending write can lose the acknowledgement, and the notice then reappears on next launch) is documented honestly.
++- **Regression tests:** `tests/unit/onboarding.test.ts` covers success only after the write succeeds, failure, retry after failure, a rejected write, and duplicate activation sharing one write. The existing E2E first-use notice test still verifies persistence across reload.
++
++### IR-02 — Missing 10 MB import file-size limit
++
++- **Original problem:** The documented 10 MB limit was not enforced; oversized files were read and parsed regardless of size.
++- **Files changed:** `src/data/transfer.ts`; `src/features/settings/DataManagementPanel.tsx`; `docs/VALIDATION-SPEC.md`; `docs/STORAGE-AND-OFFLINE.md`.
++- **Implementation:** `IMPORT_MAX_FILE_BYTES = 10 * 1024 * 1024` (10,485,760 bytes) is enforced in two places. The interface checks `file.size` before calling `file.text()`; `parseImportFile` checks the text's UTF-8 byte length before `JSON.parse`. Both return the same typed size result with the message `This file is larger than the 10 MB import limit. Choose a smaller Gekkabijin export file. Nothing was changed.` No truncation, partial import or default-mode change was introduced. Existing preview, merge/replace, validation, atomicity and conflict behaviour is unchanged.
++- **Regression tests:** `tests/unit/transfer.test.ts` covers a file below the limit, a valid file exactly at the limit, one byte above the limit, and an oversized malformed file rejected for its size before JSON parsing. `tests/e2e/app.spec.ts` covers the UI size error, absence of a preview, and that the journal is unchanged after rejection.
++
++### IR-03 — Unreviewed Insights signposting copy and documentation mismatch
++
++- **Original problem:** Insights displayed "For questions about your health, speak with a qualified healthcare professional." while `docs/HEALTH-GUIDANCE.md` §5 and the WO-03A report said the signposting copy was not added. D-18 remains open.
++- **Files changed:** `src/features/insights/InsightsScreen.tsx`; `docs/HEALTH-GUIDANCE.md`; `docs/reports/WO-03A-COMPLETION-REPORT.md` (dated correction note only); `tests/unit/contentBoundary.test.ts`.
++- **Implementation:** The unreviewed sentence was removed from the Insights "How to read this" card. No replacement health-related copy was added. The approved general and forecast disclosures remain on Insights and elsewhere. `HEALTH-GUIDANCE.md` §5 now records the correction and that the sentence is excluded pending the D-18 medical-language review; D-18 is not claimed as resolved. The historical WO-03A report text was not rewritten; a dated WO-03C correction note (§15) was appended.
++- **Regression tests:** `tests/unit/contentBoundary.test.ts` asserts the unreviewed sentence is absent from `InsightsScreen.tsx` and that `GENERAL_DISCLOSURE` and `FORECAST_DISCLOSURE` remain present. Existing disclosure and prohibited-copy tests still pass.
++
++### IR-04 — Missing local-midnight refresh
++
++- **Original problem:** "Today" refreshed only on focus and `visibilitychange`; no timer refreshed it at the next local midnight.
++- **Files changed:** new `src/app/localDayRefresh.ts`; `src/app/AppState.tsx`; `docs/CALCULATION-SPEC.md`.
++- **Implementation:** `nextLocalMidnight(now)` builds the next boundary from local calendar fields (`new Date(y, m, d + 1, 0, 0, 0, 0)`), never by adding 24 hours, so 23-hour and 25-hour DST days work. `createLocalDayRefresh` schedules the boundary, recomputes the local date when it fires, recalculates and reschedules the next midnight, replays the date and reschedules on `focus`/`visibilitychange` (covering clock/timezone changes), cancels old timers before rescheduling (no duplicates or stale callbacks), and cleans up on unmount. The clock and scheduler are injectable. Derived cycle-day state is never persisted and the domain engine is unchanged.
++- **Regression tests:** `tests/unit/localDayRefresh.test.ts` covers a normal local midnight, month/year boundary, leap-day and non-leap February, 23-hour spring-forward and 25-hour fall-back days in `America/New_York`, a visible tab updating when the date changes at midnight with rescheduling, focus/visibility refresh and rescheduling without duplicate timers, timer cleanup and late-callback ignoring, and a year boundary. Tests use deterministic fake timers and never sleep until real midnight. `tests/unit/timezone.test.ts` remains passing.
++
++### IR-05 — Newly quarantined records not surfaced until next launch
++
++- **Original problem:** Corrupt records discovered during `loadAll()` after `open()` were safely excluded but not reported to the application, so Settings showed them only after the next launch.
++- **Files changed:** `src/storage/contract.ts`; `src/storage/indexedDbRepository.ts`; `src/app/AppState.tsx`; `src/features/settings/SettingsScreen.tsx` (copy now says "when the journal was read"); `docs/STORAGE-AND-OFFLINE.md`.
++- **Implementation:** The repository contract adds typed `getQuarantined()` and `subscribeQuarantine(listener)`. When any read records a new quarantine entry (date and reason pair), listeners receive the updated list; duplicates are ignored. `AppState` subscribes and updates the quarantine state, so the Settings card updates in the current session when new information arrives. No polling or background monitor was added, raw corrupt records are never exposed, and corrupt records remain excluded from trusted reads and all calculations. Records are still kept in place, never repaired, deleted or rewritten. `open()` and full deletion reset the list and notify listeners.
++- **Regression tests:** `tests/unit/storage.test.ts` covers corrupt records discovered during initial `open()` and during `loadAll()` after open, multiple newly corrupt records, repeated reads with no duplicate counts or repeat notifications, and exclusion from trusted reads. `tests/e2e/app.spec.ts` injects a corrupt record after launch, triggers a normal repository read through an import apply, and asserts the Settings quarantine card appears in the current session without reload, while the corrupt record stays excluded from exported trusted data.
++
++### IR-06 — Missing explicit confirmation for same-date recovery
++
++- **Original problem:** Entering the recording date in the recovery form wrote the start assertion immediately, without the explicit confirmation required by D-20 and BC-17.
++- **Files changed:** `src/features/log/BoundaryQuestionCard.tsx`; `docs/LIFECYCLE-EXAMPLES.md` (BC-17 implementation note).
++- **Implementation:** `startedEarlier` validates the date, then compares the parsed local date with the event date. When equal, it enters a confirmation state and writes nothing (no assertion, no interaction answer). The confirmation clearly states that the entered date is the journal event's day and will be treated as the "started today" path with an exact period start. `Yes, confirm it started today` persists through `applyStartConfirmation` and only then saves the answered-terminal interaction answer; `Cancel` returns to the form without writing or advancing the workflow. Dates earlier than the recording date continue through the existing recovered-start path. An in-flight guard disables actions and prevents duplicate activation from writing a second assertion. Existing question pacing, suppression, association and boundary semantics are unchanged, and the domain engine was not modified.
++- **Regression tests:** `tests/e2e/app.spec.ts` covers the same-date confirmation state, no write and no answer before confirmation, Cancel returning without writing, confirmed persistence of the exact start assertion and one recorded answer, duplicate activation via double click, and the earlier-date path saving without confirmation. Existing BC-17 and related domain tests remain unchanged and passing.
++
++### IR-OBS-07 — Ambiguous deletion result API
++
++- **Original problem:** `deleteEverything()` could resolve with `ok: true` while `databaseDeletion` reported a terminal failure, so a future caller checking only `ok` could misread failure as success.
++- **Files changed:** `src/storage/contract.ts`; `src/storage/indexedDbRepository.ts`; `src/app/AppState.tsx`; `tests/unit/storage.test.ts`; `docs/STORAGE-AND-OFFLINE.md`.
++- **Implementation:** `deleteEverything()` now resolves to a discriminated union `DeleteOutcome` whose primary discriminator is `status`: `deleted` (stores cleared and database removed) or `failed` (with `error` and `recordsCleared`/`preferencesCleared`, and `databaseDeletion: 'failed'`, or `'not-attempted'` when the store-clearing transaction failed and nothing was cleared). There is no `ok` flag on the result, so checking the primary discriminator cannot read a terminal failure as success. `AppState.deleteAllData` and all callers were updated. The established lifecycle `idle → deleting → blocked → deleted | failed` is preserved: blocked remains non-terminal and updates `DeletionStatus` while the same promise stays pending, duplicate calls share the pending request, and retry after failure remains safe without the closed original connection.
++- **Regression tests:** All existing A–G deletion lifecycle tests were updated to the new discriminated result and still pass. A new test asserts that the success result has `status: 'deleted'`, that a terminal failure has `status: 'failed'` with no `ok` property, and that checking only the primary discriminator cannot treat failure as success.
++
++## 9. Focused and full verification results
++
++Environment: Windows (Git Bash), Node v26.15.1, npm 11.21.3, Playwright Chromium (desktop and emulated mobile).
++
++| Check | Command | Result |
++|---|---|---|
++| Dependency install | `npm ci` | Exit 0; 0 vulnerabilities |
++| TypeScript (application) | `npm run typecheck` | Exit 0 |
++| TypeScript (tests) | `npm run typecheck:tests` | Exit 0 |
++| Focused WO-03C unit tests | `npx vitest run tests/unit/transfer.test.ts tests/unit/onboarding.test.ts tests/unit/localDayRefresh.test.ts tests/unit/storage.test.ts tests/unit/contentBoundary.test.ts` | **74 passed (74)**, exit 0 |
++| Full unit suite | `npm run test:unit` | **422 passed (422)**, 20 files (up from 402), exit 0 |
++| Production build | `npm run build` | Exit 0; `dist/sw.js` generated |
++| Full E2E suite | `CI=1 npm run test:e2e` | **42 passed (42)** (up from 34), desktop + mobile Chromium, exit 0 |
++| Specification examples | `node scripts/verify-spec-examples.mjs` | ALL CHECKS PASSED (1119 checks), exit 0 |
++| Documentation consistency | `node scripts/verify-docs.mjs` | ALL CHECKS PASSED (33 required documents, 31 asset files, 21 living documents), exit 0 |
++| Diff whitespace/style | `git diff --check` | Exit 0, no errors |
++| Privacy/network | E2E external-request and offline-cache assertions | Passed; no external application requests; Cache Storage holds app-shell files only; no personal data in URLs or caches |
++
++Focused test notes:
++
++- IR-02 boundary tests cover below-limit, exactly-at-limit and one-byte-over, plus oversized malformed input proving size validation precedes parsing.
++- IR-04 deterministic tests cover local-midnight scheduling and DST transitions without real-time waits.
++- IR-05 tests verify Settings receives newly discovered quarantine information in the current session and that corrupt records remain excluded.
++- IR-06 tests verify no write occurs before explicit confirmation, Cancel writes nothing, and duplicate activation does not create duplicate assertions.
++- IR-OBS-07 tests verify terminal deletion failure cannot be mistaken for success through the primary result discriminator.
++
++No existing test was weakened, skipped or removed; expectations were updated only where the intentionally hardened deletion result contract changed shape, and all new regression tests would have failed on the baseline for their finding.
++
++## 10. Findings not fully resolved and exclusions
++
++All six confirmed Low findings (IR-01 through IR-06) were corrected with regression tests. IR-OBS-07 was corrected narrowly and safely; the verified deletion lifecycle was not redesigned.
++
++The following were not changed, as required by the work order:
++
++- **IR-OBS-01 / BC-21:** no record-detail end-supply UI or ambiguity-handling change.
++- **IR-OBS-02:** deletion error simulation and deletion architecture unchanged.
++- **IR-OBS-03 / O-06:** calendar marker artwork, labels and start-day emphasis unchanged; O-06 remains open.
++- **IR-OBS-04:** start-question/recovery-question composition unchanged.
++- **IR-OBS-05:** question-presentation timestamps unchanged.
++- **IR-OBS-06:** import concurrency and preview/apply conflict handling unchanged.
++- **IR-OBS-08:** About card version label unchanged.
++- **IR-OBS-09:** browser support matrix unchanged.
++- **IR-OBS-10:** question wording and medical-language decisions unchanged.
++- **O-06** remains open. **O-07** remains open with the strict approximate-boundary rule retained. **D-18** medical-language review was not performed and remains outstanding; no medical review is claimed. The removed Insights sentence is excluded pending that review.
++- No randomized differential test was added to the permanent suite; the independent audit's differential evidence is preserved as independent evidence.
++- No domain calculation algorithm or eligibility rule was changed; no owner decision was made or closed.
++
++## 11. Git status and commit hashes
++
++- Baseline `progress`: `7c379aa644a7588570d3a412190d924f67e8720c`.
++- `main` remains `f798030b98231e469da8209d4882f5f701f78a28` (local and remote), untouched.
++- Implementation commit on `progress`: `d87c744dfa10f30efc6ce57c4975dd77af4984df` (`fix: remediate WO-03-IR findings and harden deletion result`).
++- Verification record and this report are committed on `progress` in the following documentation commit; the final `progress` HEAD is reported in the handoff message. **Nothing was pushed**, because this work order did not explicitly authorize a push.
++- Final worktree after commits: clean on `progress`. All files remain inside the authorized workspace; `.tmp/` and `deliveries/` were not changed.
++
++## 12. Known limitations
++
++- **IR-01 limitation:** the acknowledgement cannot be guaranteed if the page is closed or reloaded during the brief asynchronous write; it then shows the notice again on the next launch. Persistence is never claimed before the write completes, and no synchronous or alternate storage source was added.
++- **IR-05:** quarantine information appears when a normal repository read discovers a new corrupt record; there is intentionally no polling or background monitor.
++- **D-18:** the medical-language review remains outstanding; no wording is claimed as professionally or medically reviewed.
++- **O-06, O-07:** remain open owner items; provisional markers and the strict approximate-boundary rule are retained.
++- **Deletion error transitions:** remain verifiable only by controlled request simulation (audit IR-OBS-02); blocked-to-success was verified in Chromium.
++- **Environment limits:** verification is Chromium desktop + emulated mobile only; Firefox/WebKit, real devices, real screen readers and repeated-run flakiness statistics were not tested. No deployment, release or merge was performed.
++
++## Acceptance
++
++**This work is awaiting product-owner review and acceptance.** Passing tests do not constitute owner acceptance. The product owner remains the sole acceptance authority, and merge to `main`, release, deployment or publication requires a separate owner decision.
+diff --git a/scripts/verify-docs.mjs b/scripts/verify-docs.mjs
+index 5f4e5f08451868dd79254f2aa3357751abb1d3de..98805f7e778aea6b06deb3727574b48781c1e159 100644
+--- a/scripts/verify-docs.mjs
++++ b/scripts/verify-docs.mjs
+@@ -71,6 +71,7 @@ const required = [
+   'docs/MEDICAL-BOUNDARY.md',
+   'docs/reports/WO-03A-COMPLETION-REPORT.md',
+   'docs/reports/WO-03A-B-COMPLETION-REPORT.md',
++  'docs/reports/WO-03C-REMEDIATION-REPORT.md',
+ ];
+ for (const path of required) expectFile(path, 'required deliverable');
+ 
+@@ -277,6 +278,7 @@ expectContains(log, 'WO-01D', 'PROGRESS-LOG.md WO-01D entry');
+ expectContains(log, 'WO-01D-A', 'PROGRESS-LOG.md WO-01D-A entry');
+ expectContains(log, 'WO-03A', 'PROGRESS-LOG.md WO-03A entry');
+ expectContains(log, 'WO-03A-B', 'PROGRESS-LOG.md WO-03A-B entry');
++expectContains(log, 'WO-03C', 'PROGRESS-LOG.md WO-03C entry');
+ 
+ // ---------------------------------------------------------------------------
+ // WO-01B behaviour specifications: key rules of each document
+diff --git a/src/app/AppState.tsx b/src/app/AppState.tsx
+index 4d85a5d5b27041a251e01a01e25fc229a9ca4218..8ef0e8d82ef40c59f2041e4371e7571f2e8b8714 100644
+--- a/src/app/AppState.tsx
++++ b/src/app/AppState.tsx
+@@ -48,6 +48,7 @@ import {
+   type StoredPreferences,
+ } from '../storage/contract';
+ import { createIndexedDbRepository } from '../storage/indexedDbRepository';
++import { browserDayRefreshEnvironment, createLocalDayRefresh } from './localDayRefresh';
+ import type { CalendarMonth, Section, ThemePreference } from '../data/types';
+ 
+ export type AppStatus = 'loading' | 'ready' | 'error';
+@@ -78,7 +79,7 @@ export interface AppStateValue {
+   deleteRecord: (date: string) => Promise<StorageResult<boolean>>;
+   replaceAllRecords: (records: readonly DayRecord[]) => Promise<StorageResult<number>>;
+   applyImport: (input: ImportApply) => Promise<StorageResult<number>>;
+-  deleteAllData: () => Promise<StorageResult<DeleteOutcome>>;
++  deleteAllData: () => Promise<DeleteOutcome>;
+   updatePreferences: (patch: Partial<StoredPreferences>) => Promise<boolean>;
+   dismissReminder: (key: string) => Promise<void>;
+   saveAnswer: (period: LocalDate, question: QuestionType, answer: InteractionAnswer) => Promise<void>;
+@@ -196,14 +197,34 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
+     });
+   }, []);
+ 
+-  // The device-local calendar date is refreshed when the app regains focus.
++  // New quarantine entries discovered by any repository read (for example
++  // a corrupt record written by another connection and seen on the next
++  // loadAll) update the Settings quarantine status in the current session
++  // (WO-03C, IR-05). No polling is introduced.
+   useEffect(() => {
+-    const update = () => setTodayISO(localTodayOf(new Date()));
++    const repo = repoRef.current;
++    if (!repo) return;
++    return repo.subscribeQuarantine((list) => setQuarantined(list));
++  }, []);
++
++  // The device-local calendar date is refreshed on application start, when
++  // the app regains focus or visibility, and by a timer to the next local
++  // midnight (CALCULATION-SPEC §2.2; WO-03C, IR-04). The timer is native to
++  // the local calendar, so 23-hour and 25-hour DST days are handled, and is
++  // rescheduled after every refresh.
++  useEffect(() => {
++    const controller = createLocalDayRefresh(
++      (now) => setTodayISO(localTodayOf(now)),
++      browserDayRefreshEnvironment(),
++    );
++    const update = () => controller.refresh();
+     window.addEventListener('focus', update);
+     document.addEventListener('visibilitychange', update);
++    controller.start();
+     return () => {
+       window.removeEventListener('focus', update);
+       document.removeEventListener('visibilitychange', update);
++      controller.stop();
+     };
+   }, []);
+ 
+@@ -349,10 +370,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
+     return applied;
+   }, []);
+ 
+-  const deleteAllData = useCallback(async (): Promise<StorageResult<DeleteOutcome>> => {
++  const deleteAllData = useCallback(async (): Promise<DeleteOutcome> => {
+     const repo = repoRef.current;
+     if (!repo) {
+-      return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
++      return {
++        status: 'failed',
++        recordsCleared: false,
++        preferencesCleared: false,
++        databaseDeletion: 'not-attempted',
++        error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' },
++      };
+     }
+     // This promise resolves only on a terminal result. A blocked request stays
+     // pending, and the subscription above updates the visible state if it
+@@ -360,7 +387,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
+     // request from the repository; after failure it starts a safe retry
+     // without relying on the connection that the first attempt closed.
+     const result = await repo.deleteEverything();
+-    if (!result.ok) return result;
++    if (result.databaseDeletion === 'not-attempted') {
++      // The store-clearing transaction failed; the connection was not closed.
++      return result;
++    }
+ 
+     // Open a fresh connection after successful removal, or reopen the cleared
+     // database after a failed removal so the app stays usable. In the failed
+diff --git a/src/app/localDayRefresh.ts b/src/app/localDayRefresh.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c55f50985f54bcd3d1e23ebdca558a6438129fc6
+--- /dev/null
++++ b/src/app/localDayRefresh.ts
+@@ -0,0 +1,95 @@
++/**
++ * Gekkabijin — local-midnight refresh of "today" (WO-03C, IR-04;
++ * `docs/CALCULATION-SPEC.md` §2.2).
++ *
++ * "Today" is the device-local calendar date. Besides application start and
++ * focus / visibility changes, it is recomputed by a timer to the next local
++ * midnight. The next midnight is built from the local calendar fields, never
++ * by adding a fixed 24 hours, so 23-hour and 25-hour daylight-saving days
++ * are handled. After every refresh the next boundary is recalculated.
++ */
++
++export interface DayRefreshEnvironment {
++  /** The current device clock. */
++  readonly now: () => Date;
++  /** Schedule a callback after `delayMs`; returns a handle. */
++  readonly schedule: (callback: () => void, delayMs: number) => number;
++  /** Cancel a scheduled callback. */
++  readonly cancel: (handle: number) => void;
++}
++
++export interface LocalDayRefresh {
++  /** Schedule the first local-midnight boundary. */
++  start(): void;
++  /** Recompute "today" now and reschedule the next boundary (focus/visibility). */
++  refresh(): void;
++  /** Cancel any pending timer and ignore late callbacks. */
++  stop(): void;
++}
++
++/** The next local midnight after `now`, using local calendar fields only. */
++export function nextLocalMidnight(now: Date): Date {
++  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
++}
++
++/** Milliseconds from `now` to the next local midnight (never negative). */
++export function msUntilNextLocalMidnight(now: Date): number {
++  const delay = nextLocalMidnight(now).getTime() - now.getTime();
++  return delay > 0 ? delay : 0;
++}
++
++/**
++ * Create a refresh controller. `onToday` receives the device clock instant;
++ * the caller derives the local date from it.
++ */
++export function createLocalDayRefresh(
++  onToday: (now: Date) => void,
++  env: DayRefreshEnvironment,
++): LocalDayRefresh {
++  let handle: number | null = null;
++  let stopped = false;
++
++  function clearPending(): void {
++    if (handle !== null) {
++      env.cancel(handle);
++      handle = null;
++    }
++  }
++
++  function schedule(): void {
++    if (stopped) return;
++    clearPending();
++    const now = env.now();
++    handle = env.schedule(() => {
++      handle = null;
++      if (stopped) return;
++      onToday(env.now());
++      schedule();
++    }, msUntilNextLocalMidnight(now));
++  }
++
++  return {
++    start(): void {
++      stopped = false;
++      schedule();
++    },
++    refresh(): void {
++      if (stopped) return;
++      onToday(env.now());
++      schedule();
++    },
++    stop(): void {
++      stopped = true;
++      clearPending();
++    },
++  };
++}
++
++/** The browser timer environment used by the application. */
++export function browserDayRefreshEnvironment(): DayRefreshEnvironment {
++  return {
++    now: () => new Date(),
++    schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
++    cancel: (handle) => window.clearTimeout(handle),
++  };
++}
+diff --git a/src/app/onboardingAcknowledgement.ts b/src/app/onboardingAcknowledgement.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..44fa8c9d3af6648c63f7b1b76de5319713ed0f3a
+--- /dev/null
++++ b/src/app/onboardingAcknowledgement.ts
+@@ -0,0 +1,37 @@
++/**
++ * Gekkabijin — first-use acknowledgement persistence gate (WO-03C, IR-01).
++ *
++ * The acknowledgement is written to IndexedDB asynchronously. This small
++ * controller makes sure only one write is in flight at a time: a duplicate
++ * activation while saving returns the same pending result and starts no
++ * second write. A failed write releases the gate so the user can retry.
++ */
++
++export interface AcknowledgementGate {
++  /**
++   * Run one acknowledgement write. Returns `true` only when the authoritative
++   * IndexedDB write succeeded. While a write is pending, further calls return
++   * the same pending promise and start no new write.
++   */
++  save(): Promise<boolean>;
++}
++
++export function createAcknowledgementGate(savePreference: () => Promise<boolean>): AcknowledgementGate {
++  let inFlight: Promise<boolean> | null = null;
++  return {
++    save(): Promise<boolean> {
++      if (inFlight !== null) return inFlight;
++      const pending = (async () => {
++        try {
++          return await savePreference();
++        } catch {
++          return false;
++        } finally {
++          inFlight = null;
++        }
++      })();
++      inFlight = pending;
++      return pending;
++    },
++  };
++}
+diff --git a/src/components/layout/WelcomePanel.tsx b/src/components/layout/WelcomePanel.tsx
+index bac532bdbc43599922f7ea5e28f511951ea4ab23..a178bfd11054d6ac0288c62f2783118e09b87499 100644
+--- a/src/components/layout/WelcomePanel.tsx
++++ b/src/components/layout/WelcomePanel.tsx
+@@ -1,4 +1,6 @@
++import { useRef, useState } from 'react';
+ import { useAppState } from '../../app/AppState';
++import { createAcknowledgementGate, type AcknowledgementGate } from '../../app/onboardingAcknowledgement';
+ import { Card } from '../ui/Card';
+ import { Button } from '../ui/Button';
+ import { GENERAL_DISCLOSURE } from '../../content/disclosures';
+@@ -7,11 +9,37 @@ import { GENERAL_DISCLOSURE } from '../../content/disclosures';
+  * First-use notice. It clearly states that Gekkabijin is a journal, not a
+  * medical service, and that records stay on this device. It is saved as a
+  * preference once acknowledged and never blocks navigation or journaling.
++ *
++ * WO-03C (IR-01): the notice is dismissed only after the IndexedDB preference
++ * write has succeeded. While the write is pending the control shows a saving
++ * state and cannot be submitted twice. On failure the notice stays visible
++ * with a calm error and a retry path.
+  */
+ export function WelcomePanel() {
+   const { preferences, updatePreferences } = useAppState();
++  const gateRef = useRef<AcknowledgementGate | null>(null);
++  const [saving, setSaving] = useState(false);
++  const [error, setError] = useState<string | null>(null);
++
+   if (preferences.onboardingAcknowledged) return null;
+ 
++  if (gateRef.current === null) {
++    gateRef.current = createAcknowledgementGate(() => updatePreferences({ onboardingAcknowledged: true }));
++  }
++
++  const acknowledge = async () => {
++    if (saving) return;
++    setError(null);
++    setSaving(true);
++    const saved = await gateRef.current!.save();
++    if (!saved) {
++      setSaving(false);
++      setError('The acknowledgement could not be saved on this device. Nothing was changed. Check browser storage and try again.');
++    }
++    // On success the saved preference updates the application state, the
++    // notice unmounts, and the button can no longer be activated.
++  };
++
+   return (
+     <Card padding="lg" className="welcome-panel" id="welcome">
+       <p className="date-detail__eyebrow">Before you begin</p>
+@@ -21,9 +49,17 @@ export function WelcomePanel() {
+         Your records stay in this browser on this device. There is no account, no cloud and no tracking. Browser
+         storage is not automatically encrypted.
+       </p>
+-      <Button onClick={() => void updatePreferences({ onboardingAcknowledged: true })}>
+-        I understand — continue to my journal
++      <Button onClick={() => void acknowledge()} disabled={saving} aria-busy={saving}>
++        {saving ? 'Saving acknowledgement…' : 'I understand — continue to my journal'}
+       </Button>
++      {error && (
++        <p role="alert" className="field-error">
++          {error}{' '}
++          <Button variant="secondary" onClick={() => void acknowledge()} disabled={saving}>
++            Try saving again
++          </Button>
++        </p>
++      )}
+     </Card>
+   );
+ }
+diff --git a/src/data/transfer.ts b/src/data/transfer.ts
+index 843252e238a9925461c8a19c16ce12c4c944970b..57a00f64b2d32d5e1fff1c0ec06f71364330c202 100644
+--- a/src/data/transfer.ts
++++ b/src/data/transfer.ts
+@@ -48,6 +48,32 @@ export type ImportParseResult =
+   | { readonly ok: true; readonly value: ImportPreview }
+   | { readonly ok: false; readonly error: string };
+ 
++/**
++ * The documented maximum import file size (WO-03C, IR-02;
++ * `docs/VALIDATION-SPEC.md` §5 step 1): 10 MB, defined as 10 × 1024 × 1024
++ * bytes (10,485,760 bytes). The limit is enforced before the file is read or
++ * parsed; a file at the limit is accepted, one byte over is rejected.
++ */
++export const IMPORT_MAX_FILE_BYTES = 10 * 1024 * 1024;
++
++export const IMPORT_FILE_TOO_LARGE_MESSAGE =
++  'This file is larger than the 10 MB import limit. Choose a smaller Gekkabijin export file. Nothing was changed.';
++
++export type ImportSizeResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
++
++/** UTF-8 byte length of a text value, without reading a file from disk. */
++export function textByteLength(text: string): number {
++  return new TextEncoder().encode(text).length;
++}
++
++/** Reject an oversized import file before its text is read or parsed. */
++export function validateImportFileSize(byteLength: number): ImportSizeResult {
++  if (!Number.isFinite(byteLength) || byteLength > IMPORT_MAX_FILE_BYTES) {
++    return { ok: false, error: IMPORT_FILE_TOO_LARGE_MESSAGE };
++  }
++  return { ok: true };
++}
++
+ export type ImportMode = 'merge' | 'replace';
+ 
+ /** How the user chooses to resolve one same-date conflict in merge mode. */
+@@ -164,6 +190,10 @@ export function exportFileName(now: Date): string {
+  * reported.
+  */
+ export function parseImportFile(text: string, today: LocalDate): ImportParseResult {
++  // File-level size validation runs first, before JSON parsing or any record
++  // validation: an oversized malformed file is rejected for its size only.
++  const sizeCheck = validateImportFileSize(textByteLength(text));
++  if (!sizeCheck.ok) return sizeCheck;
+   let parsed: unknown;
+   try {
+     parsed = JSON.parse(text);
+diff --git a/src/features/insights/InsightsScreen.tsx b/src/features/insights/InsightsScreen.tsx
+index bd88e08ad445d43747edd549adf72772c9dd2393..cd9bd0037803e39c530b05c39157a4ad60f0fa73 100644
+--- a/src/features/insights/InsightsScreen.tsx
++++ b/src/features/insights/InsightsScreen.tsx
+@@ -170,7 +170,7 @@ export function InsightsScreen() {
+         <p className="muted-copy">{GENERAL_DISCLOSURE}</p>
+         <p className="muted-copy">
+           These summaries describe only what you have recorded. Approximate dates are never used in these
+-          calculations. For questions about your health, speak with a qualified healthcare professional.
++          calculations.
+         </p>
+       </Card>
+     </section>
+diff --git a/src/features/log/BoundaryQuestionCard.tsx b/src/features/log/BoundaryQuestionCard.tsx
+index bd7812880c0c7f7351f82c1b28e86e7e0dd0165a..c581341a9824fac4eeb8f7086bfe1291e2b9f1b5 100644
+--- a/src/features/log/BoundaryQuestionCard.tsx
++++ b/src/features/log/BoundaryQuestionCard.tsx
+@@ -5,7 +5,7 @@
+  * answers are interaction state only and never touch a record.
+  */
+ 
+-import { useState } from 'react';
++import { useRef, useState } from 'react';
+ import { useAppState } from '../../app/AppState';
+ import { Card } from '../../components/ui/Card';
+ import { Button } from '../../components/ui/Button';
+@@ -35,6 +35,23 @@ export function BoundaryQuestionCard({ question, eventDate, onDismiss }: Boundar
+   const [recoveryPrecision, setRecoveryPrecision] = useState<'exact' | 'approximate'>('exact');
+   const [error, setError] = useState<string | null>(null);
+   const [done, setDone] = useState<string | null>(null);
++  const [saving, setSaving] = useState(false);
++  const [sameDateConfirm, setSameDateConfirm] = useState(false);
++  const actionInFlight = useRef(false);
++
++  // Prevent duplicate activation from writing a second assertion while an
++  // answer is being saved (WO-03C, IR-06).
++  const runExclusive = async (action: () => Promise<void>) => {
++    if (actionInFlight.current) return;
++    actionInFlight.current = true;
++    setSaving(true);
++    try {
++      await action();
++    } finally {
++      actionInFlight.current = false;
++      setSaving(false);
++    }
++  };
+ 
+   const periodOf = (key: string): LocalDate => key.split(':')[0] as LocalDate;
+ 
+@@ -108,39 +125,70 @@ export function BoundaryQuestionCard({ question, eventDate, onDismiss }: Boundar
+       finish('Period start marked on this day.');
+     };
+ 
+-    const startedEarlier = async () => {
+-      const parsed = fromInput(recoveryDate, todayISO);
+-      if (!parsed.ok) {
+-        setError(parsed.error.message);
+-        return;
+-      }
+-      const applied = applyRecoveredStart(records, parsed.value, recoveryPrecision, eventDate);
++    const persistRecoveredStart = async (date: LocalDate) => {
++      const applied = applyRecoveredStart(records, date, recoveryPrecision, eventDate);
+       if (!applied.ok) {
+         setError(applied.error.message);
+         return;
+       }
+-      if (!(await saveAssertionRecord(applied.value.records, parsed.value))) return;
++      if (!(await saveAssertionRecord(applied.value.records, date))) return;
+       await saveAnswer(period, 'recovery', { state: 'answered-terminal', date: todayISO });
+       finish(
+         applied.value.outcome.resolvesTo === 'earlier-date'
+-          ? `Recorded a start on ${formatLongDate(parsed.value)}.`
++          ? `Recorded a start on ${formatLongDate(date)}.`
+           : 'Start recorded for this day.',
+       );
+     };
+ 
++    const startedEarlier = async () => {
++      const parsed = fromInput(recoveryDate, todayISO);
++      if (!parsed.ok) {
++        setError(parsed.error.message);
++        return;
++      }
++      // D-20 / BC-17: a recovery date equal to the recording date resolves to
++      // the "started today" path only after an explicit confirmation. No
++      // assertion and no interaction answer are written before confirmation.
++      if (parsed.value === eventDate) {
++        setError(null);
++        setSameDateConfirm(true);
++        return;
++      }
++      await persistRecoveredStart(parsed.value);
++    };
++
++    const confirmSameDate = async () => {
++      const result = applyStartConfirmation(records, eventDate);
++      if (!result.ok) {
++        setError(result.error.message);
++        return;
++      }
++      if (!(await saveAssertionRecord(result.value, eventDate))) return;
++      await saveAnswer(period, 'start', { state: 'answered-terminal', date: todayISO });
++      setSameDateConfirm(false);
++      finish('Period start marked on this day.');
++    };
++
+     return (
+       <Card className="question-card" padding="lg">
+         <h2>One optional question</h2>
+         <p className="muted-copy">Did your period start on this day?</p>
+         <div className="question-card__actions">
+-          <Button onClick={() => void startedToday()}>Yes, it started today</Button>
+-          <Button variant="secondary" onClick={() => setRecoveryOpen(true)}>No, it started earlier</Button>
++          <Button disabled={saving} onClick={() => void runExclusive(startedToday)}>
++            Yes, it started today
++          </Button>
++          <Button variant="secondary" disabled={saving} onClick={() => setRecoveryOpen(true)}>
++            No, it started earlier
++          </Button>
+           <Button
+             variant="ghost"
+-            onClick={() => {
+-              void saveAnswer(period, 'start', { state: 'answered-unknown', date: todayISO });
+-              finish('No problem — we will not ask again for this period.');
+-            }}
++            disabled={saving}
++            onClick={() =>
++              void runExclusive(async () => {
++                await saveAnswer(period, 'start', { state: 'answered-unknown', date: todayISO });
++                finish('No problem — we will not ask again for this period.');
++              })
++            }
+           >
+             I don’t remember
+           </Button>
+@@ -148,31 +196,61 @@ export function BoundaryQuestionCard({ question, eventDate, onDismiss }: Boundar
+         </div>
+         {recoveryOpen && (
+           <div className="recovery-form">
+-            <label className="field" htmlFor="recovery-date">
+-              <span className="field-label">When did it start?</span>
+-              <input
+-                id="recovery-date"
+-                className="input"
+-                type="date"
+-                value={recoveryDate}
+-                max={eventDate}
+-                onChange={(e) => setRecoveryDate(e.target.value)}
+-              />
+-            </label>
+-            <SegmentedControl
+-              label="Date precision"
+-              name="recovery-precision"
+-              options={[
+-                { value: 'exact', label: 'Exact' },
+-                { value: 'approximate', label: 'Approximate' },
+-              ]}
+-              value={recoveryPrecision}
+-              onChange={(value) => setRecoveryPrecision(value as 'exact' | 'approximate')}
+-            />
+-            <p className="field-hint">
+-              An approximate date is kept and shown with a qualifier, but it is never used in calculations.
+-            </p>
+-            <Button onClick={() => void startedEarlier()}>Save start date</Button>
++            {sameDateConfirm ? (
++              <div role="group" aria-label="Confirm same-day period start">
++                <p className="muted-copy">
++                  You entered {formatLongDate(eventDate)}, which is the day of this journal event. This answer
++                  will be treated as the “the period started today” path and will mark an exact period start on
++                  that day.
++                </p>
++                <div className="question-card__actions">
++                  <Button disabled={saving} onClick={() => void runExclusive(confirmSameDate)}>
++                    Yes, confirm it started today
++                  </Button>
++                  <Button
++                    variant="secondary"
++                    disabled={saving}
++                    onClick={() => {
++                      // Cancel writes nothing and does not advance the workflow.
++                      setSameDateConfirm(false);
++                      setError(null);
++                    }}
++                  >
++                    Cancel
++                  </Button>
++                </div>
++              </div>
++            ) : (
++              <>
++                <label className="field" htmlFor="recovery-date">
++                  <span className="field-label">When did it start?</span>
++                  <input
++                    id="recovery-date"
++                    className="input"
++                    type="date"
++                    value={recoveryDate}
++                    max={eventDate}
++                    onChange={(e) => setRecoveryDate(e.target.value)}
++                  />
++                </label>
++                <SegmentedControl
++                  label="Date precision"
++                  name="recovery-precision"
++                  options={[
++                    { value: 'exact', label: 'Exact' },
++                    { value: 'approximate', label: 'Approximate' },
++                  ]}
++                  value={recoveryPrecision}
++                  onChange={(value) => setRecoveryPrecision(value as 'exact' | 'approximate')}
++                />
++                <p className="field-hint">
++                  An approximate date is kept and shown with a qualifier, but it is never used in calculations.
++                </p>
++                <Button disabled={saving} onClick={() => void runExclusive(startedEarlier)}>
++                  Save start date
++                </Button>
++              </>
++            )}
+           </div>
+         )}
+         {error && <p role="alert" className="field-error">{error}</p>}
+diff --git a/src/features/settings/DataManagementPanel.tsx b/src/features/settings/DataManagementPanel.tsx
+index 0d553a77dbc7f1906bb98b026c2ddd7117ff92c7..da38b25ddc34dadceb63ed81e34e6036ccc47a05 100644
+--- a/src/features/settings/DataManagementPanel.tsx
++++ b/src/features/settings/DataManagementPanel.tsx
+@@ -10,6 +10,7 @@ import {
+   exportFileName,
+   parseImportFile,
+   planImport,
++  validateImportFileSize,
+   serializeExportFile,
+   type ConflictResolution,
+   type ImportMode,
+@@ -76,6 +77,13 @@ export function DataManagementPanel() {
+     setResolutions({});
+     setRestorePreferences(true);
+     if (!file) return;
++    // File-level size validation happens before the file is read: an
++    // oversized file is never read into text, parsed or applied (IR-02).
++    const sizeCheck = validateImportFileSize(file.size);
++    if (!sizeCheck.ok) {
++      setImportError(sizeCheck.error);
++      return;
++    }
+     try {
+       const text = await file.text();
+       const parsed = parseImportFile(text, todayISO);
+@@ -195,8 +203,8 @@ export function DataManagementPanel() {
+           <div>
+             <p className="data-action__title">Import local data</p>
+             <p className="data-action__copy">
+-              Read a Gekkabijin backup file. The whole file is checked before anything is written. Merge is the
+-              default: existing records stay unless you explicitly choose to use an imported record.
++              Read a Gekkabijin backup file (up to 10 MB). The whole file is checked before anything is written.
++              Merge is the default: existing records stay unless you explicitly choose to use an imported record.
+             </p>
+           </div>
+           <div className="data-action__control">
+diff --git a/src/features/settings/SettingsScreen.tsx b/src/features/settings/SettingsScreen.tsx
+index 151286194b443829d63357439c2b368aab954b3b..ed5a7e4654a69c837603792e2d085301f02a1878 100644
+--- a/src/features/settings/SettingsScreen.tsx
++++ b/src/features/settings/SettingsScreen.tsx
+@@ -24,7 +24,7 @@ export function SettingsScreen() {
+           <h2 className="settings-title">Records set aside for review</h2>
+           <p className="muted-copy">
+             {quarantined.length} stored record{quarantined.length === 1 ? '' : 's'} failed validation when the
+-            journal opened. {quarantined.length === 1 ? 'It was' : 'They were'} kept on this device, not deleted
++            journal was read. {quarantined.length === 1 ? 'It was' : 'They were'} kept on this device, not deleted
+             and not changed, and excluded from calculations until corrected.
+           </p>
+           <ul className="detail-list">
+diff --git a/src/storage/contract.ts b/src/storage/contract.ts
+index 6449f6bb6977192b624d3ae9c511caede806a67a..5c59ee047bb31826e371b3d6de77b393f65c2bd1 100644
+--- a/src/storage/contract.ts
++++ b/src/storage/contract.ts
+@@ -157,7 +157,7 @@ export interface RepositoryInfo {
+   readonly version: number;
+   /** The number of records currently stored. */
+   readonly recordCount: number;
+-  /** Records that were quarantined when the store was opened or migrated. */
++  /** Records quarantined during open and any reads so far (WO-03C, IR-05). */
+   readonly quarantined: readonly QuarantinedRecord[];
+ }
+ 
+@@ -188,19 +188,36 @@ export interface DeletionStatus {
+ }
+ 
+ /** Terminal result of the database-level deletion request. */
+-export type DatabaseDeletionOutcome = 'deleted' | 'failed';
++export type DatabaseDeletionOutcome = 'deleted' | 'failed' | 'not-attempted';
+ 
+ /**
+- * The terminal outcome of full deletion: the stores were cleared in one
+- * transaction (or the whole database was removed), and the database itself
+- * was either removed or the removal failed.
++ * The terminal outcome of full deletion, as a discriminated union (WO-03C,
++ * IR-OBS-07). The primary discriminator is `status`: a terminal failure is
++ * never represented as success. A blocked request is not terminal and is
++ * reported through `DeletionStatus` while the promise stays pending.
++ *
++ * - `status: 'deleted'` — the stores were cleared (or had already been
++ *   cleared) and the application-owned database itself was removed.
++ * - `status: 'failed'` — either the store-clearing transaction failed
++ *   (`databaseDeletion: 'not-attempted'`, nothing was cleared) or the
++ *   database removal failed (`databaseDeletion: 'failed'`, the stores were
++ *   cleared when `recordsCleared`/`preferencesCleared` are true). `error`
++ *   names the failure.
+  */
+-export interface DeleteOutcome {
+-  readonly recordsCleared: boolean;
+-  readonly preferencesCleared: boolean;
+-  readonly databaseDeletion: DatabaseDeletionOutcome;
+-  readonly error?: StorageError;
+-}
++export type DeleteOutcome =
++  | {
++      readonly status: 'deleted';
++      readonly recordsCleared: true;
++      readonly preferencesCleared: true;
++      readonly databaseDeletion: 'deleted';
++    }
++  | {
++      readonly status: 'failed';
++      readonly recordsCleared: boolean;
++      readonly preferencesCleared: boolean;
++      readonly databaseDeletion: 'failed' | 'not-attempted';
++      readonly error: StorageError;
++    };
+ 
+ /**
+  * The repository boundary (`docs/ARCHITECTURE.md` §5, rule 2). The
+@@ -262,11 +279,25 @@ export interface Repository {
+    * request is already deleting or blocked returns that same pending promise;
+    * it never starts a second competing deletion request.
+    */
+-  deleteEverything(): Promise<StorageResult<DeleteOutcome>>;
++  deleteEverything(): Promise<DeleteOutcome>;
+ 
+   /** The current or last full-deletion lifecycle snapshot. */
+   getDeletionStatus(): DeletionStatus;
+ 
++  /**
++   * The quarantined records discovered so far in this repository session.
++   * New quarantine entries discovered by any read (for example `loadAll`)
++   * are included; duplicates are never added.
++   */
++  getQuarantined(): readonly QuarantinedRecord[];
++
++  /**
++   * Subscribe to quarantine changes (WO-03C, IR-05). The listener is called
++   * immediately with the current list and again whenever a read discovers a
++   * new quarantined record. Returns an unsubscribe function.
++   */
++  subscribeQuarantine(listener: (quarantined: readonly QuarantinedRecord[]) => void): () => void;
++
+   /**
+    * Subscribe to full-deletion lifecycle changes. The listener is called
+    * immediately with the current status. Returns an unsubscribe function.
+diff --git a/src/storage/indexedDbRepository.ts b/src/storage/indexedDbRepository.ts
+index f7b9c6521120701beecb11cf7d394f25ea8c54f8..21921c632d07ee2ba6d103427b3c15394687944d 100644
+--- a/src/storage/indexedDbRepository.ts
++++ b/src/storage/indexedDbRepository.ts
+@@ -134,6 +134,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+ 
+   let db: IDBDatabase | null = null;
+   let quarantine: QuarantinedRecord[] = [];
++  const quarantineListeners = new Set<(quarantined: readonly QuarantinedRecord[]) => void>();
+   let deletionStatus: DeletionStatus = {
+     state: 'idle',
+     recordsCleared: false,
+@@ -141,7 +142,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+     error: null,
+   };
+   const deletionListeners = new Set<(status: DeletionStatus) => void>();
+-  let activeDeletion: Promise<StorageResult<DeleteOutcome>> | null = null;
++  let activeDeletion: Promise<DeleteOutcome> | null = null;
+   let storesClearedForDeletion = false;
+ 
+   function setDeletionStatus(status: DeletionStatus): void {
+@@ -165,9 +166,33 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+     return localTodayOf(clock());
+   }
+ 
++  function notifyQuarantine(): void {
++    const snapshot = [...quarantine];
++    for (const listener of [...quarantineListeners]) listener(snapshot);
++  }
++
++  function resetQuarantine(): void {
++    quarantine = [];
++    notifyQuarantine();
++  }
++
++  function getQuarantined(): readonly QuarantinedRecord[] {
++    return [...quarantine];
++  }
++
++  function subscribeQuarantine(listener: (quarantined: readonly QuarantinedRecord[]) => void): () => void {
++    quarantineListeners.add(listener);
++    listener([...quarantine]);
++    return () => {
++      quarantineListeners.delete(listener);
++    };
++  }
++
+   function recordQuarantine(date: string, reason: string): void {
+     const existing = quarantine.find((item) => item.date === date && item.reason === reason);
+-    if (!existing) quarantine.push({ date, reason });
++    if (existing) return;
++    quarantine.push({ date, reason });
++    notifyQuarantine();
+   }
+ 
+   /** Validate a stored record; invalid ones are quarantined and excluded. */
+@@ -216,7 +241,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+       );
+     }
+     closeDatabase();
+-    quarantine = [];
++    resetQuarantine();
+ 
+     return new Promise<StorageResult<RepositoryInfo>>((resolve) => {
+       let request: IDBOpenDBRequest;
+@@ -546,7 +571,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+     }
+   }
+ 
+-  async function runDeletion(): Promise<StorageResult<DeleteOutcome>> {
++  async function runDeletion(): Promise<DeleteOutcome> {
+     if (!factory) {
+       const error: StorageError = {
+         code: 'STORAGE_DELETE_FAILED',
+@@ -554,11 +579,17 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+       };
+       setDeletionStatus({
+         state: 'failed',
+-        recordsCleared: false,
+-        preferencesCleared: false,
++        recordsCleared: storesClearedForDeletion,
++        preferencesCleared: storesClearedForDeletion,
+         error,
+       });
+-      return { ok: false, error };
++      return {
++        status: 'failed',
++        recordsCleared: storesClearedForDeletion,
++        preferencesCleared: storesClearedForDeletion,
++        databaseDeletion: 'failed',
++        error,
++      };
+     }
+ 
+     let recordsCleared = storesClearedForDeletion;
+@@ -590,17 +621,23 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+           preferencesCleared: false,
+           error,
+         });
+-        return { ok: false, error };
++        return {
++          status: 'failed',
++          recordsCleared: false,
++          preferencesCleared: false,
++          databaseDeletion: 'not-attempted',
++          error,
++        };
+       }
+-      quarantine = [];
++      resetQuarantine();
+       closeDatabase();
+     }
+ 
+     // Keep one deletion request alive until its terminal event. `blocked` only
+     // means another open connection is delaying the same request.
+-    return new Promise<StorageResult<DeleteOutcome>>((resolve) => {
++    return new Promise<DeleteOutcome>((resolve) => {
+       let settled = false;
+-      const settle = (result: StorageResult<DeleteOutcome>) => {
++      const settle = (result: DeleteOutcome) => {
+         if (settled) return;
+         settled = true;
+         resolve(result);
+@@ -614,13 +651,8 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+         request.onsuccess = () => {
+           if (settled) return;
+           storesClearedForDeletion = true;
+-          const outcome: DeleteOutcome = {
+-            recordsCleared: true,
+-            preferencesCleared: true,
+-            databaseDeletion: 'deleted',
+-          };
+           setDeletionStatus({ state: 'deleted', recordsCleared: true, preferencesCleared: true, error: null });
+-          settle(ok(outcome));
++          settle({ status: 'deleted', recordsCleared: true, preferencesCleared: true, databaseDeletion: 'deleted' });
+         };
+         request.onerror = () => {
+           if (settled) return;
+@@ -630,14 +662,14 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+               'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
+             cause: request.error,
+           };
+-          const outcome: DeleteOutcome = {
++          setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
++          settle({
++            status: 'failed',
+             recordsCleared,
+             preferencesCleared,
+             databaseDeletion: 'failed',
+             error,
+-          };
+-          setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
+-          settle(ok(outcome));
++          });
+         };
+       } catch (cause) {
+         const error: StorageError = {
+@@ -645,21 +677,21 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+           message: 'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
+           cause,
+         };
+-        const outcome: DeleteOutcome = {
++        setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
++        settle({
++          status: 'failed',
+           recordsCleared,
+           preferencesCleared,
+           databaseDeletion: 'failed',
+           error,
+-        };
+-        setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
+-        settle(ok(outcome));
++        });
+       }
+     });
+   }
+ 
+-  function deleteEverything(): Promise<StorageResult<DeleteOutcome>> {
++  function deleteEverything(): Promise<DeleteOutcome> {
+     if (activeDeletion) return activeDeletion;
+-    let run: Promise<StorageResult<DeleteOutcome>>;
++    let run: Promise<DeleteOutcome>;
+     run = runDeletion().finally(() => {
+       if (activeDeletion === run) activeDeletion = null;
+     });
+@@ -684,6 +716,8 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions =
+     deleteEverything,
+     getDeletionStatus,
+     subscribeDeletion,
++    getQuarantined,
++    subscribeQuarantine,
+     close,
+   };
+ }
+diff --git a/tests/e2e/app.spec.ts b/tests/e2e/app.spec.ts
+index ab724918f356348d116e693e2778cdef87c9bd2c..3fd087a44a544071d0a7e9ea9d735e94ee8c67b9 100644
+--- a/tests/e2e/app.spec.ts
++++ b/tests/e2e/app.spec.ts
+@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
+ import AxeBuilder from '@axe-core/playwright';
+ import { readFile } from 'node:fs/promises';
+ import { FORECAST_DISCLOSURE, GENERAL_DISCLOSURE } from '../../src/content/disclosures';
++import { IMPORT_MAX_FILE_BYTES } from '../../src/data/transfer';
+ 
+ const SEEDED_PREFERENCES = {
+   theme: 'light',
+@@ -87,6 +88,48 @@ async function exportJournal(page: Page) {
+   };
+ }
+ 
++async function storedRecord(page: Page, date: string): Promise<Record<string, unknown> | null> {
++  return page.evaluate(
++    (recordDate) =>
++      new Promise<Record<string, unknown> | null>((resolve, reject) => {
++        const request = indexedDB.open('gekkabijin');
++        request.onerror = () => reject(request.error);
++        request.onsuccess = () => {
++          const db = request.result;
++          const tx = db.transaction('records', 'readonly');
++          const get = tx.objectStore('records').get(recordDate);
++          get.onsuccess = () => {
++            db.close();
++            resolve((get.result as Record<string, unknown> | undefined) ?? null);
++          };
++          get.onerror = () => reject(get.error);
++        };
++      }),
++    date,
++  );
++}
++
++async function storedAnswers(page: Page): Promise<Record<string, unknown>> {
++  return page.evaluate(
++    () =>
++      new Promise<Record<string, unknown>>((resolve, reject) => {
++        const request = indexedDB.open('gekkabijin');
++        request.onerror = () => reject(request.error);
++        request.onsuccess = () => {
++          const db = request.result;
++          const tx = db.transaction('preferences', 'readonly');
++          const get = tx.objectStore('preferences').get('app');
++          get.onsuccess = () => {
++            db.close();
++            const row = get.result as { value?: { answers?: Record<string, unknown> } } | undefined;
++            resolve(row?.value?.answers ?? {});
++          };
++          get.onerror = () => reject(get.error);
++        };
++      }),
++  );
++}
++
+ function backupFile(
+   records: readonly Record<string, unknown>[],
+   preferences?: Record<string, unknown>,
+@@ -528,6 +571,134 @@ test('failed database deletion is reported and the Try again action succeeds', a
+   await expect(page.getByText('No activity yet')).toBeVisible();
+ });
+ 
++test('import rejects a file above the 10 MB limit before parsing and changes nothing (IR-02)', async ({ page }) => {
++  const existingDate = daysAgo(2);
++  await seedJournal(page, [{ date: existingDate, journal: { notes: 'Safe note.' } }]);
++  await navTo(page, 'Settings');
++
++  const oversized = '{' + 'x'.repeat(IMPORT_MAX_FILE_BYTES);
++  await page.locator('#import-file').setInputFiles({
++    name: 'oversized.json',
++    mimeType: 'application/json',
++    buffer: Buffer.from(oversized),
++  });
++  await expect(page.getByRole('alert')).toContainText('larger than the 10 MB import limit');
++  await expect(page.getByText(/^Preview:/)).toHaveCount(0);
++  await expect(page.getByRole('button', { name: /Apply merge/ })).toHaveCount(0);
++
++  const exported = await exportJournal(page);
++  expect(exported.records).toHaveLength(1);
++  expect(exported.records[0]?.journal?.notes).toBe('Safe note.');
++});
++
++test('same-date recovery requires explicit confirmation before writing (IR-06)', async ({ page }) => {
++  await page.goto('/');
++  await navTo(page, 'Log');
++  await page.getByRole('switch', { name: 'Bleeding observed on this day' }).click();
++  await page.getByText('Menstrual period', { exact: true }).click();
++  await page.getByRole('button', { name: 'Save record' }).click();
++  await expect(page.getByRole('heading', { name: 'One optional question' })).toBeVisible();
++
++  const today = localISO(new Date());
++  await page.getByRole('button', { name: 'No, it started earlier' }).click();
++  await page.locator('#recovery-date').fill(today);
++  await page.getByRole('button', { name: 'Save start date' }).click();
++
++  const confirmGroup = page.getByRole('group', { name: 'Confirm same-day period start' });
++  await expect(confirmGroup).toBeVisible();
++  await expect(confirmGroup).toContainText('treated as');
++  await expect(confirmGroup).toContainText('exact period start');
++
++  // Nothing is written before confirmation: no assertion, no answer.
++  expect((await storedRecord(page, today))?.menstrualStart).toBeUndefined();
++  expect(await storedAnswers(page)).toEqual({});
++
++  // Cancel returns without writing and does not advance the workflow.
++  await confirmGroup.getByRole('button', { name: 'Cancel' }).click();
++  await expect(confirmGroup).toHaveCount(0);
++  await expect(page.locator('#recovery-date')).toHaveValue(today);
++  await expect(page.getByText('Period start marked on this day.')).toHaveCount(0);
++  expect((await storedRecord(page, today))?.menstrualStart).toBeUndefined();
++  expect(await storedAnswers(page)).toEqual({});
++
++  // Confirmation writes the exact start assertion. Duplicate activation is ignored.
++  await page.getByRole('button', { name: 'Save start date' }).click();
++  await page.getByRole('button', { name: 'Yes, confirm it started today' }).dblclick();
++  await expect(page.getByText('Period start marked on this day.')).toBeVisible();
++  const stored = await storedRecord(page, today);
++  expect(stored?.menstrualStart).toBe(true);
++  expect(stored?.menstrualStartApprox).toBeUndefined();
++  const answers = await storedAnswers(page);
++  expect(Object.keys(answers).filter((key) => key.endsWith(':start'))).toHaveLength(1);
++});
++
++test('earlier recovery date saves without same-date confirmation (IR-06 regression)', async ({ page }) => {
++  await page.goto('/');
++  await navTo(page, 'Log');
++  await page.getByRole('switch', { name: 'Bleeding observed on this day' }).click();
++  await page.getByText('Menstrual period', { exact: true }).click();
++  await page.getByRole('button', { name: 'Save record' }).click();
++  await expect(page.getByRole('heading', { name: 'One optional question' })).toBeVisible();
++
++  const yesterday = daysAgo(1);
++  await page.getByRole('button', { name: 'No, it started earlier' }).click();
++  await page.locator('#recovery-date').fill(yesterday);
++  await page.getByRole('button', { name: 'Save start date' }).click();
++  await expect(page.getByRole('group', { name: 'Confirm same-day period start' })).toHaveCount(0);
++  await expect(page.getByText(`Recorded a start on`)).toBeVisible();
++  const stored = await storedRecord(page, yesterday);
++  expect(stored?.menstrualStart).toBe(true);
++});
++
++test('newly quarantined record appears in Settings during the current session (IR-05)', async ({ page }) => {
++  const existingDate = daysAgo(2);
++  const corruptDate = daysAgo(1);
++  const triggerDate = daysAgo(0);
++  await seedJournal(page, [{ date: existingDate, journal: { notes: 'Safe note.' } }]);
++  await navTo(page, 'Settings');
++
++  // Another connection writes a corrupt record after the app has opened.
++  await page.evaluate(
++    (date) =>
++      new Promise<void>((resolve, reject) => {
++        const request = indexedDB.open('gekkabijin');
++        request.onerror = () => reject(request.error);
++        request.onsuccess = () => {
++          const db = request.result;
++          const tx = db.transaction('records', 'readwrite');
++          tx.objectStore('records').put({ date, bleeding: { classification: 'not-a-state' } });
++          tx.oncomplete = () => {
++            db.close();
++            resolve();
++          };
++          tx.onerror = () => reject(tx.error);
++        };
++      }),
++    corruptDate,
++  );
++  await expect(page.getByRole('heading', { name: 'Records set aside for review' })).toHaveCount(0);
++
++  // An import apply reads the repository again in this same session.
++  await page.locator('#import-file').setInputFiles({
++    name: 'trigger.json',
++    mimeType: 'application/json',
++    buffer: Buffer.from(backupFile([{ date: triggerDate, journal: { notes: 'Trigger note.' } }])),
++  });
++  await expect(page.getByText('Preview: trigger.json')).toBeVisible();
++  await page.getByRole('button', { name: /Apply merge/ }).click();
++  await expect(page.getByText(/Merge complete/)).toBeVisible();
++
++  // Settings shows the newly quarantined record without a reload.
++  const card = page.locator('.quarantine-card');
++  await expect(card).toBeVisible();
++  await expect(card).toContainText(corruptDate);
++  await expect(card).toContainText('1 stored record failed validation');
++
++  // The corrupt record stays excluded from trusted data.
++  const exported = await exportJournal(page);
++  expect(exported.records.map((item) => item.date).sort()).toEqual([existingDate, triggerDate].sort());
++});
++
+ test('does not request external application assets or personal-data endpoints', async ({ page }) => {
+   const external: string[] = [];
+   page.on('request', (request) => {
+diff --git a/tests/unit/contentBoundary.test.ts b/tests/unit/contentBoundary.test.ts
+index fb71cf4151698b8e91a46f9981d4069acd97c013..d8b4ce17004a2bab75306878aa8ae3fdccee1475 100644
+--- a/tests/unit/contentBoundary.test.ts
++++ b/tests/unit/contentBoundary.test.ts
+@@ -47,6 +47,16 @@ describe('permanent product boundary (WO-03A §2.1)', () => {
+     expect(files.length).toBeGreaterThan(20);
+   });
+ 
++  it('keeps the unreviewed Insights signposting sentence absent pending D-18 (WO-03C, IR-03)', () => {
++    const insights = readFileSync(join(process.cwd(), 'src', 'features', 'insights', 'InsightsScreen.tsx'), 'utf8');
++    expect(insights).not.toContain(
++      'For questions about your health, speak with a qualified healthcare professional.',
++    );
++    // The approved general and forecast disclosures remain present.
++    expect(insights).toContain('GENERAL_DISCLOSURE');
++    expect(insights).toContain('FORECAST_DISCLOSURE');
++  });
++
+   it('does not contain affirmative medical-advice or diagnostic copy', () => {
+     const text = sourceText();
+     const prohibited = [
+diff --git a/tests/unit/localDayRefresh.test.ts b/tests/unit/localDayRefresh.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..363a944a2789346cd043bf9a93da19365f71cbe5
+--- /dev/null
++++ b/tests/unit/localDayRefresh.test.ts
+@@ -0,0 +1,185 @@
++import { afterEach, describe, expect, it } from 'vitest';
++import { localTodayOf } from '../../src/domain/localDate';
++import {
++  createLocalDayRefresh,
++  msUntilNextLocalMidnight,
++  nextLocalMidnight,
++  type DayRefreshEnvironment,
++} from '../../src/app/localDayRefresh';
++
++const originalZone = process.env.TZ;
++
++afterEach(() => {
++  process.env.TZ = originalZone;
++});
++
++function inZone<T>(zone: string, fn: () => T): T {
++  process.env.TZ = zone;
++  return fn();
++}
++
++interface FakeTimers {
++  readonly env: DayRefreshEnvironment;
++  readonly active: () => number;
++  setNow(date: Date): void;
++  advanceTo(date: Date): void;
++}
++
++function fakeTimers(start: Date): FakeTimers {
++  let now = start;
++  let nextHandle = 1;
++  const timers = new Map<number, { at: number; callback: () => void }>();
++  return {
++    env: {
++      now: () => now,
++      schedule: (callback, delayMs) => {
++        const handle = nextHandle += 1;
++        timers.set(handle, { at: now.getTime() + delayMs, callback });
++        return handle;
++      },
++      cancel: (handle) => {
++        timers.delete(handle);
++      },
++    },
++    active: () => timers.size,
++    setNow: (date) => {
++      now = date;
++    },
++    advanceTo: (date) => {
++      now = date;
++      const due = [...timers.entries()]
++        .filter(([, timer]) => timer.at <= now.getTime())
++        .sort((a, b) => a[1].at - b[1].at);
++      for (const [handle, timer] of due) {
++        if (!timers.has(handle)) continue;
++        timers.delete(handle);
++        timer.callback();
++      }
++    },
++  };
++}
++
++const HOUR = 60 * 60 * 1000;
++
++describe('local-midnight calculation (WO-03C, IR-04)', () => {
++  it('finds the next local midnight from a normal day', () => {
++    process.env.TZ = 'UTC';
++    const now = new Date(2026, 11, 19, 13, 45, 12, 345);
++    const next = nextLocalMidnight(now);
++    expect([next.getFullYear(), next.getMonth(), next.getDate()]).toEqual([2026, 11, 20]);
++    expect([next.getHours(), next.getMinutes(), next.getSeconds(), next.getMilliseconds()]).toEqual([0, 0, 0, 0]);
++    expect(msUntilNextLocalMidnight(now)).toBe(next.getTime() - now.getTime());
++  });
++
++  it('handles a month and year boundary', () => {
++    process.env.TZ = 'UTC';
++    const now = new Date(2026, 11, 31, 23, 59, 59, 500);
++    const next = nextLocalMidnight(now);
++    expect([next.getFullYear(), next.getMonth(), next.getDate()]).toEqual([2027, 0, 1]);
++    expect(msUntilNextLocalMidnight(now)).toBe(500);
++  });
++
++  it('handles leap-day and non-leap February boundaries', () => {
++    process.env.TZ = 'UTC';
++    const leap = nextLocalMidnight(new Date(2028, 1, 28, 12, 0, 0));
++    expect([leap.getFullYear(), leap.getMonth(), leap.getDate()]).toEqual([2028, 1, 29]);
++    const nonLeap = nextLocalMidnight(new Date(2027, 1, 28, 12, 0, 0));
++    expect([nonLeap.getFullYear(), nonLeap.getMonth(), nonLeap.getDate()]).toEqual([2027, 2, 1]);
++  });
++
++  it('handles a 23-hour spring-forward local day', () => {
++    inZone('America/New_York', () => {
++      // 2026-03-08 is the US spring-forward day in New York.
++      const startOfDay = new Date(2026, 2, 8, 0, 0, 0, 0);
++      const next = nextLocalMidnight(startOfDay);
++      expect(next.getDate()).toBe(9);
++      expect(next.getHours()).toBe(0);
++      expect(next.getTime() - startOfDay.getTime()).toBe(23 * HOUR);
++      expect(msUntilNextLocalMidnight(startOfDay)).toBe(23 * HOUR);
++    });
++  });
++
++  it('handles a 25-hour fall-back local day', () => {
++    inZone('America/New_York', () => {
++      // 2026-11-01 is the US fall-back day in New York.
++      const startOfDay = new Date(2026, 10, 1, 0, 0, 0, 0);
++      const next = nextLocalMidnight(startOfDay);
++      expect(next.getDate()).toBe(2);
++      expect(next.getHours()).toBe(0);
++      expect(next.getTime() - startOfDay.getTime()).toBe(25 * HOUR);
++      expect(msUntilNextLocalMidnight(startOfDay)).toBe(25 * HOUR);
++    });
++  });
++});
++
++describe('local-midnight scheduler (WO-03C, IR-04)', () => {
++  it('updates a visible tab when the local date changes at midnight and reschedules', () => {
++    process.env.TZ = 'UTC';
++    const timers = fakeTimers(new Date(2026, 11, 19, 23, 59, 59, 0));
++    const seen: string[] = [];
++    const controller = createLocalDayRefresh((now) => seen.push(localTodayOf(now)), timers.env);
++    controller.start();
++    expect(timers.active()).toBe(1);
++    expect(seen).toEqual([]);
++
++    // One second later the timer fires at local midnight.
++    timers.advanceTo(new Date(2026, 11, 20, 0, 0, 0, 0));
++    expect(seen).toEqual(['2026-12-20']);
++    // The next boundary is recalculated and scheduled.
++    expect(timers.active()).toBe(1);
++    timers.advanceTo(new Date(2026, 11, 21, 0, 0, 0, 0));
++    expect(seen).toEqual(['2026-12-20', '2026-12-21']);
++    controller.stop();
++    expect(timers.active()).toBe(0);
++  });
++
++  it('recomputes the date and reschedules on focus/visibility refresh without duplicate timers', () => {
++    process.env.TZ = 'UTC';
++    const timers = fakeTimers(new Date(2026, 11, 19, 12, 0, 0, 0));
++    const seen: string[] = [];
++    const controller = createLocalDayRefresh((now) => seen.push(localTodayOf(now)), timers.env);
++    controller.start();
++    expect(timers.active()).toBe(1);
++
++    // The device clock moves (for example after a clock or timezone change).
++    timers.setNow(new Date(2026, 11, 22, 9, 30, 0, 0));
++    controller.refresh();
++    expect(seen).toEqual(['2026-12-22']);
++    expect(timers.active()).toBe(1);
++
++    controller.refresh();
++    controller.refresh();
++    expect(seen).toEqual(['2026-12-22', '2026-12-22', '2026-12-22']);
++    // Old timers were cancelled; only one midnight boundary is pending.
++    expect(timers.active()).toBe(1);
++
++    timers.advanceTo(new Date(2026, 11, 23, 0, 0, 0, 0));
++    expect(seen[seen.length - 1]).toBe('2026-12-23');
++    controller.stop();
++  });
++
++  it('cleans up the timer on unmount and ignores late callbacks', () => {
++    process.env.TZ = 'UTC';
++    const timers = fakeTimers(new Date(2026, 11, 19, 23, 59, 59, 0));
++    const seen: string[] = [];
++    const controller = createLocalDayRefresh((now) => seen.push(localTodayOf(now)), timers.env);
++    controller.start();
++    controller.stop();
++    expect(timers.active()).toBe(0);
++    timers.advanceTo(new Date(2026, 11, 20, 0, 0, 1, 0));
++    expect(seen).toEqual([]);
++    controller.refresh();
++    expect(seen).toEqual([]);
++  });
++
++  it('schedules across a year boundary', () => {
++    process.env.TZ = 'UTC';
++    const timers = fakeTimers(new Date(2026, 11, 31, 23, 59, 0, 0));
++    const seen: string[] = [];
++    const controller = createLocalDayRefresh((now) => seen.push(localTodayOf(now)), timers.env);
++    controller.start();
++    timers.advanceTo(new Date(2027, 0, 1, 0, 0, 0, 0));
++    expect(seen).toEqual(['2027-01-01']);
++    controller.stop();
++  });
++});
+diff --git a/tests/unit/onboarding.test.ts b/tests/unit/onboarding.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3a6e788976694777739949b6a55f390bd2837cc
+--- /dev/null
++++ b/tests/unit/onboarding.test.ts
+@@ -0,0 +1,63 @@
++import { describe, expect, it } from 'vitest';
++import { createAcknowledgementGate } from '../../src/app/onboardingAcknowledgement';
++
++function deferred<T>() {
++  let resolve!: (value: T) => void;
++  const promise = new Promise<T>((res) => {
++    resolve = res;
++  });
++  return { promise, resolve };
++}
++
++describe('first-use acknowledgement gate (WO-03C, IR-01)', () => {
++  it('reports success only after the preference write succeeds', async () => {
++    let writes = 0;
++    const gate = createAcknowledgementGate(async () => {
++      writes += 1;
++      return true;
++    });
++    await expect(gate.save()).resolves.toBe(true);
++    expect(writes).toBe(1);
++  });
++
++  it('reports failure when the preference write fails and allows a retry', async () => {
++    let writes = 0;
++    let shouldSucceed = false;
++    const gate = createAcknowledgementGate(async () => {
++      writes += 1;
++      return shouldSucceed;
++    });
++    await expect(gate.save()).resolves.toBe(false);
++    expect(writes).toBe(1);
++
++    shouldSucceed = true;
++    await expect(gate.save()).resolves.toBe(true);
++    expect(writes).toBe(2);
++  });
++
++  it('treats a rejected write as failure', async () => {
++    const gate = createAcknowledgementGate(async () => {
++      throw new Error('write aborted');
++    });
++    await expect(gate.save()).resolves.toBe(false);
++  });
++
++  it('prevents duplicate activation: a pending save is shared and starts no second write', async () => {
++    let writes = 0;
++    const gateDeferred = deferred<boolean>();
++    const gate = createAcknowledgementGate(() => {
++      writes += 1;
++      return gateDeferred.promise;
++    });
++    const first = gate.save();
++    const second = gate.save();
++    const third = gate.save();
++    expect(writes).toBe(1);
++    expect(second).toBe(first);
++    expect(third).toBe(first);
++
++    gateDeferred.resolve(true);
++    await expect(Promise.all([first, second, third])).resolves.toEqual([true, true, true]);
++    expect(writes).toBe(1);
++  });
++});
+diff --git a/tests/unit/storage.test.ts b/tests/unit/storage.test.ts
+index 5ea7abab197d370568e7e943f6207349cefee73e..9e4febb504b077898e8482ba5a4bbd6c38365a8e 100644
+--- a/tests/unit/storage.test.ts
++++ b/tests/unit/storage.test.ts
+@@ -1,7 +1,7 @@
+ import { afterEach, describe, expect, it, vi } from 'vitest';
+ import { IDBFactory, IDBObjectStore as FakeIDBObjectStore } from 'fake-indexeddb';
+ import type { DayRecord } from '../../src/domain';
+-import type { DeletionStatus, Repository, StoredPreferences } from '../../src/storage/contract';
++import type { DeletionStatus, QuarantinedRecord, Repository, StoredPreferences } from '../../src/storage/contract';
+ import { DEFAULT_PREFERENCES } from '../../src/storage/contract';
+ import { createIndexedDbRepository } from '../../src/storage/indexedDbRepository';
+ import {
+@@ -384,6 +384,8 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     expect(corrupt.ok).toBe(false);
+     if (!corrupt.ok) expect(corrupt.error.code).toBe('STORAGE_CORRUPT');
+ 
++    expect(repo.getQuarantined().map((item) => item.date)).toEqual(['2026-12-01']);
++
+     // The quarantined record is kept in place, not deleted or repaired.
+     const check = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+     await check.open();
+@@ -400,6 +402,72 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     repo.close();
+   });
+ 
++  it('IR-05 — surfaces corrupt records discovered after open through loadAll without duplicate counts', async () => {
++    const factory = new IDBFactory();
++    const name = 'quarantine-after-open';
++    const { repo } = await freshRepository({ factory, name });
++    await repo.putRecord(record('2026-12-02', { journal: { notes: 'valid' } }), 'create');
++
++    const updates: (readonly QuarantinedRecord[])[] = [];
++    const unsubscribe = repo.subscribeQuarantine((list) => updates.push(list));
++    expect(updates).toHaveLength(1);
++    expect(updates[0]).toEqual([]);
++
++    // Another connection writes corrupt records after the app has opened.
++    const raw = await rawOpen(factory, name);
++    await rawPut(raw, RECORDS_STORE, { date: '2026-12-01', bleeding: { classification: 'not-a-state' } });
++    await rawPut(raw, RECORDS_STORE, { date: '2026-12-03', menstrualStart: true, menstrualStartApprox: true });
++    raw.close();
++
++    const all = await repo.loadAll();
++    expect(all.ok && all.value.map((item) => item.date)).toEqual(['2026-12-02']);
++    const reported = updates[updates.length - 1];
++    expect(reported?.map((item) => item.date).sort()).toEqual(['2026-12-01', '2026-12-03']);
++    expect(repo.getQuarantined()).toHaveLength(2);
++
++    // Reading the same corrupt records again adds no duplicate entries and
++    // emits no repeated notification.
++    const notificationCount = updates.length;
++    const again = await repo.loadAll();
++    expect(again.ok && again.value.map((item) => item.date)).toEqual(['2026-12-02']);
++    expect(updates.length).toBe(notificationCount);
++    expect(repo.getQuarantined()).toHaveLength(2);
++    expect(repo.getQuarantined().map((item) => item.date).sort()).toEqual(['2026-12-01', '2026-12-03']);
++
++    unsubscribe();
++    repo.close();
++  });
++
++  it('IR-OBS-07 — deletion result status is the primary discriminator; failure is never success', async () => {
++    const factory = new IDBFactory();
++    const name = 'delete-discriminator';
++    const { repo } = await freshRepository({ factory, name });
++    await repo.putRecord(record('2026-12-01'), 'create');
++    const deleted = await repo.deleteEverything();
++    expect(deleted.status).toBe('deleted');
++    expect('ok' in deleted).toBe(false);
++
++    const failureFactory = new IDBFactory();
++    const failureName = 'delete-discriminator-failure';
++    const failedRepo = await freshRepository({ factory: failureFactory, name: failureName });
++    await failedRepo.repo.putRecord(record('2026-12-01'), 'create');
++    vi.spyOn(failureFactory, 'deleteDatabase').mockImplementation(() => {
++      const request = fakeDeleteRequest(true);
++      queueMicrotask(() => request.onerror?.(new Event('error')));
++      return request;
++    });
++    const failed = await failedRepo.repo.deleteEverything();
++    expect(failed.status).toBe('failed');
++    expect('ok' in failed).toBe(false);
++    // A caller that checks only the primary discriminator cannot read this
++    // terminal failure as success.
++    expect(failed.status === 'deleted').toBe(false);
++    if (failed.status === 'failed') {
++      expect(failed.error.code).toBe('STORAGE_DELETE_FAILED');
++      expect(failed.databaseDeletion).toBe('failed');
++    }
++  });
++
+   it('returns defaults for an empty preference store and round-trips saved preferences', async () => {
+     const factory = new IDBFactory();
+     const name = 'preferences';
+@@ -447,14 +515,12 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'light' });
+ 
+     const deleted = await repo.deleteEverything();
+-    expect(deleted.ok).toBe(true);
+-    if (deleted.ok) {
+-      expect(deleted.value).toEqual({
+-        recordsCleared: true,
+-        preferencesCleared: true,
+-        databaseDeletion: 'deleted',
+-      });
+-    }
++    expect(deleted).toEqual({
++      status: 'deleted',
++      recordsCleared: true,
++      preferencesCleared: true,
++      databaseDeletion: 'deleted',
++    });
+     expect(repo.getDeletionStatus()).toEqual({
+       state: 'deleted',
+       recordsCleared: true,
+@@ -517,11 +583,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     const deleted = await deletion;
+     unsubscribe();
+ 
+-    expect(deleted.ok).toBe(true);
+-    if (deleted.ok) {
+-      expect(deleted.value.databaseDeletion).toBe('deleted');
+-      expect(deleted.value.recordsCleared).toBe(true);
+-      expect(deleted.value.preferencesCleared).toBe(true);
++    expect(deleted.status).toBe('deleted');
++    if (deleted.status === 'deleted') {
++      expect(deleted.databaseDeletion).toBe('deleted');
++      expect(deleted.recordsCleared).toBe(true);
++      expect(deleted.preferencesCleared).toBe(true);
+     }
+     expect(repo.getDeletionStatus().state).toBe('deleted');
+     expect(repo.getDeletionStatus().error).toBeNull();
+@@ -561,13 +627,13 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     const deleted = await deletion;
+     unsubscribe();
+ 
+-    expect(deleted.ok).toBe(true);
+-    if (deleted.ok) {
+-      expect(deleted.value.databaseDeletion).toBe('failed');
+-      expect(deleted.value.recordsCleared).toBe(true);
+-      expect(deleted.value.preferencesCleared).toBe(true);
+-      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
+-      expect(deleted.value.error?.cause).toBe(request.error);
++    expect(deleted.status).toBe('failed');
++    if (deleted.status === 'failed') {
++      expect(deleted.databaseDeletion).toBe('failed');
++      expect(deleted.recordsCleared).toBe(true);
++      expect(deleted.preferencesCleared).toBe(true);
++      expect(deleted.error.code).toBe('STORAGE_DELETE_FAILED');
++      expect(deleted.error.cause).toBe(request.error);
+     }
+     const status = repo.getDeletionStatus();
+     expect(status.state).toBe('failed');
+@@ -598,11 +664,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     });
+ 
+     const first = await repo.deleteEverything();
+-    expect(first.ok).toBe(true);
+-    if (first.ok) {
+-      expect(first.value.databaseDeletion).toBe('failed');
+-      expect(first.value.recordsCleared).toBe(true);
+-      expect(first.value.error?.code).toBe('STORAGE_DELETE_FAILED');
++    expect(first.status).toBe('failed');
++    if (first.status === 'failed') {
++      expect(first.databaseDeletion).toBe('failed');
++      expect(first.recordsCleared).toBe(true);
++      expect(first.error.code).toBe('STORAGE_DELETE_FAILED');
+     }
+     expect(repo.getDeletionStatus().state).toBe('failed');
+ 
+@@ -613,11 +679,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     if (!write.ok) expect(write.error.code).toBe('STORAGE_UNAVAILABLE');
+ 
+     const retry = await repo.deleteEverything();
+-    expect(retry.ok).toBe(true);
+-    if (retry.ok) {
+-      expect(retry.value.recordsCleared).toBe(true);
+-      expect(retry.value.preferencesCleared).toBe(true);
+-      expect(retry.value.databaseDeletion).toBe('deleted');
++    expect(retry.status).toBe('deleted');
++    if (retry.status === 'deleted') {
++      expect(retry.recordsCleared).toBe(true);
++      expect(retry.preferencesCleared).toBe(true);
++      expect(retry.databaseDeletion).toBe('deleted');
+     }
+     expect(repo.getDeletionStatus().state).toBe('deleted');
+     expect(spy).toHaveBeenCalledTimes(2);
+@@ -655,7 +721,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+ 
+     other.close();
+     const results = await Promise.all([first, second, third]);
+-    expect(results.every((result) => result.ok && result.value.databaseDeletion === 'deleted')).toBe(true);
++    expect(results.every((result) => result.status === 'deleted')).toBe(true);
+     expect(spy).toHaveBeenCalledTimes(1);
+     expect(repo.getDeletionStatus().state).toBe('deleted');
+   });
+@@ -669,7 +735,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
+ 
+     const deleted = await repo.deleteEverything();
+-    expect(deleted.ok && deleted.value.databaseDeletion).toBe('deleted');
++    expect(deleted.status).toBe('deleted');
+ 
+     // The old, closed repository cannot read or write stale in-memory records.
+     const staleRead = await repo.loadAll();
+@@ -701,7 +767,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     });
+ 
+     const failed = await failedRepo.repo.deleteEverything();
+-    expect(failed.ok && failed.value.databaseDeletion).toBe('failed');
++    expect(failed.status).toBe('failed');
+     expect(failedRepo.repo.getDeletionStatus().state).toBe('failed');
+     const closedRead = await failedRepo.repo.loadAll();
+     expect(closedRead.ok).toBe(false);
+@@ -717,7 +783,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+ 
+     spy.mockRestore();
+     const retry = await failedRepo.repo.deleteEverything();
+-    expect(retry.ok && retry.value.databaseDeletion).toBe('deleted');
++    expect(retry.status).toBe('deleted');
+     expect(failedRepo.repo.getDeletionStatus().state).toBe('deleted');
+   });
+ 
+@@ -732,11 +798,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+     });
+ 
+     const deleted = await repo.deleteEverything();
+-    expect(deleted.ok).toBe(true);
+-    if (deleted.ok) {
+-      expect(deleted.value.databaseDeletion).toBe('failed');
+-      expect(deleted.value.recordsCleared).toBe(true);
+-      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
++    expect(deleted.status).toBe('failed');
++    if (deleted.status === 'failed') {
++      expect(deleted.databaseDeletion).toBe('failed');
++      expect(deleted.recordsCleared).toBe(true);
++      expect(deleted.error.code).toBe('STORAGE_DELETE_FAILED');
+     }
+     expect(repo.getDeletionStatus().state).toBe('failed');
+ 
+@@ -762,13 +828,13 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+ 
+     const deleted = await repo.deleteEverything();
+     spy.mockRestore();
+-    expect(deleted.ok).toBe(true);
+-    if (deleted.ok) {
+-      expect(deleted.value.databaseDeletion).toBe('failed');
+-      expect(deleted.value.recordsCleared).toBe(true);
+-      expect(deleted.value.preferencesCleared).toBe(true);
+-      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
+-      expect(deleted.value.error?.cause).toBeInstanceOf(Error);
++    expect(deleted.status).toBe('failed');
++    if (deleted.status === 'failed') {
++      expect(deleted.databaseDeletion).toBe('failed');
++      expect(deleted.recordsCleared).toBe(true);
++      expect(deleted.preferencesCleared).toBe(true);
++      expect(deleted.error.code).toBe('STORAGE_DELETE_FAILED');
++      expect(deleted.error.cause).toBeInstanceOf(Error);
+     }
+     expect(repo.getDeletionStatus().state).toBe('failed');
+ 
+@@ -788,8 +854,11 @@ describe('IndexedDB repository — quarantine and preferences', () => {
+       throw Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' });
+     });
+     const deleted = await repo.deleteEverything();
+-    expect(deleted.ok).toBe(false);
+-    if (!deleted.ok) expect(deleted.error.code).toBe('STORAGE_WRITE_FAILED');
++    expect(deleted.status).toBe('failed');
++    if (deleted.status === 'failed') {
++      expect(deleted.databaseDeletion).toBe('not-attempted');
++      expect(deleted.error.code).toBe('STORAGE_WRITE_FAILED');
++    }
+     expect(repo.getDeletionStatus()).toMatchObject({
+       state: 'failed',
+       recordsCleared: false,
+diff --git a/tests/unit/transfer.test.ts b/tests/unit/transfer.test.ts
+index 6447fbacf27c600277d2fd6ff80ccd69c3769ba5..c199262bbb4944e16e29e0129fcd258d23aa7728 100644
+--- a/tests/unit/transfer.test.ts
++++ b/tests/unit/transfer.test.ts
+@@ -4,9 +4,13 @@ import { DEFAULT_PREFERENCES, type StoredPreferences } from '../../src/storage/c
+ import {
+   EXPORT_FORMAT,
+   EXPORT_FORMAT_VERSION,
++  IMPORT_FILE_TOO_LARGE_MESSAGE,
++  IMPORT_MAX_FILE_BYTES,
+   buildExportFile,
+   exportFileName,
+   parseImportFile,
++  textByteLength,
++  validateImportFileSize,
+   planImport,
+   planMergeImport,
+   planReplaceImport,
+@@ -129,6 +133,55 @@ describe('import validation', () => {
+   });
+ });
+ 
++describe('import file-size limit (WO-03C, IR-02)', () => {
++  const minimalValidFile = JSON.stringify({
++    format: EXPORT_FORMAT,
++    formatVersion: EXPORT_FORMAT_VERSION,
++    records: [],
++  });
++
++  function paddedValidFile(targetBytes: number): string {
++    const baseBytes = textByteLength(minimalValidFile);
++    return minimalValidFile + ' '.repeat(targetBytes - baseBytes);
++  }
++
++  it('accepts a file below the 10 MB limit', () => {
++    expect(IMPORT_MAX_FILE_BYTES).toBe(10 * 1024 * 1024);
++    expect(parseImportFile(minimalValidFile, TODAY).ok).toBe(true);
++    expect(validateImportFileSize(IMPORT_MAX_FILE_BYTES - 1)).toEqual({ ok: true });
++  });
++
++  it('accepts a valid file exactly at the 10 MB limit', () => {
++    const text = paddedValidFile(IMPORT_MAX_FILE_BYTES);
++    expect(textByteLength(text)).toBe(IMPORT_MAX_FILE_BYTES);
++    expect(validateImportFileSize(IMPORT_MAX_FILE_BYTES)).toEqual({ ok: true });
++    const result = parseImportFile(text, TODAY);
++    expect(result.ok).toBe(true);
++  });
++
++  it('rejects a file one byte above the limit with a typed size error', () => {
++    const size = validateImportFileSize(IMPORT_MAX_FILE_BYTES + 1);
++    expect(size.ok).toBe(false);
++    if (!size.ok) expect(size.error).toBe(IMPORT_FILE_TOO_LARGE_MESSAGE);
++    const text = paddedValidFile(IMPORT_MAX_FILE_BYTES + 1);
++    expect(textByteLength(text)).toBe(IMPORT_MAX_FILE_BYTES + 1);
++    const result = parseImportFile(text, TODAY);
++    expect(result.ok).toBe(false);
++    if (!result.ok) expect(result.error).toBe(IMPORT_FILE_TOO_LARGE_MESSAGE);
++  });
++
++  it('rejects an oversized malformed file for its size before parsing', () => {
++    const malformed = '{' + 'x'.repeat(IMPORT_MAX_FILE_BYTES);
++    expect(textByteLength(malformed)).toBeGreaterThan(IMPORT_MAX_FILE_BYTES);
++    const result = parseImportFile(malformed, TODAY);
++    expect(result.ok).toBe(false);
++    if (!result.ok) {
++      expect(result.error).toBe(IMPORT_FILE_TOO_LARGE_MESSAGE);
++      expect(result.error).not.toMatch(/not valid JSON/);
++    }
++  });
++});
++
+ describe('merge and replace plans (O-01)', () => {
+   it('adds only missing dates and never overwrites existing records silently', () => {
+     const existing = [record('2026-12-01', { journal: { notes: 'mine' } })];

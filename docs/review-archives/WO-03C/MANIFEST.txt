@@ -1,0 +1,74 @@
+Gekkabijin — WO-03C Independent Review Archive — Manifest
+=========================================================
+
+Archive directory : docs/review-archives/WO-03C/
+Repository URL    : https://github.com/Emne-Eiji/Gekkabijin
+Archive branch    : review-archive/wo-03c
+Generation date   : 2026-12-20T19:17:15Z
+Report copy source: docs/reports/WO-03C-REMEDIATION-REPORT.md
+Patch command     : git diff --binary --full-index BASE FINAL
+
+Commit references
+-----------------
+main (unchanged, not part of this archive) : f798030b98231e469da8209d4882f5f701f78a28
+Baseline (reviewed range start)            : 7c379aa644a7588570d3a412190d924f67e8720c
+WO-03C implementation commit               : d87c744dfa10f30efc6ce57c4975dd77af4984df
+Final commit (reviewed range end)          : ca82ead7049c9e29fd3db53466351305af68a2b3
+
+Baseline note: work order WO-03C-RA quoted the baseline as
+7c379aa6449c9e29fd3db53466351305af68a2b3, which does not exist in the
+repository. The verified baseline is the parent of the implementation commit,
+7c379aa644a7588570d3a412190d924f67e8720c, equal to origin/progress.
+
+File inventory
+--------------
+README.md                        5997 bytes
+  SHA-256 7f0b28e6d4c2ddfe8f8216c0415c5d898fe1ad125895b3d8d116caa7efbe8511
+  Purpose: archive guide, commit references, inspection and verification
+  commands, validation record, known limitations.
+
+WO-03C-FULL-DIFF.patch          115562 bytes
+  SHA-256 a7fca0f397ee89145eb848f34b9111ec46cd0ec9fd3b381550d30090b87571af
+  Purpose: complete Git patch from the baseline to the final WO-03C commit;
+  29 files (implementation, tests, documentation); not truncated.
+
+WO-03C-REMEDIATION-REPORT.md    17991 bytes
+  SHA-256 a08b8cdd0602f8358c97eebef3886b8c111e4ad01940d0038a3511aa97287106
+  Purpose: exact copy of docs/reports/WO-03C-REMEDIATION-REPORT.md.
+
+SHA256SUMS                        260 bytes
+  SHA-256 75a1bb9a70a8890d0e71e3d0743fd5a380fa8506e86a22c88fd5e5019532da90
+  Purpose: SHA-256 checksums of the three files above (relative filenames).
+
+MANIFEST.txt
+  SHA-256: not listed (a file cannot contain its own checksum).
+  Purpose: this inventory.
+
+Validation record (2026-12-20, authorized workspace)
+----------------------------------------------------
+1. Report copy byte identity:
+   cmp docs/reports/WO-03C-REMEDIATION-REPORT.md
+       docs/review-archives/WO-03C/WO-03C-REMEDIATION-REPORT.md
+   Result: identical (exit 0).
+2. Patch range: git diff --binary --full-index
+       7c379aa644a7588570d3a412190d924f67e8720c
+       ca82ead7049c9e29fd3db53466351305af68a2b3
+   Result: 29 changed files; full output stored in WO-03C-FULL-DIFF.patch.
+3. Patch application to the exact baseline in an isolated temporary Git
+   worktree (.tmp/wo03c-validate/wt):
+   git apply --check .../WO-03C-FULL-DIFF.patch  -> no errors
+   git apply .../WO-03C-FULL-DIFF.patch          -> no errors
+   Result: applied cleanly.
+4. Resulting tree equals the final commit:
+   git add -A && git diff --cached --quiet
+       ca82ead7049c9e29fd3db53466351305af68a2b3
+   Result: identical (exit 0). Temporary worktree removed afterwards; main
+   working tree was not modified.
+5. SHA-256 verification: sha256sum -c SHA256SUMS
+   Result: README.md OK, WO-03C-FULL-DIFF.patch OK,
+   WO-03C-REMEDIATION-REPORT.md OK.
+6. Secret and local-file review: file list and patch content checked for
+   credentials, tokens, private keys, personal data and unrelated local
+   files. Result: none found.
+7. Plain-text readability: all archive files are UTF-8 text files suitable
+   for GitHub rendering and review.
