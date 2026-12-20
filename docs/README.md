@@ -3,7 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
-WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A and WO-03A-B
+WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B and the
+workspace boundary correction
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -17,7 +18,8 @@ then the documents below as needed.
 | [README.md](../README.md) | Product overview, principles, current status, development setup, licence |
 | [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-25 (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01) and D-26 (permanent medical boundary, WO-03A 2026-12-19), carried-forward approvals P-01…P-08, open decisions (O-01 resolved; O-06 and O-07 open), and the rejected/superseded list |
 | [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) | The permanent medical boundary (D-26): what the product must never claim or conclude, required general and forecast disclosures, where they appear, medication-context rules, enforcement |
-| [HANDOFF.md](HANDOFF.md) | Contributor guide: project history, repository workflow, binding preservation contract, operating rules, known defects, next-stage recommendation |
+| [HANDOFF.md](HANDOFF.md) | Contributor guide: project history, repository workflow, workspace boundary, binding preservation contract, operating rules, known defects, next-stage recommendation |
+| [AGENTS.md](../AGENTS.md) | Permanent workspace boundary: sole authorized working directory, path rules, temporary-file placement and `deliveries/` location |
 
 ## Architecture and domain specifications
 
@@ -114,3 +116,4 @@ specifications govern.
 | [reports/WO-03-COMPLETION-REPORT.md](reports/WO-03-COMPLETION-REPORT.md) | The WO-03 report: Stages C–G implementation on `progress`, owner-decision and independent-review status, privacy/network audit, verification evidence, delivery archive and SHA-256 |
 | [reports/WO-03A-COMPLETION-REPORT.md](reports/WO-03A-COMPLETION-REPORT.md) | The WO-03A report: O-01 import apply, honest deletion, permanent medical boundary and disclosures, accessibility and update work, fresh verification results, screenshots, independent-review status, archive and open owner items |
 | [reports/WO-03A-B-COMPLETION-REPORT.md](reports/WO-03A-B-COMPLETION-REPORT.md) | The WO-03A-B correction report: confirmed IndexedDB deletion lifecycle defect, tracked request correction, state machine, lifecycle tests A–G, focused and full verification results, commit hashes and remaining limitations |
+| [reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md](reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md) | The workspace boundary correction report: authorized root, permanent policy, relocation and hash verification of six delivery artifacts, parent-directory verification, audit findings and commit information |

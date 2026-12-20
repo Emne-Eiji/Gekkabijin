@@ -26,6 +26,10 @@ pnpm-debug.log*
 # Local reconciliation archive copies (not part of the project)
 /.reconcile/
 
+# Workspace-local temporary files and delivery artifacts (never committed)
+/.tmp/
+/deliveries/
+
 # OS/editor noise
 .DS_Store
 Thumbs.db

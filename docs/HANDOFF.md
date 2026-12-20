@@ -149,6 +149,23 @@ specifications and remain in force.
   could not carry binary files; the 15 binary baseline assets were restored to
   the repository in WO-01A after checksum verification (`docs/ASSETS.md`).
 
+### Workspace boundary (permanent)
+
+The only authorized working directory for Gekkabijin is
+`D:\Alien_Workspace\Cherry Studio Workspace\GEKKABIJIN`. All Gekkabijin source
+files, documentation, tests, reports, screenshots, temporary files, generated
+assets, archives, checksums, manifests and delivery artifacts must stay inside
+this directory. Never create Gekkabijin files in the parent directory, sibling
+projects, user home, Desktop, Downloads, system temporary directories or
+another workspace. Never use `..` or paths that escape the root, and never
+extract archives outside it. Verify that a destination resolves inside the
+root before writing. Use ignored subdirectories inside the workspace for
+temporary files and delivery artifacts; final delivery files belong in
+`deliveries/` inside this repository. If a tool cannot work inside the root,
+stop and ask the owner. The complete permanent rule is in
+[`AGENTS.md`](../AGENTS.md) at the repository root and applies to all future
+Gekkabijin tasks and successor sessions.
+
 ## 3. How to run the prototype
 
 ```bash
