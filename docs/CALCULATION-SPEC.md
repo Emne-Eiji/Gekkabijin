@@ -55,6 +55,14 @@ runtime, and recomputed on application start, on `visibilitychange`, and on a ti
 to the next local midnight. A record for a given date stays on that calendar date
 when the user travels; only "today" moves.
 
+**WO-03C implementation (IR-04):** the application also refreshes on `focus`.
+The next local midnight is constructed from the device's local calendar fields,
+not by adding a fixed 24 hours, so 23-hour and 25-hour daylight-saving days
+behave correctly. The boundary is recalculated after every refresh; focus and
+visibility events recompute the current date and reschedule the next boundary
+(covering clock and timezone changes as far as practical); timers and listeners
+are cleaned up on unmount. Derived cycle-day state is never persisted.
+
 ### 2.3 Arithmetic is calendar arithmetic
 
 All day arithmetic (add days, difference in days) is pure calendar arithmetic on

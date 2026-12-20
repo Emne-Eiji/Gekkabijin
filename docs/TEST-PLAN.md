@@ -501,3 +501,31 @@ WO-03A-B deletion coverage:
   medical-language review (not performed), O-06 final marker artwork/wording
   and O-07 confirmation (owner decisions outstanding), Firefox/WebKit,
   real-device and screen-reader testing.
+
+## 12. WO-03C verification record (2026-12-20)
+
+Environment: Windows (Git Bash), Node v26.15.1, npm 11.21.3, Playwright
+Chromium. Commands were run on the remediated `progress` worktree.
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency install | `npm ci` | Exit 0; 0 vulnerabilities |
+| TypeScript | `npm run typecheck` | Exit 0 |
+| Test TypeScript | `npm run typecheck:tests` | Exit 0 |
+| Focused WO-03C unit tests | `npx vitest run tests/unit/transfer.test.ts tests/unit/onboarding.test.ts tests/unit/localDayRefresh.test.ts tests/unit/storage.test.ts tests/unit/contentBoundary.test.ts` | **74 passed (74)**, exit 0 |
+| Unit suite | `npm run test:unit` | **422 passed (422)**, 20 files, exit 0 |
+| Production build | `npm run build` | Exit 0 |
+| Full E2E suite | `CI=1 npm run test:e2e` | **42 passed (42)**, desktop + mobile Chromium, exit 0 |
+| Spec arithmetic | `node scripts/verify-spec-examples.mjs` | ALL CHECKS PASSED (1119 checks), exit 0 |
+| Documentation consistency | `node scripts/verify-docs.mjs` | ALL CHECKS PASSED (33 required documents, 31 asset files, 21 living documents), exit 0 |
+| Privacy/network | e2e external-request assertions unchanged | Passed; no external application requests |
+| Git scope | `git status`, `git diff --check` | Only intended source, test, script and documentation files changed; `main` untouched |
+
+WO-03C coverage details are in `docs/reports/WO-03C-REMEDIATION-REPORT.md`.
+
+- **Not verified in WO-03C:** owner acceptance (pending), D-18
+  medical-language review (not performed; D-18 remains outstanding), O-06
+  final marker artwork/wording and O-07 confirmation (owner decisions
+  outstanding), Firefox/WebKit, real-device and screen-reader testing. The
+  deletion error transitions remain simulation-only, as recorded in the audit
+  (IR-OBS-02).

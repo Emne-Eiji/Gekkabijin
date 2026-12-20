@@ -327,3 +327,18 @@ All ten files are in `docs/screenshots/` and inventoried in
 **Stage boundary:** WO-03A work is delivered on `progress` for owner review.
 Nothing is merged to `main`; the product owner remains the sole acceptance
 authority.
+
+## 15. Correction note (WO-03C, 2026-12-20)
+
+WO-03C remediated the independent WO-03 audit findings IR-01 through IR-06 and
+hardened the deletion result contract (IR-OBS-07). One correction concerns a
+statement in this report and in `docs/HEALTH-GUIDANCE.md` §5 that the guidance
+signposting wording was not added to the interface. That statement was not
+fully accurate: the unreviewed sentence "For questions about your health,
+speak with a qualified healthcare professional." was present on the Insights
+screen. WO-03C removed the sentence. It is excluded pending the D-18
+medical-language review; no replacement health-related copy was added, and the
+approved general and forecast disclosures remain in place. D-18 remains
+outstanding and no medical review is claimed. See
+`docs/reports/WO-03C-REMEDIATION-REPORT.md`. This dated note is added; the
+historical report text above is unchanged.

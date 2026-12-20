@@ -3,8 +3,8 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
-WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B and the
-workspace boundary correction
+WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
+workspace boundary correction and WO-03C
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -57,8 +57,9 @@ then the documents below as needed.
   service worker for offline use with a waiting-update flow. O-01 is resolved;
   marker artwork and wording are provisional pending O-06; O-07 remains open
   under the strict rule; the D-18 wording review was not performed and remains
-  an acceptance item. Independent review of the WO-03A / WO-03A-B / `progress`
-  diff was not performed.
+  an acceptance item. An independent WO-03 audit was completed on 2026-12-20;
+  its six Low findings are remediated under WO-03C on `progress` and await
+  owner review.
   Nothing is merged to `main`. See [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
@@ -116,4 +117,5 @@ specifications govern.
 | [reports/WO-03-COMPLETION-REPORT.md](reports/WO-03-COMPLETION-REPORT.md) | The WO-03 report: Stages C–G implementation on `progress`, owner-decision and independent-review status, privacy/network audit, verification evidence, delivery archive and SHA-256 |
 | [reports/WO-03A-COMPLETION-REPORT.md](reports/WO-03A-COMPLETION-REPORT.md) | The WO-03A report: O-01 import apply, honest deletion, permanent medical boundary and disclosures, accessibility and update work, fresh verification results, screenshots, independent-review status, archive and open owner items |
 | [reports/WO-03A-B-COMPLETION-REPORT.md](reports/WO-03A-B-COMPLETION-REPORT.md) | The WO-03A-B correction report: confirmed IndexedDB deletion lifecycle defect, tracked request correction, state machine, lifecycle tests A–G, focused and full verification results, commit hashes and remaining limitations |
+| [reports/WO-03C-REMEDIATION-REPORT.md](reports/WO-03C-REMEDIATION-REPORT.md) | The WO-03C remediation report: independent audit findings IR-01 through IR-06 corrected with regression tests, deletion result contract hardened (IR-OBS-07), documentation reconciled, verification results and remaining limitations |
 | [reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md](reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md) | The workspace boundary correction report: authorized root, permanent policy, relocation and hash verification of six delivery artifacts, parent-directory verification, audit findings and commit information |

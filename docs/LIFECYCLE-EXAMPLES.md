@@ -836,6 +836,12 @@ defaults per `docs/REMINDER-SPEC.md` §3.3.
 - **User sees:** a clear validation message for the impossible date; a
   confirmation step for the same-date case; no silent interpretation.
 - **Reminder:** the start question is suppressed once the assertion exists.
+- **Interface (WO-03C, 2026-12-20, IR-06):** entering the recording date in
+  the recovery form opens an explicit confirmation that the answer is treated
+  as the "started today" path; nothing is written before confirmation, Cancel
+  returns to the form without writing or advancing the workflow, and only the
+  confirmed action writes the exact start assertion. Duplicate activation does
+  not write a second assertion.
 
 ### BC-18 — a recovered end that overlaps a later period: both periods flagged, both excluded (D-24)
 

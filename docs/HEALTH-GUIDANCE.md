@@ -123,14 +123,23 @@ this document is specification text defining required behaviour and
 boundaries, not reviewed product copy; the review is a recorded acceptance
 precondition (see `docs/TEST-PLAN.md`, HG cases), not a formality.
 
-**WO-03A status (2026-12-19):** the optional question and signposting text of
-§2–§4 were not added to the interface. The product uses neutral descriptive
+**WO-03A status (2026-12-19):** the optional question and the guidance wording
+of §2–§4 were not added to the interface. The product uses neutral descriptive
 labels for the `medicationContext` field and states that it is optional, local
 and never analysed. The permanent boundary of D-26 and
 `docs/MEDICAL-BOUNDARY.md` applies to all copy. The medical-language review has
 not been performed, and no part of the product is described as medically
 reviewed, medically validated or clinically validated. Any future
 guidance-content implementation requires a separate owner-approved work order.
+
+**WO-03C correction (2026-12-20, IR-03):** the WO-03A statement above was not
+fully accurate. One unreviewed signposting sentence, "For questions about your
+health, speak with a qualified healthcare professional.", was present on the
+Insights screen. WO-03C removed that sentence from the interface. The sentence
+is excluded pending the D-18 medical-language review; no replacement
+health-related copy was added. The approved general and forecast disclosures
+remain in place, and D-18 remains outstanding. This correction does not claim
+any professional or medical review.
 
 ## 6. Non-goals
 

@@ -122,7 +122,11 @@ and approximate assertions per boundary (`menstrualStart` /
 Order of operations — nothing is written to the store until every step passes:
 
 1. **File-level:** file type and extension; size limit (≤ 10 MB, engineering
-   default); parseable envelope.
+   default; enforced under WO-03C, IR-02, as 10 × 1024 × 1024 = 10,485,760 bytes
+   before the file is read, parsed or validated, in the interface and in the
+   import parser; a file exactly at the limit is accepted and one byte above is
+   rejected, so an oversized malformed file is rejected for its size only);
+   parseable envelope.
 2. **Envelope:** schema version present and supported (a future version is
    rejected with "exported by a newer version" guidance); format version recorded;
    no unexpected top-level fields.

@@ -386,3 +386,30 @@ evidence lives in stage reports under `docs/reports/`.
 - **Scope:** source, tests and directly related documentation only; WO-03A
   commits preserved; no merge to `main`; independent review not performed under
   this work order.
+
+## 2026-12-20 — WO-03C: independent audit remediation
+
+- **Confirmed Low findings corrected:** IR-01 first-use acknowledgement now
+  awaits the IndexedDB write and shows saving, failure and retry states, with
+  duplicate activation blocked; IR-02 import files over 10 MB (10,485,760
+  bytes) are rejected before reading or parsing; IR-03 the unreviewed Insights
+  signposting sentence was removed pending D-18 and the living documentation
+  was reconciled; IR-04 today is refreshed at the next local midnight using
+  local calendar fields, rescheduled after each refresh, and tested across
+  month/year, leap-day and DST boundaries; IR-05 quarantine entries discovered
+  after open are reported by normal reads and update Settings in the current
+  session; IR-06 same-date recovery requires explicit confirmation before any
+  write.
+- **API hardening (IR-OBS-07):** `deleteEverything()` now resolves to a
+  discriminated `DeleteOutcome` whose primary `status` is `deleted` or
+  `failed`; a terminal failure is never represented as success. The verified
+  blocked-to-success lifecycle is preserved.
+- **Tests and verification:** new unit tests cover the acknowledgement gate,
+  import size boundaries, midnight/DST scheduling, quarantine propagation and
+  the deletion discriminator; E2E tests cover oversized import rejection,
+  same-date confirmation and cancel, earlier-date recovery, and current-session
+  quarantine visibility. Full verification results are recorded in
+  `docs/reports/WO-03C-REMEDIATION-REPORT.md`.
+- **Scope:** source, tests, scripts and documentation only; existing commits
+  preserved; O-06, O-07, D-18 and all other excluded observations unchanged;
+  no merge to `main`; owner review pending.

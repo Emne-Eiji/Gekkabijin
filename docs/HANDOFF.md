@@ -22,10 +22,13 @@ with `onboardingAcknowledged`, honest deletion outcomes, the permanent medical
 boundary (D-26) with required general and forecast disclosures, portal-based
 dialog accessibility, content-hash service-worker versioning, browser tests
 for updates and merge/replace flows, and fresh verification screenshots.**
-**Calendar marker shapes and wording are provisional pending O-06; O-07 is
-open (non-blocking) with the strict rule retained; the D-18 medication wording
-review was not performed. Independent review of the WO-03A or complete
-`progress` diff was not performed.** Nothing is merged to `main`.
+**WO-03C (2026-12-20) remediated the six Low findings of the independent WO-03
+audit (IR-01…IR-06) and hardened the deletion result contract (IR-OBS-07) on
+`progress`; owner review is pending. Calendar marker shapes and wording are
+provisional pending O-06; O-07 is open (non-blocking) with the strict rule
+retained; the D-18 medication wording review was not performed, and the
+unreviewed Insights signposting sentence was removed under WO-03C.** Nothing is
+merged to `main`.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -133,6 +136,18 @@ specifications and remain in force.
     portal dialog with inert background; content-hash service-worker version;
     update/offline/import e2e coverage; fresh screenshots and completion report.
     The owner retains acceptance; nothing is merged to `main`.
+14. **WO-03C (2026-12-20)** remediated the independent WO-03 audit Low findings:
+    import file-size limit enforced before reading or parsing (IR-02; 10 MB =
+    10,485,760 bytes); unreviewed Insights signposting sentence removed pending
+    D-18 (IR-03); first-use acknowledgement dismissed only after the IndexedDB
+    preference write succeeds, with saving, error and retry states (IR-01);
+    local-midnight refresh of today with DST-safe scheduling and deterministic
+    tests (IR-04); newly quarantined records reported by normal reads and shown
+    in Settings in the current session (IR-05); explicit same-date confirmation
+    for recovery answers (IR-06); and the deletion result hardened to a
+    discriminated union where terminal failure is never success (IR-OBS-07).
+    Living documentation reconciled; historical WO-03A report got a dated
+    correction note. Owner review pending; nothing merged to `main`.
 
 ## 2. Repository and workflow (D-09)
 
@@ -307,8 +322,8 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 
 ## 8. Recommended next stage (requires a new work order)
 
-WO-03A and the WO-03A-B deletion lifecycle correction are delivered on
-`progress` and await the owner's review. O-01 is resolved and import apply is
+WO-03A, the WO-03A-B deletion lifecycle correction, the workspace boundary
+correction and WO-03C are delivered on `progress` and await the owner's review. O-01 is resolved and import apply is
 implemented. The owner is asked to: review the fresh WO-03A screenshots and
 approve or revise **O-06** marker artwork and wording; confirm **O-07**; and
 arrange the D-18 medical-language review of the medication-context wording. An

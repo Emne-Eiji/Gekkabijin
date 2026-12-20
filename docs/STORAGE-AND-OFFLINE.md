@@ -42,7 +42,25 @@ not change any approved specification; the governing rules remain
   the previous state in place.
 - **Quarantine:** a stored record that fails validation on read is reported,
   kept in place unchanged, and excluded from trusted reads. It is never
-  dropped or repaired. The Settings screen lists quarantined records.
+  dropped or repaired. The Settings screen lists quarantined records. Under
+  WO-03C (IR-05) the repository exposes the quarantined list through typed
+  `getQuarantined()` and `subscribeQuarantine()` members; a corrupt record
+  first seen during a normal read such as `loadAll()` (for example one
+  written by another connection after the app opened) is reported immediately,
+  duplicates are never added, and the Settings card updates in the current
+  session without a reload. No polling or background monitor is used, no raw
+  corrupt content is shown, and the safe exclusion from calculations is
+  unchanged.
+- **First-use acknowledgement (WO-03C, IR-01):** acknowledging the notice
+  awaits the authoritative IndexedDB preference write. While the write is
+  pending the button is disabled and shows a saving state, and duplicate
+  activation is ignored. The notice is dismissed only after the write
+  succeeds; on failure it stays visible with a calm error and a retry action.
+  There is no synchronous fallback, no localStorage/sessionStorage copy and no
+  reliance on `beforeunload`. Limitation: if the page is closed or reloaded
+  during the brief pending write, the write can be aborted and the notice is
+  shown again on the next launch; persistence is never claimed before the
+  write completes.
 - **Failure states:** storage errors are typed (`src/storage/contract.ts`).
   When no storage can be opened, the app shows an explanation and a retry
   action; it does not fall back to memory-only records.
@@ -71,6 +89,13 @@ not change any approved specification; the governing rules remain
   uploaded.
 
 ## 3. Import (O-01 implemented)
+
+**File-size limit (WO-03C, IR-02):** an import file larger than 10 MB
+(10 × 1024 × 1024 = 10,485,760 bytes) is rejected with an actionable message
+before `file.text()` is called and before JSON parsing. The parser enforces the
+same byte limit itself, so an oversized malformed file is rejected for its size
+only. A file exactly at the limit is accepted; no file is truncated and no
+partial import is attempted.
 
 **Parsing and validation (`parseImportFile`):** the file is read as text,
 parsed as JSON, and the format tag and version are checked. A structurally
@@ -143,11 +168,17 @@ is `deleting` or `blocked` so the repository cannot block itself.
 | `deleted` | The database itself was removed | Reports `Your Gekkabijin journal database has been deleted.` and that browser/operating-system backups and export files are not removed; opens a fresh empty database connection |
 | `failed` | The request errored or the store-clearing transaction failed | Reports failure with the actual error message; preserves the typed error and cause for diagnosis; keeps the failed status visible even after reopening the cleared database; offers a functional Try again action |
 
-The terminal `DeleteOutcome.databaseDeletion` is `deleted` or `failed`. If a
-deletion request reports `blocked` and later errors, only failure is
-reported; if it later succeeds, only success is reported. If the store-clearing
-transaction fails, no success is reported, no data is cleared, and the previous
-journal stays in place. The confirmation dialog explains that the app cannot
+`deleteEverything()` resolves to a discriminated `DeleteOutcome` (WO-03C,
+IR-OBS-07). Its primary discriminator is `status`: `deleted` means the stores
+were cleared and the database was removed; `failed` carries an `error` and is
+never presented as success, whether the store-clearing transaction failed
+(`databaseDeletion: 'not-attempted'`, nothing cleared) or the database removal
+failed (`databaseDeletion: 'failed'`, stores cleared as reported by
+`recordsCleared`/`preferencesCleared`). The result has no `ok` flag that could
+read a terminal failure as success. If a deletion request reports `blocked` and
+later errors, only failure is reported; if it later succeeds, only success is
+reported. If the store-clearing transaction fails, no success is reported, no
+data is cleared, and the previous journal stays in place. The confirmation dialog explains that the app cannot
 guarantee deletion of copies outside its control: browser or device backups,
 filesystem remnants, and export files saved earlier. The interface never
 claims complete deletion when the underlying operation did not succeed.
