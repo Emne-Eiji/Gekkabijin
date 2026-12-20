@@ -21,8 +21,9 @@
  *  - a write is either complete or leaves the store untouched;
  *  - an import is applied in one transaction together with any preferences
  *    it restores;
- *  - full deletion reports separately whether the stores were cleared and
- *    whether the database itself was removed, blocked or failed;
+ *  - full deletion exposes an explicit lifecycle (`idle`, `deleting`,
+ *    `blocked`, `deleted`, `failed`) and reports whether the stores were
+ *    cleared and whether the database itself was removed or failed;
  *  - the UI never touches an IndexedDB transaction: it speaks records in,
  *    records out.
  *
@@ -57,6 +58,8 @@ export type StorageErrorCode =
   | 'STORAGE_READ_FAILED'
   /** A write transaction failed or was aborted. */
   | 'STORAGE_WRITE_FAILED'
+  /** Removing the database itself failed after the stores were cleared. */
+  | 'STORAGE_DELETE_FAILED'
   /** A migration could not complete; the previous state was restored. */
   | 'STORAGE_MIGRATION_FAILED'
   /** The candidate record failed domain validation at the persistence boundary. */
@@ -173,17 +176,30 @@ export interface ImportApply {
   readonly preferences?: StoredPreferences | null;
 }
 
-/** How the database-level deletion ended after the stores were cleared. */
-export type DatabaseDeletionOutcome = 'deleted' | 'blocked' | 'failed';
+/** Explicit lifecycle of full deletion. `blocked` is not terminal. */
+export type DeletionState = 'idle' | 'deleting' | 'blocked' | 'deleted' | 'failed';
+
+/** Snapshot of the current or last full-deletion operation. */
+export interface DeletionStatus {
+  readonly state: DeletionState;
+  readonly recordsCleared: boolean;
+  readonly preferencesCleared: boolean;
+  readonly error: StorageError | null;
+}
+
+/** Terminal result of the database-level deletion request. */
+export type DatabaseDeletionOutcome = 'deleted' | 'failed';
 
 /**
- * The honest outcome of full deletion: the stores were cleared in one
- * transaction, and the database itself was either removed or not.
+ * The terminal outcome of full deletion: the stores were cleared in one
+ * transaction (or the whole database was removed), and the database itself
+ * was either removed or the removal failed.
  */
 export interface DeleteOutcome {
-  readonly recordsCleared: true;
-  readonly preferencesCleared: true;
+  readonly recordsCleared: boolean;
+  readonly preferencesCleared: boolean;
   readonly databaseDeletion: DatabaseDeletionOutcome;
+  readonly error?: StorageError;
 }
 
 /**
@@ -195,7 +211,10 @@ export interface DeleteOutcome {
  * store half-written.
  */
 export interface Repository {
-  /** Open (and if necessary migrate) the store. */
+  /**
+   * Open (and if necessary migrate) the store. Refuses while a deletion
+   * request is deleting or blocked, so the repository cannot block itself.
+   */
   open(): Promise<StorageResult<RepositoryInfo>>;
 
   /** Every stored record, ordered by date. */
@@ -236,11 +255,23 @@ export interface Repository {
 
   /**
    * Complete deletion: clear every record and every preference, then remove
-   * the application-owned database itself. The result reports the actual
-   * database deletion outcome; it never claims success when deletion was
-   * blocked or failed.
+   * the application-owned database itself. This works without an open
+   * connection, so a retry after a failed attempt is possible. A `blocked`
+   * event is reported through the deletion status, while this promise stays
+   * pending until the same request succeeds or errors. A call made while a
+   * request is already deleting or blocked returns that same pending promise;
+   * it never starts a second competing deletion request.
    */
   deleteEverything(): Promise<StorageResult<DeleteOutcome>>;
+
+  /** The current or last full-deletion lifecycle snapshot. */
+  getDeletionStatus(): DeletionStatus;
+
+  /**
+   * Subscribe to full-deletion lifecycle changes. The listener is called
+   * immediately with the current status. Returns an unsubscribe function.
+   */
+  subscribeDeletion(listener: (status: DeletionStatus) => void): () => void;
 
   /** Release the database connection. */
   close(): void;

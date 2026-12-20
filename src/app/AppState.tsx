@@ -39,6 +39,7 @@ import {
 import {
   DEFAULT_PREFERENCES,
   type DeleteOutcome,
+  type DeletionStatus,
   type ImportApply,
   type QuarantinedRecord,
   type Repository,
@@ -61,6 +62,7 @@ export interface AppStateValue {
   readonly reminders: readonly Reminder[];
   readonly interaction: InteractionState;
   readonly preferences: StoredPreferences;
+  readonly deletionStatus: DeletionStatus;
   readonly resolvedTheme: 'light' | 'dark';
   readonly section: Section;
   readonly selectedDate: LocalDate;
@@ -134,6 +136,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [logDate, setLogDate] = useState<LocalDate>(() => localTodayOf(new Date()));
   const [logReturnTo, setLogReturnTo] = useState<Section>('today');
   const [toast, setToast] = useState<string | null>(null);
+  const [deletionStatus, setDeletionStatus] = useState<DeletionStatus>(() =>
+    repoRef.current
+      ? repoRef.current.getDeletionStatus()
+      : { state: 'idle', recordsCleared: false, preferencesCleared: false, error: null },
+  );
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() => resolveTheme(DEFAULT_PREFERENCES.theme));
 
   const load = useCallback(async () => {
@@ -167,6 +174,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Deletion is a tracked lifecycle: a blocked request can later succeed or
+  // fail on its own. The repository owns that state; the app mirrors it and
+  // clears its in-memory journal only after the stores were actually cleared.
+  useEffect(() => {
+    const repo = repoRef.current;
+    if (!repo) return;
+    return repo.subscribeDeletion((status) => {
+      setDeletionStatus(status);
+      if (status.recordsCleared && status.preferencesCleared) {
+        setRecords([]);
+        setPreferences(DEFAULT_PREFERENCES);
+        setQuarantined([]);
+      }
+      if (status.state === 'deleted') {
+        const today = localTodayOf(new Date());
+        setSelectedDateState(today);
+        setCalendarMonth(monthOf(today));
+      }
+    });
+  }, []);
 
   // The device-local calendar date is refreshed when the app regains focus.
   useEffect(() => {
@@ -326,29 +354,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (!repo) {
       return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
     }
+    // This promise resolves only on a terminal result. A blocked request stays
+    // pending, and the subscription above updates the visible state if it
+    // later succeeds or fails. Calling again while pending returns the same
+    // request from the repository; after failure it starts a safe retry
+    // without relying on the connection that the first attempt closed.
     const result = await repo.deleteEverything();
     if (!result.ok) return result;
 
-    const outcome = result.value;
-    setRecords([]);
-    setPreferences(DEFAULT_PREFERENCES);
-    setQuarantined([]);
-
-    if (outcome.databaseDeletion === 'blocked') {
-      // The stores are cleared in this tab, but another connection blocks
-      // removing the database. Do not loop on reopen: tell the user plainly
-      // and offer a retry after closing other Gekkabijin windows.
-      setStorageError({
-        code: 'STORAGE_BLOCKED',
-        message:
-          'Your journal records and preferences were cleared, but another Gekkabijin window kept the database open, so the database itself could not be removed. Close other Gekkabijin windows, then choose Try again.',
-      });
-      setStatus('error');
-      return result;
-    }
-
-    // Reopen (a fresh empty database after successful removal, or the cleared
-    // database after a failed removal) so the app stays usable.
+    // Open a fresh connection after successful removal, or reopen the cleared
+    // database after a failed removal so the app stays usable. In the failed
+    // case the deletion state remains `failed`: reopening does not hide it.
     const reopened = await repo.open();
     if (!reopened.ok) {
       setStorageError(reopened.error);
@@ -436,6 +452,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       reminders,
       interaction,
       preferences,
+      deletionStatus,
       resolvedTheme,
       section,
       selectedDate,
@@ -470,6 +487,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       reminders,
       interaction,
       preferences,
+      deletionStatus,
       resolvedTheme,
       section,
       selectedDate,

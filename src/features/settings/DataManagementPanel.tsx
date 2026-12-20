@@ -32,7 +32,7 @@ function dateList(dates: readonly string[], limit = 24): string {
 }
 
 export function DataManagementPanel() {
-  const { records, preferences, todayISO, applyImport, deleteAllData } = useAppState();
+  const { records, preferences, todayISO, applyImport, deleteAllData, deletionStatus } = useAppState();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -45,7 +45,6 @@ export function DataManagementPanel() {
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteStatus, setDeleteStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleExport = () => {
@@ -149,31 +148,20 @@ export function DataManagementPanel() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const deletionPending = deletionStatus.state === 'deleting' || deletionStatus.state === 'blocked';
+  const deletionDisabled = deletionPending || deletionStatus.state === 'failed';
+
   const handleDeleteAll = async () => {
-    setError(null);
-    setDeleteStatus(null);
-    const result = await deleteAllData();
     setConfirmDelete(false);
-    if (!result.ok) {
-      setError(result.error.message);
-      return;
-    }
+    setError(null);
     setExportStatus(null);
     setImportPreview(null);
     setImportFileName(null);
     setImportMode('merge');
     setResolutions({});
-    if (result.value.databaseDeletion === 'deleted') {
-      setDeleteStatus('All local journal records, preferences and the local database were deleted from this browser.');
-    } else if (result.value.databaseDeletion === 'failed') {
-      setDeleteStatus(
-        'Journal records and preferences were cleared, but the local database itself could not be removed. Clear this site’s data in your browser settings to remove it completely.',
-      );
-    } else {
-      setDeleteStatus(
-        'Journal records and preferences were cleared. The database itself could not be removed because another Gekkabijin window is open. Close other Gekkabijin windows and choose Delete all data again.',
-      );
-    }
+    // The repository and AppState own the deletion lifecycle, including a
+    // blocked request that can still finish later without another click.
+    await deleteAllData();
   };
 
   return (
@@ -400,10 +388,39 @@ export function DataManagementPanel() {
           </div>
           <div className="data-action__control">
             <StatusBadge tone="warning">Irreversible</StatusBadge>
-            <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete all data</Button>
+            <Button
+              variant="danger"
+              onClick={() => setConfirmDelete(true)}
+              disabled={deletionDisabled}
+            >
+              Delete all data
+            </Button>
           </div>
         </div>
-        {deleteStatus && <p className="field-hint" role="status">{deleteStatus}</p>}
+        {deletionStatus.state === 'deleting' && (
+          <p className="field-hint" role="status">Deleting your journal data…</p>
+        )}
+        {deletionStatus.state === 'blocked' && (
+          <p className="field-hint" role="status">
+            Deletion is waiting for another open Gekkabijin window or connection to close. Close other
+            Gekkabijin tabs or windows. The deletion will continue when the database is no longer in use.
+          </p>
+        )}
+        {deletionStatus.state === 'deleted' && (
+          <p className="field-hint" role="status">
+            Your Gekkabijin journal database has been deleted. This does not remove browser or
+            operating-system backups, or export files you saved separately.
+          </p>
+        )}
+        {deletionStatus.state === 'failed' && (
+          <div>
+            <p className="field-error" role="alert">
+              {deletionStatus.error?.message ??
+                'The journal database could not be deleted. Your data may still exist in this browser. You can try again.'}
+            </p>
+            <Button variant="secondary" onClick={() => void deleteAllData()}>Try again</Button>
+          </div>
+        )}
       </div>
 
       <Dialog
@@ -455,8 +472,9 @@ export function DataManagementPanel() {
       >
         <p>Exactly this is deleted: all of your day records for every date, and your preferences (theme, estimate visibility, question answers and dismissed follow-ups).</p>
         <p>
-          The app also attempts to remove its local database. If another Gekkabijin window is open, the database
-          cannot be removed until that window is closed; the app will report that outcome honestly.
+          The app also attempts to remove its local database. If another Gekkabijin window is open, deletion waits
+          until that window is closed, then continues automatically. Close other Gekkabijin tabs or windows to let
+          deletion finish.
         </p>
         <p>
           What cannot be guaranteed: copies that may already exist elsewhere, such as browser or device backups,

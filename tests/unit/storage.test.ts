@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBObjectStore as FakeIDBObjectStore } from 'fake-indexeddb';
 import type { DayRecord } from '../../src/domain';
-import type { Repository, StoredPreferences } from '../../src/storage/contract';
+import type { DeletionStatus, Repository, StoredPreferences } from '../../src/storage/contract';
 import { DEFAULT_PREFERENCES } from '../../src/storage/contract';
 import { createIndexedDbRepository } from '../../src/storage/indexedDbRepository';
 import {
@@ -56,6 +56,41 @@ function rawPut(db: IDBDatabase, storeName: string, value: unknown): Promise<voi
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+}
+
+function waitForDeletionState(repo: Repository, state: DeletionStatus['state'], timeoutMs = 1000): Promise<DeletionStatus> {
+  if (repo.getDeletionStatus().state === state) return Promise.resolve(repo.getDeletionStatus());
+  return new Promise((resolve, reject) => {
+    let unsubscribe: () => void = () => {};
+    const timer = setTimeout(() => {
+      unsubscribe();
+      reject(new Error(`Timed out waiting for deletion state ${state}; current state is ${repo.getDeletionStatus().state}`));
+    }, timeoutMs);
+    unsubscribe = repo.subscribeDeletion((status) => {
+      if (status.state !== state) return;
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(status);
+    });
+  });
+}
+
+async function waitForCondition(predicate: () => boolean, timeoutMs = 1000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error('Timed out waiting for condition');
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+function fakeDeleteRequest(withError = false): IDBOpenDBRequest {
+  const request = {
+    onsuccess: null,
+    onerror: null,
+    onblocked: null,
+    error: withError ? Object.assign(new Error('Delete request failed'), { name: 'UnknownError' }) : null,
+  };
+  return request as unknown as IDBOpenDBRequest;
 }
 
 afterEach(() => {
@@ -403,7 +438,8 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     repo.close();
   });
 
-  it('deletes all records, preferences and the database itself, reporting deleted', async () => {
+  // Test A — immediate successful deletion.
+  it('A — deletes all records, preferences and the database immediately, then reports deleted', async () => {
     const factory = new IDBFactory();
     const name = 'delete-all';
     const { repo } = await freshRepository({ factory, name });
@@ -419,6 +455,12 @@ describe('IndexedDB repository — quarantine and preferences', () => {
         databaseDeletion: 'deleted',
       });
     }
+    expect(repo.getDeletionStatus()).toEqual({
+      state: 'deleted',
+      recordsCleared: true,
+      preferencesCleared: true,
+      error: null,
+    });
 
     const reopened = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
     const opened = await reopened.open();
@@ -428,7 +470,8 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     reopened.close();
   });
 
-  it('reports blocked database deletion honestly when another connection is open', async () => {
+  // Tests B and D — blocked, then the same pending request succeeds automatically.
+  it('B/D — blocked deletion stays pending, then succeeds automatically when the other connection closes', async () => {
     const factory = new IDBFactory();
     const name = 'delete-blocked';
     const { repo } = await freshRepository({ factory, name });
@@ -441,15 +484,25 @@ describe('IndexedDB repository — quarantine and preferences', () => {
       request.onerror = () => reject(request.error);
     });
 
-    const deleted = await repo.deleteEverything();
-    expect(deleted.ok).toBe(true);
-    if (deleted.ok) {
-      expect(deleted.value.databaseDeletion).toBe('blocked');
-      expect(deleted.value.recordsCleared).toBe(true);
-      expect(deleted.value.preferencesCleared).toBe(true);
-    }
+    const observed: string[] = [];
+    const unsubscribe = repo.subscribeDeletion((status) => observed.push(status.state));
+    const deletion = repo.deleteEverything();
+    await waitForDeletionState(repo, 'blocked');
 
-    // The stores were cleared even though the database itself remains open.
+    expect(repo.getDeletionStatus()).toEqual({
+      state: 'blocked',
+      recordsCleared: true,
+      preferencesCleared: true,
+      error: null,
+    });
+    let settled = false;
+    void deletion.then(() => {
+      settled = true;
+    });
+    await new Promise<void>((resolve) => setTimeout(resolve, 1));
+    expect(settled).toBe(false);
+
+    // The stores were cleared even though the database itself still waits.
     const remaining = await new Promise<unknown[]>((resolve, reject) => {
       const tx = other.transaction(RECORDS_STORE, 'readonly');
       const get = tx.objectStore(RECORDS_STORE).getAll();
@@ -457,7 +510,215 @@ describe('IndexedDB repository — quarantine and preferences', () => {
       get.onerror = () => reject(get.error);
     });
     expect(remaining).toEqual([]);
+
+    // No second request or user retry is needed: closing the other connection
+    // lets the original pending request complete.
     other.close();
+    const deleted = await deletion;
+    unsubscribe();
+
+    expect(deleted.ok).toBe(true);
+    if (deleted.ok) {
+      expect(deleted.value.databaseDeletion).toBe('deleted');
+      expect(deleted.value.recordsCleared).toBe(true);
+      expect(deleted.value.preferencesCleared).toBe(true);
+    }
+    expect(repo.getDeletionStatus().state).toBe('deleted');
+    expect(repo.getDeletionStatus().error).toBeNull();
+    expect(observed).toEqual(['idle', 'deleting', 'blocked', 'deleted']);
+  });
+
+  // Test C — blocked, then asynchronous error.
+  it('C — blocked deletion that later errors ends as failed and never reports success', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-blocked-error';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01'), 'create');
+    await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
+
+    const holder: { request?: IDBOpenDBRequest } = {};
+    vi.spyOn(factory, 'deleteDatabase').mockImplementation(() => {
+      holder.request = fakeDeleteRequest(true);
+      return holder.request;
+    });
+
+    const observed: string[] = [];
+    const unsubscribe = repo.subscribeDeletion((status) => observed.push(status.state));
+    const deletion = repo.deleteEverything();
+    await waitForCondition(() => holder.request !== undefined);
+    const request = holder.request as IDBOpenDBRequest;
+
+    request.onblocked?.(new Event('blocked') as IDBVersionChangeEvent);
+    expect(repo.getDeletionStatus().state).toBe('blocked');
+    let settled = false;
+    void deletion.then(() => {
+      settled = true;
+    });
+    await new Promise<void>((resolve) => setTimeout(resolve, 1));
+    expect(settled).toBe(false);
+
+    request.onerror?.(new Event('error'));
+    const deleted = await deletion;
+    unsubscribe();
+
+    expect(deleted.ok).toBe(true);
+    if (deleted.ok) {
+      expect(deleted.value.databaseDeletion).toBe('failed');
+      expect(deleted.value.recordsCleared).toBe(true);
+      expect(deleted.value.preferencesCleared).toBe(true);
+      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
+      expect(deleted.value.error?.cause).toBe(request.error);
+    }
+    const status = repo.getDeletionStatus();
+    expect(status.state).toBe('failed');
+    expect(status.error?.code).toBe('STORAGE_DELETE_FAILED');
+    expect(status.error?.cause).toBe(request.error);
+    expect(observed).toEqual(['idle', 'deleting', 'blocked', 'failed']);
+    expect(observed).not.toContain('deleted');
+  });
+
+  // Test E — retry after terminal failure.
+  it('E — retry after a failed deletion works without reopening the closed original connection', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-retry';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'cleared' } }), 'create');
+    await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
+
+    const originalDelete = factory.deleteDatabase.bind(factory);
+    let calls = 0;
+    const spy = vi.spyOn(factory, 'deleteDatabase').mockImplementation((dbName: string) => {
+      calls += 1;
+      if (calls === 1) {
+        const request = fakeDeleteRequest(true);
+        queueMicrotask(() => request.onerror?.(new Event('error')));
+        return request;
+      }
+      return originalDelete(dbName);
+    });
+
+    const first = await repo.deleteEverything();
+    expect(first.ok).toBe(true);
+    if (first.ok) {
+      expect(first.value.databaseDeletion).toBe('failed');
+      expect(first.value.recordsCleared).toBe(true);
+      expect(first.value.error?.code).toBe('STORAGE_DELETE_FAILED');
+    }
+    expect(repo.getDeletionStatus().state).toBe('failed');
+
+    // The first attempt closed the original connection. Ordinary operations
+    // cannot reuse it, but deletion retry must still work.
+    const write = await repo.putRecord(record('2026-12-02'), 'create');
+    expect(write.ok).toBe(false);
+    if (!write.ok) expect(write.error.code).toBe('STORAGE_UNAVAILABLE');
+
+    const retry = await repo.deleteEverything();
+    expect(retry.ok).toBe(true);
+    if (retry.ok) {
+      expect(retry.value.recordsCleared).toBe(true);
+      expect(retry.value.preferencesCleared).toBe(true);
+      expect(retry.value.databaseDeletion).toBe('deleted');
+    }
+    expect(repo.getDeletionStatus().state).toBe('deleted');
+    expect(spy).toHaveBeenCalledTimes(2);
+
+    // The retry actually removed the database.
+    const fresh = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const opened = await fresh.open();
+    expect(opened.ok && opened.value.recordCount).toBe(0);
+    const prefs = await fresh.loadPreferences();
+    expect(prefs.ok && prefs.value).toEqual(DEFAULT_PREFERENCES);
+    fresh.close();
+  });
+
+  // Test F — no duplicate deletion requests.
+  it('F — an active pending deletion cannot create a second competing request', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-single-request';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01'), 'create');
+
+    const other = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = factory.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const spy = vi.spyOn(factory, 'deleteDatabase');
+
+    const first = repo.deleteEverything();
+    const second = repo.deleteEverything();
+    expect(second).toBe(first);
+    await waitForDeletionState(repo, 'blocked');
+    const third = repo.deleteEverything();
+    expect(third).toBe(first);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    other.close();
+    const results = await Promise.all([first, second, third]);
+    expect(results.every((result) => result.ok && result.value.databaseDeletion === 'deleted')).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(repo.getDeletionStatus().state).toBe('deleted');
+  });
+
+  // Test G — repository lifecycle after deletion and after failure.
+  it('G — deleted state is not reused, fresh initialization is empty, and failed state stays failed', async () => {
+    const factory = new IDBFactory();
+    const name = 'delete-lifecycle';
+    const { repo } = await freshRepository({ factory, name });
+    await repo.putRecord(record('2026-12-01', { journal: { notes: 'old' } }), 'create');
+    await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
+
+    const deleted = await repo.deleteEverything();
+    expect(deleted.ok && deleted.value.databaseDeletion).toBe('deleted');
+
+    // The old, closed repository cannot read or write stale in-memory records.
+    const staleRead = await repo.loadAll();
+    expect(staleRead.ok).toBe(false);
+    if (!staleRead.ok) expect(staleRead.error.code).toBe('STORAGE_UNAVAILABLE');
+
+    // A new repository initialization opens a fresh empty database.
+    const fresh = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
+    const opened = await fresh.open();
+    expect(opened.ok && opened.value.recordCount).toBe(0);
+    const freshPrefs = await fresh.loadPreferences();
+    expect(freshPrefs.ok && freshPrefs.value).toEqual(DEFAULT_PREFERENCES);
+    const created = await fresh.putRecord(record('2026-12-03', { journal: { notes: 'new' } }), 'create');
+    expect(created.ok).toBe(true);
+    const oldAgain = await repo.loadAll();
+    expect(oldAgain.ok).toBe(false);
+    fresh.close();
+
+    // A failed removal is reported as failed, not as successful deletion.
+    const failureFactory = new IDBFactory();
+    const failureName = 'delete-lifecycle-failure';
+    const failedRepo = await freshRepository({ factory: failureFactory, name: failureName });
+    await failedRepo.repo.putRecord(record('2026-12-01', { journal: { notes: 'cleared' } }), 'create');
+    await failedRepo.repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
+    const spy = vi.spyOn(failureFactory, 'deleteDatabase').mockImplementation(() => {
+      const request = fakeDeleteRequest(true);
+      queueMicrotask(() => request.onerror?.(new Event('error')));
+      return request;
+    });
+
+    const failed = await failedRepo.repo.deleteEverything();
+    expect(failed.ok && failed.value.databaseDeletion).toBe('failed');
+    expect(failedRepo.repo.getDeletionStatus().state).toBe('failed');
+    const closedRead = await failedRepo.repo.loadAll();
+    expect(closedRead.ok).toBe(false);
+    if (!closedRead.ok) expect(closedRead.error.code).toBe('STORAGE_UNAVAILABLE');
+
+    // Reopening a separate repository shows cleared stores, but it does not
+    // change the first repository's failed deletion state.
+    const check = createIndexedDbRepository({ factory: failureFactory, name: failureName, clock: () => LOCAL_NOON });
+    const checkOpened = await check.open();
+    expect(checkOpened.ok && checkOpened.value.recordCount).toBe(0);
+    check.close();
+    expect(failedRepo.repo.getDeletionStatus().state).toBe('failed');
+
+    spy.mockRestore();
+    const retry = await failedRepo.repo.deleteEverything();
+    expect(retry.ok && retry.value.databaseDeletion).toBe('deleted');
+    expect(failedRepo.repo.getDeletionStatus().state).toBe('deleted');
   });
 
   it('reports failed database deletion honestly and keeps the cleared database reopenable', async () => {
@@ -474,7 +735,10 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     expect(deleted.ok).toBe(true);
     if (deleted.ok) {
       expect(deleted.value.databaseDeletion).toBe('failed');
+      expect(deleted.value.recordsCleared).toBe(true);
+      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
     }
+    expect(repo.getDeletionStatus().state).toBe('failed');
 
     const reopened = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
     const opened = await reopened.open();
@@ -491,7 +755,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     await repo.putRecord(record('2026-12-01'), 'create');
     await repo.savePreferences({ ...DEFAULT_PREFERENCES, theme: 'dark' });
     const spy = vi.spyOn(factory, 'deleteDatabase').mockImplementation(() => {
-      const request = { onsuccess: null, onerror: null, onblocked: null } as unknown as IDBOpenDBRequest;
+      const request = fakeDeleteRequest(true);
       queueMicrotask(() => request.onerror?.(new Event('error')));
       return request;
     });
@@ -500,12 +764,13 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     spy.mockRestore();
     expect(deleted.ok).toBe(true);
     if (deleted.ok) {
-      expect(deleted.value).toEqual({
-        recordsCleared: true,
-        preferencesCleared: true,
-        databaseDeletion: 'failed',
-      });
+      expect(deleted.value.databaseDeletion).toBe('failed');
+      expect(deleted.value.recordsCleared).toBe(true);
+      expect(deleted.value.preferencesCleared).toBe(true);
+      expect(deleted.value.error?.code).toBe('STORAGE_DELETE_FAILED');
+      expect(deleted.value.error?.cause).toBeInstanceOf(Error);
     }
+    expect(repo.getDeletionStatus().state).toBe('failed');
 
     const reopened = createIndexedDbRepository({ factory, name, clock: () => LOCAL_NOON });
     const opened = await reopened.open();
@@ -525,6 +790,12 @@ describe('IndexedDB repository — quarantine and preferences', () => {
     const deleted = await repo.deleteEverything();
     expect(deleted.ok).toBe(false);
     if (!deleted.ok) expect(deleted.error.code).toBe('STORAGE_WRITE_FAILED');
+    expect(repo.getDeletionStatus()).toMatchObject({
+      state: 'failed',
+      recordsCleared: false,
+      preferencesCleared: false,
+      error: { code: 'STORAGE_WRITE_FAILED' },
+    });
     vi.restoreAllMocks();
     expect(FakeIDBObjectStore.prototype.clear).toBe(original);
     const all = await repo.loadAll();

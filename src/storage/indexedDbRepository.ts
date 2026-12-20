@@ -27,8 +27,8 @@ import {
 import {
   DEFAULT_PREFERENCES,
   normalizePreferences,
-  type DatabaseDeletionOutcome,
   type DeleteOutcome,
+  type DeletionStatus,
   type ImportApply,
   type QuarantinedRecord,
   type Repository,
@@ -134,6 +134,32 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
 
   let db: IDBDatabase | null = null;
   let quarantine: QuarantinedRecord[] = [];
+  let deletionStatus: DeletionStatus = {
+    state: 'idle',
+    recordsCleared: false,
+    preferencesCleared: false,
+    error: null,
+  };
+  const deletionListeners = new Set<(status: DeletionStatus) => void>();
+  let activeDeletion: Promise<StorageResult<DeleteOutcome>> | null = null;
+  let storesClearedForDeletion = false;
+
+  function setDeletionStatus(status: DeletionStatus): void {
+    deletionStatus = status;
+    for (const listener of [...deletionListeners]) listener(status);
+  }
+
+  function getDeletionStatus(): DeletionStatus {
+    return deletionStatus;
+  }
+
+  function subscribeDeletion(listener: (status: DeletionStatus) => void): () => void {
+    deletionListeners.add(listener);
+    listener(deletionStatus);
+    return () => {
+      deletionListeners.delete(listener);
+    };
+  }
 
   function today(): LocalDate {
     return localTodayOf(clock());
@@ -181,6 +207,12 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
       return fail(
         'STORAGE_UNAVAILABLE',
         'This browser does not provide local storage (IndexedDB), or it is disabled. The journal cannot save records here.',
+      );
+    }
+    if (deletionStatus.state === 'deleting' || deletionStatus.state === 'blocked') {
+      return fail(
+        'STORAGE_BLOCKED',
+        'Deletion is waiting for open Gekkabijin windows to close. It will continue when the database is no longer in use.',
       );
     }
     closeDatabase();
@@ -514,50 +546,125 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     }
   }
 
-  async function deleteEverything(): Promise<StorageResult<DeleteOutcome>> {
-    const closed = requireOpen<DeleteOutcome>();
-    if (closed) return closed;
-    const active = db!;
-    try {
-      const tx = active.transaction([RECORDS_STORE, PREFERENCES_STORE], 'readwrite');
-      tx.objectStore(RECORDS_STORE).clear();
-      tx.objectStore(PREFERENCES_STORE).clear();
-      await transactionDone(tx);
-    } catch (cause) {
-      return {
-        ok: false,
-        error: {
+  async function runDeletion(): Promise<StorageResult<DeleteOutcome>> {
+    if (!factory) {
+      const error: StorageError = {
+        code: 'STORAGE_DELETE_FAILED',
+        message: 'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
+      };
+      setDeletionStatus({
+        state: 'failed',
+        recordsCleared: false,
+        preferencesCleared: false,
+        error,
+      });
+      return { ok: false, error };
+    }
+
+    let recordsCleared = storesClearedForDeletion;
+    let preferencesCleared = storesClearedForDeletion;
+    setDeletionStatus({ state: 'deleting', recordsCleared, preferencesCleared, error: null });
+
+    // Clear both stores only when there is a live connection. Without one,
+    // this is a retry after a previous attempt closed it (the stores were
+    // already cleared) or a direct database removal.
+    if (db) {
+      const active = db;
+      try {
+        const tx = active.transaction([RECORDS_STORE, PREFERENCES_STORE], 'readwrite');
+        tx.objectStore(RECORDS_STORE).clear();
+        tx.objectStore(PREFERENCES_STORE).clear();
+        await transactionDone(tx);
+        recordsCleared = true;
+        preferencesCleared = true;
+        storesClearedForDeletion = true;
+      } catch (cause) {
+        const error: StorageError = {
           code: 'STORAGE_WRITE_FAILED',
           message: 'The journal data could not be deleted. Nothing was changed on this device.',
           cause,
-        },
-      };
+        };
+        setDeletionStatus({
+          state: 'failed',
+          recordsCleared: false,
+          preferencesCleared: false,
+          error,
+        });
+        return { ok: false, error };
+      }
+      quarantine = [];
+      closeDatabase();
     }
-    quarantine = [];
-    closeDatabase();
-    if (!factory) {
-      return ok({ recordsCleared: true, preferencesCleared: true, databaseDeletion: 'failed' });
-    }
-    // Remove the application-owned database itself. The stores are already
-    // cleared; the result reports honestly whether the database was removed,
-    // blocked by another connection, or could not be removed.
-    const databaseDeletion = await new Promise<DatabaseDeletionOutcome>((resolve) => {
+
+    // Keep one deletion request alive until its terminal event. `blocked` only
+    // means another open connection is delaying the same request.
+    return new Promise<StorageResult<DeleteOutcome>>((resolve) => {
       let settled = false;
-      const settle = (outcome: DatabaseDeletionOutcome) => {
+      const settle = (result: StorageResult<DeleteOutcome>) => {
         if (settled) return;
         settled = true;
-        resolve(outcome);
+        resolve(result);
       };
       try {
         const request = factory.deleteDatabase(name);
-        request.onsuccess = () => settle('deleted');
-        request.onerror = () => settle('failed');
-        request.onblocked = () => settle('blocked');
-      } catch {
-        settle('failed');
+        request.onblocked = () => {
+          if (settled) return;
+          setDeletionStatus({ state: 'blocked', recordsCleared, preferencesCleared, error: null });
+        };
+        request.onsuccess = () => {
+          if (settled) return;
+          storesClearedForDeletion = true;
+          const outcome: DeleteOutcome = {
+            recordsCleared: true,
+            preferencesCleared: true,
+            databaseDeletion: 'deleted',
+          };
+          setDeletionStatus({ state: 'deleted', recordsCleared: true, preferencesCleared: true, error: null });
+          settle(ok(outcome));
+        };
+        request.onerror = () => {
+          if (settled) return;
+          const error: StorageError = {
+            code: 'STORAGE_DELETE_FAILED',
+            message:
+              'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
+            cause: request.error,
+          };
+          const outcome: DeleteOutcome = {
+            recordsCleared,
+            preferencesCleared,
+            databaseDeletion: 'failed',
+            error,
+          };
+          setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
+          settle(ok(outcome));
+        };
+      } catch (cause) {
+        const error: StorageError = {
+          code: 'STORAGE_DELETE_FAILED',
+          message: 'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
+          cause,
+        };
+        const outcome: DeleteOutcome = {
+          recordsCleared,
+          preferencesCleared,
+          databaseDeletion: 'failed',
+          error,
+        };
+        setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
+        settle(ok(outcome));
       }
     });
-    return ok({ recordsCleared: true, preferencesCleared: true, databaseDeletion });
+  }
+
+  function deleteEverything(): Promise<StorageResult<DeleteOutcome>> {
+    if (activeDeletion) return activeDeletion;
+    let run: Promise<StorageResult<DeleteOutcome>>;
+    run = runDeletion().finally(() => {
+      if (activeDeletion === run) activeDeletion = null;
+    });
+    activeDeletion = run;
+    return run;
   }
 
   function close(): void {
@@ -575,6 +682,8 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     loadPreferences,
     savePreferences,
     deleteEverything,
+    getDeletionStatus,
+    subscribeDeletion,
     close,
   };
 }

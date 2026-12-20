@@ -268,9 +268,7 @@ test('settings saves preferences, exports, previews an import, traps dialog focu
 
   await page.getByRole('button', { name: 'Delete all data' }).click();
   await page.getByRole('button', { name: 'Delete everything permanently' }).click();
-  await expect(
-    page.getByText('All local journal records, preferences and the local database were deleted from this browser.'),
-  ).toBeVisible();
+  await expect(page.getByText(/Your Gekkabijin journal database has been deleted\./)).toBeVisible();
 
   await navTo(page, 'Today');
   await expect(page.getByText('Nothing recorded today')).toBeVisible();
@@ -447,7 +445,7 @@ test('rejected import records block apply and leave the journal unchanged', asyn
   expect(exported.records[0]?.journal?.notes).toBe('Safe note.');
 });
 
-test('blocked database deletion is reported honestly and recovers after closing the other connection', async ({ page }) => {
+test('blocked database deletion waits, then succeeds automatically after closing the other connection', async ({ page }) => {
   await seedJournal(page, [{ date: daysAgo(1), journal: { notes: 'Record to clear.' } }]);
 
   // Hold a second connection open in the same page to block database deletion.
@@ -464,18 +462,69 @@ test('blocked database deletion is reported honestly and recovers after closing 
   await page.getByRole('button', { name: 'Delete all data' }).click();
   await page.getByRole('button', { name: 'Delete everything permanently' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Local storage is not available' })).toBeVisible();
-  await expect(page.getByText(/Your journal records and preferences were cleared, but another Gekkabijin window kept the database open/)).toBeVisible();
+  // The dialog closes while the request stays pending, and the page stays on
+  // Settings with a waiting message; it is not a terminal storage error.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(
+    page.getByText(/Deletion is waiting for another open Gekkabijin window or connection to close/),
+  ).toBeVisible();
+  await expect(page.getByText(/Your Gekkabijin journal database has been deleted\./)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete all data' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 
+  // Closing the other connection lets the original pending request finish.
   await page.evaluate(() => {
     const win = window as unknown as { __heldConnection?: IDBDatabase };
     win.__heldConnection?.close();
     delete win.__heldConnection;
   });
-  await page.waitForTimeout(250);
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByText(/Your Gekkabijin journal database has been deleted\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete all data' })).toBeEnabled();
+
   await navTo(page, 'Today');
+  await expect(page.getByText('No activity yet')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('No activity yet')).toBeVisible();
+});
+
+test('failed database deletion is reported and the Try again action succeeds', async ({ page }) => {
+  await seedJournal(page, [{ date: daysAgo(1), journal: { notes: 'Record to clear.' } }]);
+  await navTo(page, 'Settings');
+
+  // Simulate a deletion request that fires an asynchronous error.
+  await page.evaluate(() => {
+    const proto = Object.getPrototypeOf(indexedDB) as IDBFactory;
+    const win = window as unknown as { __originalDeleteDatabase?: IDBFactory['deleteDatabase'] };
+    win.__originalDeleteDatabase = proto.deleteDatabase;
+    proto.deleteDatabase = function () {
+      const request = { onsuccess: null, onerror: null, onblocked: null } as unknown as IDBOpenDBRequest;
+      window.setTimeout(() => request.onerror?.(new Event('error')), 0);
+      return request;
+    };
+  });
+
+  await page.getByRole('button', { name: 'Delete all data' }).click();
+  await page.getByRole('button', { name: 'Delete everything permanently' }).click();
+  await expect(
+    page.getByText('The journal database could not be deleted. Your data may still exist in this browser. You can try again.'),
+  ).toBeVisible();
+  await expect(page.getByText(/Your Gekkabijin journal database has been deleted\./)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete all data' })).toBeDisabled();
+
+  await page.evaluate(() => {
+    const proto = Object.getPrototypeOf(indexedDB) as IDBFactory;
+    const win = window as unknown as { __originalDeleteDatabase?: IDBFactory['deleteDatabase'] };
+    if (win.__originalDeleteDatabase) proto.deleteDatabase = win.__originalDeleteDatabase;
+    delete win.__originalDeleteDatabase;
+  });
+
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText(/Your Gekkabijin journal database has been deleted\./)).toBeVisible();
+  await navTo(page, 'Today');
+  await expect(page.getByText('No activity yet')).toBeVisible();
+  await page.reload();
   await expect(page.getByText('No activity yet')).toBeVisible();
 });
 
