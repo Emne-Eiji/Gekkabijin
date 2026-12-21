@@ -5,7 +5,9 @@ Archive directory   : docs/review-archives/WO-03C/
 Repository URL      : https://github.com/Emne-Eiji/Gekkabijin
 Original branch     : review-archive/wo-03c
 Original commit     : f5ee6abac60fcab14c606c197d9460e6c517ad16 (unchanged)
-Follow-up branch    : review-archive/wo-03c-f (this correction)
+First follow-up     : review-archive/wo-03c-f (1e5281180462796845fe678fe3b39de71d88cdc1; kept unchanged)
+Current branch      : review-archive/wo-03c-g (this correction)
+Current date        : 2026-12-21
 Follow-up date      : 2026-12-20
 Original date       : 2026-12-20T19:17:15Z
 Report copy source  : docs/reports/WO-03C-REMEDIATION-REPORT.md
@@ -35,10 +37,19 @@ copy are unchanged. .gitattributes disables end-of-line conversion in this
 directory so archive files are byte-identical on every platform.
 See CORRECTION-NOTE-WO-03C-F.md.
 
+WO-03C-G correction note
+------------------------
+Branch review-archive/wo-03c-g is based on 1e5281180462796845fe678fe3b39de71d88cdc1.
+README.md now fails with a nonzero exit code when the tracked tree does not
+match the final WO-03C commit, checks every Git command in both shells, and
+requires the clone, archive worktree and temporary files to stay inside the
+authorized Gekkabijin workspace under .tmp/. Earlier archive branches are
+unchanged. The patch and the report copy are unchanged.
+
 File inventory
 --------------
-README.md                        10476 bytes
-  SHA-256 4eba3a8f04b8fb5efb6fc7fb6b0cc4323c667bb730f573bf0992d0252291a5ce
+README.md                        15568 bytes
+  SHA-256 bc3ce2b9cddefc007de676fb24729e7f49f93043a47c063d1fb76a2f975255c2
   Purpose: archive guide, commit references, corrected clean-clone procedure
   (Windows PowerShell and Bash), inspection and validation record, known
   limitations.
@@ -60,7 +71,7 @@ CORRECTION-NOTE-WO-03C-F.md      2916 bytes
   validation result and the .gitattributes line-ending guard.
 
 SHA256SUMS                        435 bytes
-  SHA-256 6b0953ecf57e28e00d502e66cbe4c7aac45a6e1e38fcefc16757f70423013d85
+  SHA-256 0e48592bdd1f5d1a45a97e69ec7fb77bc3ad56c956cb0a8e9a8354b456853871
   Purpose: SHA-256 checksums of the archive files above except SHA256SUMS
   itself and this MANIFEST.txt (relative filenames).
 
@@ -106,3 +117,15 @@ WO-03C-F follow-up validation:
    - no file from docs/review-archives existed in the baseline worktree;
    - sha256sum -c SHA256SUMS passed in the archive worktree, including on a
      Windows checkout, because .gitattributes disables CRLF conversion.
+
+WO-03C-G follow-up validation (2026-12-21, authorized workspace):
+9. Positive test: the README procedure on review-archive/wo-03c-g was run in
+   a clean clone under .tmp/ inside the workspace, for both PowerShell and
+   Bash. Result: exit 0 in both shells; patch applied; tracked tree matched
+   ca82ead7049c9e29fd3db53466351305af68a2b3; checksums OK.
+10. Negative test: the same procedure was run in a disposable .tmp/ checkout
+    with the final tree comparison target replaced by the different baseline
+    commit 7c379aa644a7588570d3a412190d924f67e8720c. Result: exit 1 in both
+    shells with an explicit tree-mismatch error; no success message.
+   Details are in docs/reports/WO-03C-G-ARCHIVE-AND-REVIEW-PACKAGE-REPORT.md
+   on the progress branch.
