@@ -6,6 +6,9 @@ Repository URL      : https://github.com/Emne-Eiji/Gekkabijin
 Review branch       : review-archive/wo-03c-f-review
 Branch base         : 35ce38bcfe200e2b9898471d19e2397653907c96
                       (WO-03C-G README correction commit on review-archive/wo-03c-g)
+Package commits     : 65598c25d54a79bc23de88ff308ec49881d5d437 (initial package)
+                      plus this follow-up correction commit (tree object ID
+                      comparison; the commit object is not published)
 Generation date     : 2026-12-21
 Report copy source  : docs/reports/WO-03C-F-FOLLOWUP-REPORT.md at 6b4e2ccfd29c469157f0ecb9218706e5dfb50518
 Patch command       : git diff --binary --full-index BASE FINAL
@@ -17,11 +20,18 @@ origin/progress (unchanged)                : 7c379aa644a7588570d3a412190d924f67e
 Base (WO-03C final commit)                 : ca82ead7049c9e29fd3db53466351305af68a2b3
 WO-03C-F implementation commit             : 1441253b9ed7de0c9e4f6ddb39a3ab88f62303d5
 Final commit (WO-03C-F report commit)      : 6b4e2ccfd29c469157f0ecb9218706e5dfb50518
+Tree object ID of the final commit         : 401db0fa496b697eb8993b734cd17790f4c155f0
 
 Ancestry: 1441253b9ed7de0c9e4f6ddb39a3ab88f62303d5 has parent
 ca82ead7049c9e29fd3db53466351305af68a2b3; 6b4e2ccfd29c469157f0ecb9218706e5dfb50518
 has parent 1441253b9ed7de0c9e4f6ddb39a3ab88f62303d5. Both commits are on
 the local progress branch; progress was not pushed.
+
+The final commit object 6b4e2ccfd29c469157f0ecb9218706e5dfb50518 is not
+published, so a clean clone from GitHub does not contain it. The README
+procedure therefore compares the tree object ID produced by git write-tree
+from the staged files with 401db0fa496b697eb8993b734cd17790f4c155f0, the
+tree object ID of the exact final commit.
 
 Patch scope (4 files)
 ---------------------
@@ -34,8 +44,8 @@ The patch does not include the earlier WO-03C implementation.
 
 File inventory
 --------------
-README.md                        15666 bytes
-  SHA-256 39be8d0273fb279510efc045a6d45e3f090394313bf42d5af08b4407e5c4384e
+README.md                        17497 bytes
+  SHA-256 7e1f668b283afa88882dffa37ba05849ef36be0fe345f83f69eac8b56c22ea66
   Purpose: package guide, exact review range, scope, clean-clone procedure
   (Windows PowerShell and Bash), validation record, limitations.
 
@@ -50,7 +60,7 @@ WO-03C-F-FOLLOWUP-REPORT.md      19545 bytes
   6b4e2ccfd29c469157f0ecb9218706e5dfb50518.
 
 SHA256SUMS                        342 bytes
-  SHA-256 535df4cff6601bd8e5da4f3b3a07a773267f30e9d5408935316eb7e34bdb4c52
+  SHA-256 17c47608fa5fc5f22c8613728bd510df2b7655fa5c2bc6fee809c71d6b9ee8f1
   Purpose: SHA-256 checksums of the archive files above except SHA256SUMS
   itself and this MANIFEST.txt (relative filenames).
 
@@ -74,18 +84,29 @@ Validation record (2026-12-21, authorized workspace)
        ca82ead7049c9e29fd3db53466351305af68a2b3
        6b4e2ccfd29c469157f0ecb9218706e5dfb50518
    Result: 4 changed files; full output stored in WO-03C-F-FULL-DIFF.patch.
-3. Positive test: the README procedure on review-archive/wo-03c-f-review was
-   run in a clean clone inside .tmp/ under the authorized workspace for both
-   PowerShell and Bash (after publication, from the GitHub URL).
-   Result: exit 0 in both shells; patch applied to ca82ead...; tracked tree
-   matched 6b4e2cc...; sha256sum -c SHA256SUMS passed; no archive file
-   existed in the base checkout before applying the patch.
-4. Negative test: the same procedure was run in a disposable .tmp/ clone
-   with the final comparison target changed to the different commit
-   7c379aa644a7588570d3a412190d924f67e8720c (origin/progress).
+3. First clean-clone test finding: the initial package commit 65598c2
+   compared the staged tree directly with commit 6b4e2cc... and failed in a
+   clean GitHub clone with exit 128 ("no such commit"), because 6b4e2cc...
+   is on the local progress branch and is not published. Shell exit codes
+   were 1 (PowerShell throw) and 1 (Bash), each with git reporting exit 128.
+   This follow-up commit replaces that comparison with a tree object ID
+   comparison that works in a clean public clone.
+4. Positive test after the correction: the README procedure on
+   review-archive/wo-03c-f-review was run in a clean clone from the GitHub
+   URL inside .tmp/ under the authorized workspace for both PowerShell and
+   Bash.
+   Result: exit 0 in both shells; patch applied to ca82ead...; git write-tree
+   returned 401db0fa496b697eb8993b734cd17790f4c155f0 (tree of 6b4e2cc...);
+   sha256sum -c SHA256SUMS passed; no archive file existed in the base
+   checkout before applying the patch.
+5. Negative test after the correction: the same procedure was run in a
+   disposable .tmp/ clone with the expected tree object ID changed to the
+   tree object ID of the different base commit
+   7c379aa644a7588570d3a412190d924f67e8720c
+   (247e7d044b7a82c32e0675cd5f059111254bb84d).
    Result: exit 1 in both shells with an explicit tree-mismatch error; no
    success message printed.
-5. Scope check: git apply --stat and the patch headers list only the four
+6. Scope check: git apply --stat and the patch headers list only the four
    intended source, test and report files; no unrelated file.
 
 Full details are in

@@ -20,9 +20,11 @@ acceptance authority. Nothing in this archive merges `progress` into `main`.
   `35ce38bcfe200e2b9898471d19e2397653907c96` on `review-archive/wo-03c-g`
   (which corrects the WO-03C archive README; see
   `docs/review-archives/WO-03C/README.md` on the same branch)
-- The package is committed on the review archive branch as one commit on top
-  of that base. It is retrievable from the review archive branch alone and
-  does not depend on `progress`.
+- The package is committed on the review archive branch on top of that base
+  (initial package commit `65598c25d54a79bc23de88ff308ec49881d5d437`, plus a
+  follow-up correction commit for the tree comparison described below). It
+  is retrievable from the review archive branch alone and does not depend on
+  `progress`.
 
 Earlier archive branches are kept unchanged and still carry their original
 text: `review-archive/wo-03c` (original archive) and
@@ -46,6 +48,17 @@ Ancestry was verified in the source repository:
 - `6b4e2ccfd29c469157f0ecb9218706e5dfb50518` has parent
   `1441253b9ed7de0c9e4f6ddb39a3ab88f62303d5`.
 - Both commits are ancestors of the local `progress` branch head.
+
+**Final tree object ID:** the WO-03C-F commits are on the local `progress`
+branch and are not published. A clean clone from GitHub therefore does not
+contain the commit object `6b4e2ccfd29c469157f0ecb9218706e5dfb50518`. To verify
+the resulting tracked tree without publishing `progress`, the procedure below
+compares the tree object ID produced by `git write-tree` from the staged files
+with the tree object ID of the exact final commit
+`6b4e2ccfd29c469157f0ecb9218706e5dfb50518`:
+`401db0fa496b697eb8993b734cd17790f4c155f0`. That tree object ID is the exact
+tracked-tree hash recorded by Git for the final commit. Any different tracked
+tree produces a different tree object ID and the procedure exits nonzero.
 
 ## Scope covered by the patch
 
@@ -132,16 +145,20 @@ git apply $patch
 if ($LASTEXITCODE -ne 0) { throw "git apply failed (exit $LASTEXITCODE)" }
 Write-Host "Patch applied to base ca82ead7049c9e29fd3db53466351305af68a2b3."
 
-# 5. Compare the resulting tracked tree with the final WO-03C-F commit.
-#    Patch application alone is NOT success: a mismatch throws and exits
-#    nonzero. The success message prints only when the trees match.
+# 5. Compare the resulting tracked tree with the tree of the final WO-03C-F
+#    commit (the commit object itself is not published; its tree object ID
+#    is 401db0fa496b697eb8993b734cd17790f4c155f0). Patch application alone
+#    is NOT success: a mismatch throws and exits nonzero. The success
+#    message prints only when the tree object IDs match.
 git add -A
 if ($LASTEXITCODE -ne 0) { throw "git add -A failed (exit $LASTEXITCODE)" }
-git diff --cached --quiet 6b4e2ccfd29c469157f0ecb9218706e5dfb50518
-if ($LASTEXITCODE -ne 0) {
-  throw "Tracked tree does NOT match 6b4e2ccfd29c469157f0ecb9218706e5dfb50518 (git diff --cached --quiet exit code $LASTEXITCODE)"
+$tree = (git write-tree).Trim()
+if ($LASTEXITCODE -ne 0) { throw "git write-tree failed (exit $LASTEXITCODE)" }
+$expectedTree = "401db0fa496b697eb8993b734cd17790f4c155f0"
+if ($tree -ne $expectedTree) {
+  throw "Tracked tree $tree does NOT match the tree of 6b4e2ccfd29c469157f0ecb9218706e5dfb50518 ($expectedTree)"
 }
-Write-Host "SUCCESS: tracked tree matches 6b4e2ccfd29c469157f0ecb9218706e5dfb50518."
+Write-Host "SUCCESS: tracked tree $tree matches the tree of 6b4e2ccfd29c469157f0ecb9218706e5dfb50518."
 
 # 6. Verify the archive checksums in the archive worktree (optional but
 #    fatal on any mismatch).
@@ -202,16 +219,19 @@ if ! git apply "$patch"; then
 fi
 echo "Patch applied to base ca82ead7049c9e29fd3db53466351305af68a2b3."
 
-# 5. Compare the resulting tracked tree with the final WO-03C-F commit.
-#    Patch application alone is NOT success: a mismatch exits nonzero. The
-#    success message prints only when the trees match.
+# 5. Compare the resulting tracked tree with the tree of the final WO-03C-F
+#    commit (the commit object itself is not published; its tree object ID
+#    is 401db0fa496b697eb8993b734cd17790f4c155f0). Patch application alone
+#    is NOT success: a mismatch exits nonzero. The success message prints
+#    only when the tree object IDs match.
 git add -A
-if git diff --cached --quiet 6b4e2ccfd29c469157f0ecb9218706e5dfb50518; then
-  echo "SUCCESS: tracked tree matches 6b4e2ccfd29c469157f0ecb9218706e5dfb50518."
-else
-  echo "FAIL: tracked tree does NOT match 6b4e2ccfd29c469157f0ecb9218706e5dfb50518 (git diff --cached --quiet exit code $?)." >&2
+tree="$(git write-tree)"
+expected_tree="401db0fa496b697eb8993b734cd17790f4c155f0"
+if [ "$tree" != "$expected_tree" ]; then
+  echo "FAIL: tracked tree $tree does NOT match the tree of 6b4e2ccfd29c469157f0ecb9218706e5dfb50518 ($expected_tree)." >&2
   exit 1
 fi
+echo "SUCCESS: tracked tree $tree matches the tree of 6b4e2ccfd29c469157f0ecb9218706e5dfb50518."
 
 # 6. Verify the archive checksums in the archive worktree (optional).
 (cd ../wo03c-f-archive/docs/review-archives/WO-03C-F && sha256sum -c SHA256SUMS)
@@ -227,11 +247,13 @@ The steps are separate on purpose:
 4. **Verify and apply the patch** with `git apply --check` and `git apply`.
    A failure at either command exits nonzero. Successful patch application is
    reported separately and is not success by itself.
-5. **Verify the final tree** against
-   `6b4e2ccfd29c469157f0ecb9218706e5dfb50518`. The success message prints and
-   the exit code is zero only when the tracked trees match. Any mismatch
-   throws (PowerShell) or exits 1 (Bash), including when the comparison
-   command itself fails.
+5. **Verify the final tree** against the tree object ID of
+   `6b4e2ccfd29c469157f0ecb9218706e5dfb50518`,
+   `401db0fa496b697eb8993b734cd17790f4c155f0`, by using `git write-tree` on
+   the staged files (the final commit object itself is not published on
+   `progress`). The success message prints and the exit code is zero only
+   when the tree object IDs match. Any mismatch throws (PowerShell) or exits
+   1 (Bash), including when `git write-tree` itself fails.
 6. **Verify the archive checksums** in the archive worktree (optional).
 
 ## Inspect the patch before applying it
@@ -244,7 +266,8 @@ git apply --summary "$patch"
 less "$patch"
 ```
 
-Or inspect the commit range directly in a clone (no archive file needed):
+Or inspect the patch content directly (no archive file needed); this shows
+the complete change set as a diff, not the commit objects:
 
 ```bash
 git diff --binary --full-index ca82ead7049c9e29fd3db53466351305af68a2b3 6b4e2ccfd29c469157f0ecb9218706e5dfb50518
@@ -257,15 +280,18 @@ checksums, patch identity and clean-clone procedure were validated against
 the published branch; exact commands, shell exit codes and file hashes are
 recorded in `MANIFEST.txt` in this directory and in
 `docs/reports/WO-03C-G-ARCHIVE-AND-REVIEW-PACKAGE-REPORT.md` on the `progress`
-branch.
+branch. The first clean-clone run found that comparing directly with commit
+`6b4e2cc…` fails with exit 128 because that commit object is not published;
+the procedure now compares the tree object ID, which works in a clean public
+clone.
 
 | Check | Outcome |
 |---|---|
 | Report copy byte identity with `6b4e2cc…` | Identical |
 | Patch range and content (`git diff --binary --full-index ca82ead… 6b4e2cc…`) | 4 changed files (3 added, 1 modified); full output in `WO-03C-F-FULL-DIFF.patch` |
 | Patch applies to base in a clean clone | `git apply --check` passed; `git apply` succeeded |
-| Resulting tracked tree equals `6b4e2cc…` | Identical (`git diff --cached --quiet` exit 0) |
-| Negative test (comparison against a different commit) | Both shells exited nonzero with an explicit tree-mismatch error |
+| Resulting tracked tree equals the tree of `6b4e2cc…` | `git write-tree` returns `401db0fa496b697eb8993b734cd17790f4c155f0`, the tree object ID of `6b4e2cc…` |
+| Negative test (comparison against a different tree object ID) | Both shells exited nonzero with an explicit tree-mismatch error |
 | SHA-256 checksums on the checked-out archive files | All files OK |
 | Archive independent of `progress` | Clone has no `progress` commits; patch retrieved from `review-archive/wo-03c-f-review` and applied to `ca82ead…` |
 | Scope | Only the four intended source, test and report changes; no unrelated files |
