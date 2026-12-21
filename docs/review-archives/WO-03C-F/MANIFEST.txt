@@ -1,0 +1,93 @@
+Gekkabijin — WO-03C-F Independent Review Archive — Manifest
+===========================================================
+
+Archive directory   : docs/review-archives/WO-03C-F/
+Repository URL      : https://github.com/Emne-Eiji/Gekkabijin
+Review branch       : review-archive/wo-03c-f-review
+Branch base         : 35ce38bcfe200e2b9898471d19e2397653907c96
+                      (WO-03C-G README correction commit on review-archive/wo-03c-g)
+Generation date     : 2026-12-21
+Report copy source  : docs/reports/WO-03C-F-FOLLOWUP-REPORT.md at 6b4e2ccfd29c469157f0ecb9218706e5dfb50518
+Patch command       : git diff --binary --full-index BASE FINAL
+
+Commit references
+-----------------
+main (unchanged, not part of this archive) : f798030b98231e469da8209d4882f5f701f78a28
+origin/progress (unchanged)                : 7c379aa644a7588570d3a412190d924f67e8720c
+Base (WO-03C final commit)                 : ca82ead7049c9e29fd3db53466351305af68a2b3
+WO-03C-F implementation commit             : 1441253b9ed7de0c9e4f6ddb39a3ab88f62303d5
+Final commit (WO-03C-F report commit)      : 6b4e2ccfd29c469157f0ecb9218706e5dfb50518
+
+Ancestry: 1441253b9ed7de0c9e4f6ddb39a3ab88f62303d5 has parent
+ca82ead7049c9e29fd3db53466351305af68a2b3; 6b4e2ccfd29c469157f0ecb9218706e5dfb50518
+has parent 1441253b9ed7de0c9e4f6ddb39a3ab88f62303d5. Both commits are on
+the local progress branch; progress was not pushed.
+
+Patch scope (4 files)
+---------------------
+A  docs/reports/WO-03C-F-FOLLOWUP-REPORT.md
+M  src/app/AppState.tsx
+A  src/app/initialLoad.ts
+A  tests/unit/initialLoad.test.ts
+
+The patch does not include the earlier WO-03C implementation.
+
+File inventory
+--------------
+README.md                        15666 bytes
+  SHA-256 39be8d0273fb279510efc045a6d45e3f090394313bf42d5af08b4407e5c4384e
+  Purpose: package guide, exact review range, scope, clean-clone procedure
+  (Windows PowerShell and Bash), validation record, limitations.
+
+WO-03C-F-FULL-DIFF.patch         29335 bytes
+  SHA-256 560a219220c85fc1b1dbecd1f1e30e1637a0d4883486da33def78aeea258a820
+  Purpose: complete Git patch (git diff --binary --full-index) from ca82ead...
+  to 6b4e2cc...; 4 files; not truncated.
+
+WO-03C-F-FOLLOWUP-REPORT.md      19545 bytes
+  SHA-256 10806f9f6672f917d4bc3bdbca18d6349135273bed4d32d1197585dc7805b172
+  Purpose: byte-identical copy of docs/reports/WO-03C-F-FOLLOWUP-REPORT.md at
+  6b4e2ccfd29c469157f0ecb9218706e5dfb50518.
+
+SHA256SUMS                        342 bytes
+  SHA-256 535df4cff6601bd8e5da4f3b3a07a773267f30e9d5408935316eb7e34bdb4c52
+  Purpose: SHA-256 checksums of the archive files above except SHA256SUMS
+  itself and this MANIFEST.txt (relative filenames).
+
+MANIFEST.txt
+  SHA-256: not listed (a file cannot contain its own checksum).
+  Purpose: this inventory.
+
+.gitattributes                    156 bytes
+  SHA-256 68479ccf1b824c42de7261e1f4bb1fa33bceb51f70631cbcdf43efd65fd3788a
+  Purpose: "* -text" disables end-of-line conversion in this directory so
+  checked-out files are byte-identical on every platform and SHA256SUMS
+  matches.
+
+Validation record (2026-12-21, authorized workspace)
+----------------------------------------------------
+1. Report copy identity:
+   git show 6b4e2ccfd29c469157f0ecb9218706e5dfb50518:docs/reports/WO-03C-F-FOLLOWUP-REPORT.md
+     | cmp - WO-03C-F-FOLLOWUP-REPORT.md
+   Result: identical (exit 0).
+2. Patch range: git diff --binary --full-index
+       ca82ead7049c9e29fd3db53466351305af68a2b3
+       6b4e2ccfd29c469157f0ecb9218706e5dfb50518
+   Result: 4 changed files; full output stored in WO-03C-F-FULL-DIFF.patch.
+3. Positive test: the README procedure on review-archive/wo-03c-f-review was
+   run in a clean clone inside .tmp/ under the authorized workspace for both
+   PowerShell and Bash (after publication, from the GitHub URL).
+   Result: exit 0 in both shells; patch applied to ca82ead...; tracked tree
+   matched 6b4e2cc...; sha256sum -c SHA256SUMS passed; no archive file
+   existed in the base checkout before applying the patch.
+4. Negative test: the same procedure was run in a disposable .tmp/ clone
+   with the final comparison target changed to the different commit
+   7c379aa644a7588570d3a412190d924f67e8720c (origin/progress).
+   Result: exit 1 in both shells with an explicit tree-mismatch error; no
+   success message printed.
+5. Scope check: git apply --stat and the patch headers list only the four
+   intended source, test and report files; no unrelated file.
+
+Full details are in
+docs/reports/WO-03C-G-ARCHIVE-AND-REVIEW-PACKAGE-REPORT.md on the progress
+branch (local only; not pushed).
