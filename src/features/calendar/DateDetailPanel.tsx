@@ -66,13 +66,13 @@ export function DateDetailPanel() {
           {(record.menstrualStart || record.menstrualStartApprox) && (
             <div>
               <dt>Period start</dt>
-              <dd>{record.menstrualStartApprox ? 'Approximate date (not used in calculations)' : 'Exact date'}</dd>
+              <dd>{record.menstrualStartApprox ? 'Approximate date — recorded, not used in calculations until corrected to an exact date' : 'Exact date'}</dd>
             </div>
           )}
           {(record.menstrualEnd || record.menstrualEndApprox) && (
             <div>
               <dt>Period end</dt>
-              <dd>{record.menstrualEndApprox ? 'Approximate date (not used in calculations)' : 'Exact date'}</dd>
+              <dd>{record.menstrualEndApprox ? 'Approximate date — recorded, not used in calculations until corrected to an exact date' : 'Exact date'}</dd>
             </div>
           )}
           {record.journal?.pain !== undefined && (
@@ -91,9 +91,6 @@ export function DateDetailPanel() {
             </div>
           )}
           {record.journal?.notes && <div><dt>Notes</dt><dd>{record.journal.notes}</dd></div>}
-          {record.journal?.medicationContext && (
-            <div><dt>Medication or contraception context</dt><dd>{record.journal.medicationContext}</dd></div>
-          )}
         </dl>
       ) : (
         <EmptyState

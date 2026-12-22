@@ -2,9 +2,9 @@
  * Gekkabijin — derived calendar day states (Stage D, WO-03).
  *
  * One primary marker per day, derived from the records and the cycle view.
- * Requirement: D-17 (`docs/VISUAL-STATES.md`). The shape and short label
- * wording is provisional until the owner approves O-06; every state carries
- * an accessible text label and a legend entry, and colour is never the only
+ * Requirement: D-17 (`docs/VISUAL-STATES.md`). The marker treatment is the
+ * owner-accepted O-06 work (accepted 2026-12-22); every state carries an
+ * accessible text label and a legend entry, and colour is never the only
  * distinction.
  */
 
@@ -29,7 +29,7 @@ export interface MarkerInfo {
   readonly legend: string;
 }
 
-/** Provisional marker treatment (O-06 is still open). */
+/** Accepted marker treatment (O-06 accepted by the owner, 2026-12-22). */
 export const MARKERS: Record<DayMarker, MarkerInfo> = {
   'completed-period': {
     label: 'Completed period day',
@@ -144,7 +144,6 @@ function hasJournalContent(record: DayRecord): boolean {
     journal.pain !== undefined ||
     (journal.symptoms?.length ?? 0) > 0 ||
     (journal.customSymptoms?.length ?? 0) > 0 ||
-    (journal.notes?.trim().length ?? 0) > 0 ||
-    (journal.medicationContext?.trim().length ?? 0) > 0
+    (journal.notes?.trim().length ?? 0) > 0
   );
 }

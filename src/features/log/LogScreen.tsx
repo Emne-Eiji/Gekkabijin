@@ -270,8 +270,8 @@ export function LogScreen() {
           )}
           {(draft.startApproximate || draft.endApproximate) && (
             <p className="field-hint">
-              Approximate dates are shown with a qualifier. They are never used in calculations, estimates or
-              durations.
+              An approximate date is recorded as an approximate observation and shown with a qualifier. It is not
+              used in calculations, estimates or durations until you correct it to an exact date.
             </p>
           )}
         </Card>
@@ -310,24 +310,6 @@ export function LogScreen() {
             placeholder="Anything you want to remember about this day…"
             onChange={(e) => patch({ notes: e.target.value })}
           />
-          <div className="log-field">
-            <label className="field-label" htmlFor="log-medication">
-              Medication or contraception context (optional)
-            </label>
-            <textarea
-              id="log-medication"
-              className="textarea"
-              rows={2}
-              maxLength={CONTENT_LIMITS.medicationContextMaxCharacters}
-              value={draft.medicationContext}
-              placeholder="Only if you want to note it, for example a current medication or contraception."
-              onChange={(e) => patch({ medicationContext: e.target.value })}
-            />
-            <p className="field-hint">
-              Optional free text, saved only on this device. It is never required, never analysed and never
-              used to infer a cause.
-            </p>
-          </div>
           <p className="field-hint">
             Records stay in this browser on this device. Browser storage is not encrypted.
           </p>

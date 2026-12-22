@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ARCHITECTURE.md
 **Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); implemented under WO-02 (Stage B, pure domain engine), WO-03 (Stages C–F functionality) and WO-03A (O-01 import apply implemented with merge default, honest deletion outcomes, permanent medical boundary and required disclosures, dialog accessibility; O-06 markers provisional) on `progress`
+**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); implemented under WO-02 (Stage B, pure domain engine), WO-03 (Stages C–F functionality) and WO-03A (O-01 import apply implemented with merge default, honest deletion outcomes, permanent medical boundary and required disclosures, dialog accessibility; O-06 marker artwork accepted 2026-12-22; D-18 revised 2026-12-22 with medication functionality removed; O-07 implemented and verified 2026-12-22) on `progress`
 **Precedence:** The work orders govern. Where earlier reports or proposals conflict with the approved decisions, the decisions (`docs/DECISIONS.md`) win.
 
 ---
@@ -41,8 +41,9 @@ from records and must not be described as medically reviewed or medically
 validated. The required general product disclosure and forecast disclosure are
 product requirements and appear at first use, beside forecasts on Today, in
 Calendar, on Insights and in Settings / About (`docs/MEDICAL-BOUNDARY.md`).
-Optional `medicationContext` is descriptive context only and is never analysed
-or used to infer a cause.
+There is no active medication functionality or medication field (D-18 revised,
+2026-12-22); a legacy `medicationContext` value in an old record is preserved
+read-only and is never displayed or used.
 
 Privacy architecture follows the product principles:
 
@@ -60,8 +61,9 @@ Follow-ups and reminders (WO-01B, D-16) follow the same architecture: reminder
 eligibility is a pure derivation over records and dismissal preferences
 (no backend, no cloud service, no transmission), the in-app presentation is the
 always-available channel, and browser notifications are an optional on-device
-enhancement. The optional medication-context journal field (D-18) is stored like
-any other journal fact and never leaves the device (`docs/HEALTH-GUIDANCE.md`).
+enhancement. No medication field exists in the active model; a legacy stored
+`medicationContext` value never leaves the device and is never displayed
+(`docs/HEALTH-GUIDANCE.md`).
 
 ## 3. Verified baseline state
 

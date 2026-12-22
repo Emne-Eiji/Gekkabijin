@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseLocalDate } from '../../src/domain/localDate';
 import { applyEndConfirmation, applyRecoveredStart, applyStartConfirmation } from '../../src/domain/answers';
-import { deriveReminders, medicationQuestionEligibility } from '../../src/domain/reminders';
+import { deriveReminders } from '../../src/domain/reminders';
 import {
   emptyInteractionState,
   markPresented,
@@ -359,27 +359,15 @@ describe('deriveReminders — the WO-01B catch-up windows (D-16)', () => {
   });
 });
 
-describe('medicationQuestionEligibility (HEALTH-GUIDANCE §2, D-18)', () => {
-  it('applies to single-day and incomplete observations (states A/B)', () => {
+describe('no medication question exists (D-18 revised 2026-12-22)', () => {
+  it('deriveReminders never produces a medication prompt', () => {
     const records: readonly DayRecord[] = [
-      menstrual('2026-10-05'), // single day, no boundaries
+      menstrual('2026-10-05'),
       menstrual('2026-09-20'),
-      menstrual('2026-09-22', { menstrualEnd: true }), // end-only (B)
+      menstrual('2026-09-22', { menstrualEnd: true }),
     ];
-    expect(medicationQuestionEligibility(records)).toEqual([
-      'medication:2026-09-20:2026-09-20',
-      'medication:2026-09-22:2026-09-22',
-      'medication:2026-10-05:2026-10-05',
-    ]);
-  });
-
-  it('does not apply to multi-day open or completed periods (LC-03/LC-04)', () => {
-    const open = [
-      menstrual('2026-09-20', { menstrualStart: true }),
-      menstrual('2026-09-21'),
-      menstrual('2026-09-22'),
-    ];
-    expect(medicationQuestionEligibility(open)).toEqual([]);
-    expect(medicationQuestionEligibility(BASE)).toEqual([]);
+    for (const today of ['2026-09-23', '2026-09-29', '2026-10-12']) {
+      expect(deriveReminders(records, parseLocalDate(today)).some((reminder) => /medicat/i.test(reminder.key))).toBe(false);
+    }
   });
 });

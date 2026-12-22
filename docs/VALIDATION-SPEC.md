@@ -61,17 +61,18 @@ domain stage.
   `docs/DOMAIN-MODEL.md` §3.3–3.4). No validation rule may infer or repair a
   classification, and no rule may reject a record merely because a boundary
   assertion is pending.
-- The optional journal field `medicationContext` (D-18), where present, must be a
-  string of at most 300 characters (an engineering default, adjustable by the
-  owner without a specification change other than this rule). It is free text:
-  no value of it is invalid content, it is never parsed, classified or
-  interpreted, and it is never required to save a day. A non-string value or an
-  over-limit length is rejected with `CONTENT_LIMIT`/field-type errors like any
-  other journal content — never silently truncated, because truncation would
-  silently alter a user's health-context statement.
+- `medicationContext` is **not** an active journal field (D-18 revised by the
+  owner, 2026-12-22: no medication functionality). It is accepted only as a
+  legacy compatibility field for records already stored on a device or present
+  in older export files, so old data is never rejected or destroyed: where
+  present it must be a string of at most 300 characters, preserved unchanged,
+  never displayed, never editable and never used by any calculation. A
+  non-string value or an over-limit length is still rejected with
+  `CONTENT_LIMIT`/field-type errors — never silently truncated. No interface or
+  import path can create or edit it.
 - Content limits (engineering defaults, adjustable by the owner without a
   specification change other than this table): notes ≤ 2,000 characters;
-  `medicationContext` ≤ 300 characters; custom
+  custom
   symptom name ≤ 60 characters, 1–12 custom symptoms per day; symptom and mood
   selections from the known sets or the custom channel; a day's record total size
   ≤ 16 KB.
@@ -182,7 +183,7 @@ Observations, classifications and boundary assertions coexist by design:
   *conflicted*; the affected intervals and durations are excluded from statistics
   until the user corrects the records, and the app says so in plain language.
   (Engineering default: preserve first, compute only from consistent data.)
-- Reminder dismissals, ignored follow-ups, the optional medication question and
+- Reminder dismissals, ignored follow-ups and
   the boundary-confirmation answers ("it started earlier", "I don't remember",
   "it's continuing", "I'm not sure") never produce, alter or delete any of the
   above states: reminder and interaction state lives in the preference store, not
@@ -308,7 +309,7 @@ Every error is actionable: it names what to fix and how.
 - Date semantics and year boundaries: `docs/CALCULATION-SPEC.md` §2.
 - Record and store shapes, boundary precision: `docs/DOMAIN-MODEL.md` §3.7, §6.
 - Lifecycle states, end-only and open-period rules: `docs/DOMAIN-MODEL.md` §3.6, §5.1.
-- Medication-context field rules: `docs/HEALTH-GUIDANCE.md` §3.
+- Legacy `medicationContext` compatibility and the D-18 revision: `docs/HEALTH-GUIDANCE.md` §2.
 - Validated example record sets: `docs/LIFECYCLE-EXAMPLES.md` (LC-01…LC-20 and
   the WO-01C boundary-confirmation examples BC-01…BC-24).
 - Reminder-state privacy and preference-store rules: `docs/REMINDER-SPEC.md`.

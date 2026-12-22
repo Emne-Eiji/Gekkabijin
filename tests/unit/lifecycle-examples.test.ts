@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseLocalDate } from '../../src/domain/localDate';
 import { deriveCycleView } from '../../src/domain/cycle';
-import { deriveReminders, medicationQuestionEligibility } from '../../src/domain/reminders';
+import { deriveReminders } from '../../src/domain/reminders';
 import { emptyInteractionState } from '../../src/domain/questions';
 import type { DayRecord } from '../../src/domain/types';
 
@@ -63,7 +63,6 @@ describe('LC-01 — menstrual observation, no start or end (state A)', () => {
         question: 'continued-ended-or-single-day',
       },
     ]);
-    expect(medicationQuestionEligibility(records)).toEqual(['medication:2026-09-20:2026-09-23']);
   });
 });
 
@@ -115,7 +114,6 @@ describe('LC-03 — start known, end unknown (state C, open period)', () => {
     expect(deriveReminders(records, parseLocalDate('2026-09-27'))).toEqual([
       { type: 'open-period', key: 'open:2026-09-20', dueFrom: '2026-09-27', question: 'has-the-bleeding-ended' },
     ]);
-    expect(medicationQuestionEligibility(records)).toEqual([]);
   });
 });
 
@@ -137,7 +135,6 @@ describe('LC-04 — completed menstrual period (state D)', () => {
 
   it('generates no reminder', () => {
     expect(deriveReminders(records, parseLocalDate('2026-10-01'))).toEqual([]);
-    expect(medicationQuestionEligibility(records)).toEqual([]);
   });
 });
 
@@ -283,7 +280,7 @@ describe('LC-12 — an end-only observation without sufficient prior history', (
     expect(view.estimate.status).toBe('insufficient-history');
   });
 
-  it('receives the optional follow-up 2026-10-09 … 2026-10-12 and the medication question', () => {
+  it('receives the optional follow-up 2026-10-09 … 2026-10-12', () => {
     expect(deriveReminders(records, parseLocalDate('2026-10-09'))).toEqual([
       {
         type: 'end-only',
@@ -292,7 +289,6 @@ describe('LC-12 — an end-only observation without sufficient prior history', (
         question: 'when-did-it-begin',
       },
     ]);
-    expect(medicationQuestionEligibility(records)).toEqual(['medication:2026-10-05:2026-10-05']);
   });
 });
 

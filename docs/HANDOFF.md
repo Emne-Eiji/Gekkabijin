@@ -24,10 +24,12 @@ dialog accessibility, content-hash service-worker versioning, browser tests
 for updates and merge/replace flows, and fresh verification screenshots.**
 **WO-03C (2026-12-20) remediated the six Low findings of the independent WO-03
 audit (IR-01…IR-06) and hardened the deletion result contract (IR-OBS-07) on
-`progress`; owner review is pending. Calendar marker shapes and wording are
-provisional pending O-06; O-07 is open (non-blocking) with the strict rule
-retained; the D-18 medication wording review was not performed, and the
-unreviewed Insights signposting sentence was removed under WO-03C.** Nothing is
+`progress`. **WO-03C-F was accepted and closed by the owner on 2026-12-22.**
+**WO-04 (2026-12-22) closed the remaining owner items on `progress`:** D-18
+revised (explicitly non-medical identity; medication functionality removed;
+legacy values read-only), O-06 accepted and closed (existing markers reused and
+mechanically verified), O-07 approved, implemented and verified, and the GitHub
+repository description set and verified. Owner review is pending. Nothing is
 merged to `main`.
 
 This document is the contributor guide: how the project is run, how to work in
@@ -67,9 +69,10 @@ specifications and remain in force.
    (start-only open periods anchor cycle calculations; end-only and
    boundary-less observations never anchor; only completed periods enter
    duration statistics), the explicit completed-period pairing rule, the
-   reminder and follow-up lifecycle, visual-state differentiation, optional
-   medication-context guidance, twenty validated lifecycle examples, and the
-   checker extensions that assert all of them.
+   reminder and follow-up lifecycle, visual-state differentiation, 
+   medication-context guidance (withdrawn by the D-18 revision of 2026-12-22),
+   twenty validated lifecycle examples, and the checker extensions that assert
+   all of them.
 8. **WO-01C** specified boundary confirmation and precision:
    the four boundary knowledge states (exact, approximate, unknown,
    not-yet-confirmed) with approximate values never entering arithmetic
@@ -221,12 +224,12 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/CALCULATION-SPEC.md` | Date semantics, eligibility, statistics, estimate rules, worked examples A–P |
 | `docs/REMINDER-SPEC.md` | Boundary-confirmation questions, interaction-state model, reminder and follow-up lifecycle (timing, pacing, dismissal, notification independence; never writes records) |
 | `docs/VISUAL-STATES.md` | Calendar visual states for the five record kinds, question surfaces, approximate-boundary display, accessibility requirements, proposed marker direction (O-06) |
-| `docs/HEALTH-GUIDANCE.md` | Optional medication question, private medicationContext field, non-diagnostic guidance wording |
-| `docs/MEDICAL-BOUNDARY.md` | Permanent medical boundary (D-26), required general and forecast disclosures, medication-context rules, enforcement |
+| `docs/HEALTH-GUIDANCE.md` | D-18 revised (2026-12-22): medication functionality removed; legacy read-only compatibility; non-medical identity |
+| `docs/MEDICAL-BOUNDARY.md` | Permanent medical boundary (D-26, D-18 revised 2026-12-22), required general and forecast disclosures, removal of medication functionality, enforcement |
 | `docs/LIFECYCLE-EXAMPLES.md` | The twenty validated lifecycle examples (LC-01…LC-20) and the twenty-four boundary-confirmation examples (BC-01…BC-24) with record sets, interaction answers and reminder eligibility |
 | `docs/VALIDATION-SPEC.md` | Input boundaries, precision rules, duplicate rejection, import pipeline, conflict rules, error taxonomy |
 | `docs/TEST-PLAN.md` | Status convention, verified baseline results, full planned case matrix |
-| `docs/DECISIONS.md` | D-01…D-25 approved (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), D-26 approved (WO-03A, 2026-12-19), carried-forward approvals, open decisions (O-01 resolved; O-06, O-07 open) |
+| `docs/DECISIONS.md` | D-01…D-25 approved (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), D-26 approved (WO-03A, 2026-12-19), D-18 revised (2026-12-22), carried-forward approvals, open decisions (O-01, O-06 and O-07 resolved) |
 | `docs/ASSETS.md` | Asset inventory: artwork, icons, screenshots, fonts, licences |
 | `docs/STORAGE-AND-OFFLINE.md` | Implemented local storage, export/import format and status, service-worker and offline behaviour |
 | `docs/HANDOFF.md` | This guide |
@@ -275,12 +278,13 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
    changed.
 10. When you discover a small code change is needed to make a specification
     testable, document the reason and request approval before making it.
-11. Any user-facing health guidance wording must pass an appropriate
-    medical-language review before implementation or release (D-18,
-    `docs/HEALTH-GUIDANCE.md` §5). Medication or health context is never
-    required, never transmitted, and never presented as a cause.
+11. There is no medication functionality (D-18 revised 2026-12-22,
+    `docs/HEALTH-GUIDANCE.md` §1). Do not add medication fields, prompts or
+    guidance back; no replacement field captures medication information. A
+    legacy stored value is read-only and never displayed or used.
 12. Keep the permanent medical boundary (D-26, `docs/MEDICAL-BOUNDARY.md`):
-    Gekkabijin is a journal, not a medical tool. Never add medical advice,
+    Gekkabijin is a private personal journal, not a medical app or
+    medical-advisory service. Never add medical advice,
     diagnosis, treatment recommendations, clinical interpretation, health or
     risk assessments, fertility guarantees, pregnancy detection, reassurance,
     warnings or clinically validated claims. Never state or imply that the
@@ -309,11 +313,11 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
   and retry flows are covered by unit and e2e tests.
 - WO-03A closed the WO-03 dialog gaps: `Dialog` now renders in a portal,
   marks other body children inert, uses unique `useId` ids and restores focus.
-- Open owner items: **O-06** calendar marker artwork and wording (provisional
-  treatment in use; fresh WO-03A screenshots prepared for review), **O-07**
-  strict approximate-boundary rule retained (open, non-blocking), **D-18**
-  user-facing medication-context wording review was not performed and remains
-  an acceptance item.
+- Previously open owner items are closed (2026-12-22, WO-04): **O-06** marker
+  artwork and wording accepted (existing work reused, mechanically verified);
+  **O-07** approved decision implemented and verified (approximate dates are
+  retained and calculation-inert); **D-18** revised (explicitly non-medical
+  identity, medication functionality removed, legacy values read-only).
 - Not yet done: independent review of the WO-03A, WO-03A-B and complete
   `progress` diff (no independent reviewer was available); deployment;
   real-device and screen-reader testing; Firefox/WebKit verification. Fresh WO-03A
@@ -323,10 +327,9 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
 ## 8. Recommended next stage (requires a new work order)
 
 WO-03A, the WO-03A-B deletion lifecycle correction, the workspace boundary
-correction and WO-03C are delivered on `progress` and await the owner's review. O-01 is resolved and import apply is
-implemented. The owner is asked to: review the fresh WO-03A screenshots and
-approve or revise **O-06** marker artwork and wording; confirm **O-07**; and
-arrange the D-18 medical-language review of the medication-context wording. An
+correction, WO-03C, WO-03C-F and WO-04 are delivered on `progress` and await
+the owner's review. O-01, O-06 and O-07 are resolved and D-18 is revised. An
+independent review of the `progress` diff remains outstanding. An
 independent review of the WO-03A, WO-03A-B and complete
 `progress` diff, deployment (D-11 hosting direction), real-device and
 screen-reader accessibility testing and Firefox/WebKit verification are the

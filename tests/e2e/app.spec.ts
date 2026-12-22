@@ -185,6 +185,8 @@ test('daily log saves a persisted record, asks the start question and survives r
   await page.getByRole('button', { name: 'Medium', exact: true }).click();
   await page.getByRole('button', { name: 'Calm', exact: true }).click();
   await page.getByLabel('Personal notes').fill('First test note.');
+  // D-18 revised: no medication-context field or prompt exists in the interface.
+  await expect(page.locator('body')).not.toContainText(/medication|contraception/i);
   await page.getByRole('button', { name: 'Save record' }).click();
   await expect(page.getByText('Saved on this device.').first()).toBeVisible();
 
@@ -242,6 +244,8 @@ test('Today, Calendar, Insights and Settings show the required disclosures besid
   await navTo(page, 'Calendar');
   await expect(page.getByText(FORECAST_DISCLOSURE)).toBeVisible();
   await expect(page.getByText(/Missing days mean nothing was recorded/)).toBeVisible();
+  await expect(page.getByText(/provisional/i)).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(/medication|contraception/i);
 
   await navTo(page, 'Insights');
   await expect(page.getByRole('heading', { name: 'Next period forecast' })).toBeVisible();

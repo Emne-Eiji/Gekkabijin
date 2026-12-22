@@ -191,7 +191,7 @@ describe('validateDayRecord — journal content and limits', () => {
     if (!over.ok) expect(over.error.code).toBe('CONTENT_LIMIT');
   });
 
-  it('enforces the medicationContext limit at and over the boundary (300 characters; HG-02)', () => {
+  it('keeps legacy medicationContext validation for stored and imported records (300 characters; D-18 revised)', () => {
     expect(
       validateDayRecord({ ...base, journal: { medicationContext: 'x'.repeat(300) } }, { today: TODAY }).ok,
     ).toBe(true);

@@ -20,41 +20,64 @@ function sourceText(): string {
     .join('\n');
 }
 
-describe('permanent product boundary (WO-03A §2.1)', () => {
+function readSource(suffix: string): string {
+  return readFileSync(join(process.cwd(), 'src', suffix), 'utf8');
+}
+
+describe('permanent product boundary (WO-03A §2.1; D-18 revised 2026-12-22)', () => {
   it('keeps the required general disclosure meaning', () => {
-    expect(GENERAL_DISCLOSURE).toContain('personal journal, not a medical tool');
-    expect(GENERAL_DISCLOSURE).toContain('does not provide medical advice, diagnosis, treatment recommendations, health assessments, or clinical interpretation');
-    expect(GENERAL_DISCLOSURE).toContain('information that you choose to report');
-    expect(GENERAL_DISCLOSURE).toContain('does not determine what those records mean medically');
+    expect(GENERAL_DISCLOSURE).toContain('private personal journal, not a medical app or medical-advisory service');
+    expect(GENERAL_DISCLOSURE).toContain('records information you enter');
+    expect(GENERAL_DISCLOSURE).toContain('mathematical estimates based on your recorded history');
+    expect(GENERAL_DISCLOSURE).toContain('does not provide medical advice, diagnosis, treatment, or clinical interpretation');
   });
 
   it('keeps the required forecast disclosure meaning', () => {
-    expect(FORECAST_DISCLOSURE).toContain('mathematical forecasts calculated from your previously recorded history');
-    expect(FORECAST_DISCLOSURE).toContain('not medical advice, clinical predictions, guarantees, or medically validated results');
+    expect(FORECAST_DISCLOSURE).toContain('mathematical estimates based on your recorded history');
+    expect(FORECAST_DISCLOSURE).toContain(
+      'not medical advice, diagnosis, treatment, clinical predictions, guarantees, or medically validated results',
+    );
     expect(FORECAST_DISCLOSURE).toContain('Your actual cycle patterns may differ');
   });
 
   it('uses the disclosures in onboarding, Today, Calendar, Insights and Settings', () => {
     const files = sourceFiles(join(process.cwd(), 'src'));
-    const read = (suffix: string) => readFileSync(join(process.cwd(), 'src', suffix), 'utf8');
-    expect(read('components/layout/WelcomePanel.tsx')).toContain('GENERAL_DISCLOSURE');
-    expect(read('features/today/TodayScreen.tsx')).toContain('FORECAST_DISCLOSURE');
-    expect(read('features/calendar/CalendarScreen.tsx')).toContain('FORECAST_DISCLOSURE');
-    expect(read('features/calendar/DateDetailPanel.tsx')).toMatch(/mathematical forecast/);
-    expect(read('features/insights/InsightsScreen.tsx')).toContain('FORECAST_DISCLOSURE');
-    expect(read('features/insights/InsightsScreen.tsx')).toContain('GENERAL_DISCLOSURE');
-    expect(read('features/settings/SettingsScreen.tsx')).toContain('GENERAL_DISCLOSURE');
+    expect(readSource('components/layout/WelcomePanel.tsx')).toContain('GENERAL_DISCLOSURE');
+    expect(readSource('features/today/TodayScreen.tsx')).toContain('FORECAST_DISCLOSURE');
+    expect(readSource('features/calendar/CalendarScreen.tsx')).toContain('FORECAST_DISCLOSURE');
+    expect(readSource('features/calendar/DateDetailPanel.tsx')).toMatch(/mathematical forecast/);
+    expect(readSource('features/insights/InsightsScreen.tsx')).toContain('FORECAST_DISCLOSURE');
+    expect(readSource('features/insights/InsightsScreen.tsx')).toContain('GENERAL_DISCLOSURE');
+    expect(readSource('features/settings/SettingsScreen.tsx')).toContain('GENERAL_DISCLOSURE');
     expect(files.length).toBeGreaterThan(20);
   });
 
-  it('keeps the unreviewed Insights signposting sentence absent pending D-18 (WO-03C, IR-03)', () => {
-    const insights = readFileSync(join(process.cwd(), 'src', 'features', 'insights', 'InsightsScreen.tsx'), 'utf8');
+  it('keeps the unreviewed healthcare signposting sentence absent (WO-03C, IR-03)', () => {
+    const insights = readSource('features/insights/InsightsScreen.tsx');
     expect(insights).not.toContain(
       'For questions about your health, speak with a qualified healthcare professional.',
     );
-    // The approved general and forecast disclosures remain present.
     expect(insights).toContain('GENERAL_DISCLOSURE');
     expect(insights).toContain('FORECAST_DISCLOSURE');
+    expect(sourceText()).not.toMatch(/healthcare professional/i);
+  });
+
+  it('has no active medication UI, prompt or data model (D-18 revised 2026-12-22)', () => {
+    expect(readSource('features/log/LogScreen.tsx')).not.toMatch(/medicat/i);
+    expect(readSource('features/calendar/DateDetailPanel.tsx')).not.toMatch(/medicat/i);
+    expect(readSource('features/log/BoundaryQuestionCard.tsx')).not.toMatch(/medicat/i);
+    expect(readSource('data/recordDraft.ts')).not.toMatch(/medicat/i);
+    expect(readSource('data/types.ts')).not.toMatch(/medicat/i);
+    expect(readSource('data/selectors.ts')).not.toMatch(/medicat/i);
+    expect(readSource('data/calendarStates.ts')).not.toMatch(/medicat/i);
+    expect(readSource('domain/types.ts')).not.toMatch(/readonly medicationContext/);
+    expect(readSource('domain/reminders.ts')).not.toContain('medicationQuestionEligibility');
+  });
+
+  it('still accepts a legacy medicationContext value for import compatibility only', () => {
+    const validation = readSource('domain/validation.ts');
+    expect(validation).toContain('LEGACY_JOURNAL_FIELDS');
+    expect(validation).toContain('medicationContext');
   });
 
   it('does not contain affirmative medical-advice or diagnostic copy', () => {
@@ -75,7 +98,10 @@ describe('permanent product boundary (WO-03A §2.1)', () => {
       /\bmedication caused\b/i,
     ];
     for (const pattern of prohibited) {
-      expect(text, `prohibited wording ${String(pattern)}`).not.toMatch(pattern);
+      // Disclosures are negative statements ("not medically validated");
+      // they are excluded from the affirmative-copy scan.
+      const withoutDisclosures = text.replace(/They are not medical advice[^']*/g, '');
+      expect(withoutDisclosures, `prohibited wording ${String(pattern)}`).not.toMatch(pattern);
     }
   });
 });

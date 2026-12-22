@@ -7,12 +7,16 @@
 
 > **The Beauty Under the Moon — a private cycle journal**
 
-Gekkabijin is a private, local-first journal for recording menstrual-cycle
-observations: bleeding, flow, symptoms, mood and notes, recorded day by day
-and summarised only from what you explicitly wrote down. It is being built
-for anyone who menstruates or journals about bleeding and wants a calm,
-private record of their own observations — without assuming regular cycles,
-a particular age group, or any medical interpretation.
+**Gekkabijin — A private, local-first cycle journal for recording, organizing, and understanding your own cycle history through transparent mathematical estimates. No accounts, cloud sync, tracking, or medical advice.**
+
+Gekkabijin is a private, local-first personal cycle journal. It records and
+organizes information you enter — bleeding, flow, symptoms, mood and notes,
+recorded day by day — and provides mathematical estimates based on your
+recorded history. It is explicitly **not a medical app and not a
+medical-advisory service**. It is built for anyone who menstruates or
+journals about bleeding and wants a calm, private record of their own
+observations — without assuming regular cycles, a particular age group, or
+any medical interpretation.
 
 ## Why Gekkabijin exists
 
@@ -61,22 +65,27 @@ confidence than the data deserves. Gekkabijin takes the opposite position:
 
 ## What Gekkabijin is — and is not
 
-Gekkabijin is a journal and reflection tool, **not a medical tool**. It
-records, organizes and displays information that you choose to report; it
-does not determine what those records mean medically. This is a permanent
-product boundary (`docs/MEDICAL-BOUNDARY.md`, D-26), not a temporary
-disclaimer.
+Gekkabijin is a private personal journal, **not a medical app or
+medical-advisory service**. It records and organizes information you enter and
+provides mathematical estimates based on your recorded history; it does not
+provide medical advice, diagnosis, treatment or clinical interpretation, and it
+never presents estimates as clinically validated or medically meaningful. This
+is a permanent product boundary (`docs/MEDICAL-BOUNDARY.md`, D-26; D-18 revised
+by the owner on 2026-12-22).
 
-> Gekkabijin is a personal journal, not a medical tool. It does not provide
-> medical advice, diagnosis, treatment recommendations, health assessments, or
-> clinical interpretation. It records, organizes, and displays information
-> that you choose to report. It does not determine what those records mean
-> medically.
+> Gekkabijin is a private personal journal, not a medical app or
+> medical-advisory service. It records information you enter and provides
+> mathematical estimates based on your recorded history. It does not provide
+> medical advice, diagnosis, treatment, or clinical interpretation.
 
-> Cycle estimates are mathematical forecasts calculated from your previously
-> recorded history. They are not medical advice, clinical predictions,
+> Cycle estimates are mathematical estimates based on your recorded history.
+> They are not medical advice, diagnosis, treatment, clinical predictions,
 > guarantees, or medically validated results. Your actual cycle patterns may
 > differ.
+
+There is no medication functionality: no medication notes, context fields or
+prompts exist in the interface, and no health guidance or
+healthcare-professional signposting is shown.
 
 The first disclosure is shown at first use and in Settings / About; both are
 shown beside forecasts on Today, Calendar and Insights.
@@ -95,7 +104,7 @@ The interface is organised into five sections:
 |---|---|
 | <img src="docs/screenshots/wo03a-today-desktop-1440.png" width="430" alt="Today screen: cycle-day ring, next-period forecast card labelled estimate only with its forecast disclosure, today's journal and recent activity"> | **Today** — your day at a glance: the cycle-day ring, the next-period estimate window with the forecast disclosure, today's journal and recent activity |
 | <img src="docs/screenshots/wo03a-calendar-desktop-1440.png" width="430" alt="Calendar screen: month grid with completed, open, incomplete, unclassified and non-menstrual markers, a dashed estimate, journal-entry markers, the legend with disclosure and a selected-date panel"> | **Calendar** — a month view that distinguishes recorded days, estimated days and journal entries, with a legend, forecast disclosure and per-date details |
-| <img src="docs/screenshots/wo03a-log-desktop-1440.png" width="430" alt="Log screen: bleeding classification and flow, exact period boundaries, mood and energy, physical symptoms, personal notes and optional medication-context field"> | **Log** — the daily entry surface: bleeding and flow, optional exact or approximate boundaries, symptoms, mood and energy, personal notes and optional context |
+| <img src="docs/screenshots/wo03a-log-desktop-1440.png" width="430" alt="Log screen: bleeding classification and flow, exact period boundaries, mood and energy, physical symptoms and personal notes"> | **Log** — the daily entry surface: bleeding and flow, optional exact or approximate boundaries, symptoms, mood and energy and personal notes |
 | <img src="docs/screenshots/wo03a-insights-desktop-1440.png" width="430" alt="Insights screen: next-period forecast card with forecast disclosure, recorded interval and duration summaries, historical comparison chart, symptom patterns and a how-to-read-this card with the general disclosure"> | **Insights** — descriptive summaries and charts of your recorded history, with a forecast card and an explicit note that this is not a medical tool |
 | <img src="docs/screenshots/wo03a-settings-desktop-1440.png" width="430" alt="Settings screen: cycle preferences, appearance, privacy panel, import and export controls, honest full deletion warning and an about card with the general disclosure"> | **Settings** — cycle preferences, appearance (light and dark themes), privacy information, merge/replace import, export, full deletion and the About disclosure |
 
@@ -115,8 +124,8 @@ The interface is organised into five sections:
 
 | State | Content |
 |---|---|
-| **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store (schema v2): records, boundary questions, reminders, estimates, validated **merge-by-default import** with conflict choices and explicit replacement confirmation, atomic apply, export, a tracked full-deletion lifecycle (deleting, waiting for an open connection, deleted, failed with retry), provisional calendar markers, and an app-shell service worker for offline use with a waiting-update banner |
-| **Decisions in force** | O-01 is resolved: merge is the default import mode; replacement is an explicit destructive action with confirmation. **O-06** calendar marker artwork and wording remain provisional (fresh WO-03A screenshots are provided for owner review). **O-07** strict rule is retained: approximate boundaries never influence calculations (open, non-blocking). **D-18** medication context is descriptive only; the user-facing wording review was **not performed** and remains an acceptance item — no medical-review claim is made. The permanent medical boundary is recorded as D-26 (`docs/MEDICAL-BOUNDARY.md`) |
+| **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store (schema v2): records, boundary questions, reminders, estimates, validated **merge-by-default import** with conflict choices and explicit replacement confirmation, atomic apply, export, a tracked full-deletion lifecycle (deleting, waiting for an open connection, deleted, failed with retry), the owner-accepted calendar markers, and an app-shell service worker for offline use with a waiting-update banner |
+| **Decisions in force** | O-01 is resolved: merge is the default import mode; replacement is an explicit destructive action with confirmation. **O-06** is resolved (2026-12-22): the owner accepts the existing calendar marker artwork and wording; mechanical verification passed. **O-07** is resolved (2026-12-22): exact dates remain eligible, approximate dates are retained as approximate and never anchor intervals, cycle day, forecasts or durations until explicitly corrected to an exact date. **D-18** is revised (2026-12-22): Gekkabijin is explicitly non-medical and has no medication functionality; a legacy stored value is read-only. **D-26** records the permanent medical boundary (`docs/MEDICAL-BOUNDARY.md`) |
 | **Verified** | Typecheck, unit tests (domain, storage, transfer, calendar states, content boundary), production build, Playwright e2e on desktop and mobile Chromium (import merge/conflict/idempotence/override/replace, rejected records blocking apply, blocked deletion waiting and automatic recovery, failure retry, service-worker update flow, offline reload, disclosures, accessibility smoke checks, no external requests, 320 px overflow), and both specification checkers |
 | **Not done** | Independent review of the WO-03A / WO-03A-B / `progress` diff, deployment, real-device and screen-reader testing, and Firefox/WebKit verification |
 
@@ -251,8 +260,9 @@ entry points:
 - [`docs/CALCULATION-SPEC.md`](docs/CALCULATION-SPEC.md) — date semantics,
   statistics and estimate rules with worked examples
 - [`docs/MEDICAL-BOUNDARY.md`](docs/MEDICAL-BOUNDARY.md) — the permanent
-  medical boundary, required general and forecast disclosures, and medication
-  context rules (D-26)
+  medical boundary and explicitly non-medical identity, required general and
+  forecast disclosures, and the removal of medication functionality (D-26,
+  D-18 revised 2026-12-22)
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — the decision register: approved
   decisions and open items
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — the contributor guide: workflow,
@@ -270,9 +280,8 @@ entry points:
   expose stored data, and exported files are plain data under your control.
   Device security and careful handling of exports are your responsibility;
   the product states this honestly rather than imply a guarantee it cannot
-  make. This applies equally to the optional, free-text medication-context
-  journal field, which is stored like any other note and is never
-  transmitted anywhere.
+  make. A legacy `medicationContext` value in an old stored record or export
+  is kept read-only, stored on this device only and never displayed or used.
 - **Storage state:** records and preferences are saved in IndexedDB in this
   browser on this device. The production service worker caches application
   shell files only; journal records never enter Cache Storage. The app makes
@@ -316,8 +325,10 @@ Completed stages: domain engine (WO-02) → persistence → interface connection
 export/import and deletion → service worker and offline → audit and release
 readiness (WO-03), followed by WO-03A (O-01 import apply, honest deletion,
 permanent medical boundary and disclosures, dialog accessibility, update
-verification and fresh screenshots) and WO-03A-B (IndexedDB deletion lifecycle
-correction and verification), all on `progress` pending owner review.
+verification and fresh screenshots), WO-03A-B (IndexedDB deletion lifecycle
+correction and verification), WO-03C-F (accepted and closed by the owner on
+2026-12-22) and the D-18 / O-06 / O-07 closure (2026-12-22), all on `progress`
+and not merged to `main`.
 Each stage begins only with an explicit work order. Longer-term ideas are recorded as *not approved*
 directions in
 [`docs/future-plan/`](docs/future-plan/).

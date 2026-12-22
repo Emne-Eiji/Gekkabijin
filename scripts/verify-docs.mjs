@@ -148,6 +148,9 @@ expectContains(decisions, 'Approved (WO-01C', 'DECISIONS.md D-19…D-25 approved
 expectContains(decisions, 'owner acceptance with Stage A under WO-01D, 2026-12-01', 'DECISIONS.md D-19…D-25 owner acceptance source and date');
 expectContains(decisions, 'D-26', 'DECISIONS.md permanent medical boundary');
 expectContains(decisions, '**Resolved 2026-12-19 (WO-03A §4.1)', 'DECISIONS.md O-01 resolution');
+expectContains(decisions, '**Resolved 2026-12-22 (owner decision):** the owner accepts the existing O-06', 'DECISIONS.md O-06 resolution');
+expectContains(decisions, '**Resolved 2026-12-22 (owner decision, implemented and verified):** exact dates remain eligible', 'DECISIONS.md O-07 resolution');
+expectContains(decisions, 'Explicitly non-medical product identity', 'DECISIONS.md D-18 revision');
 
 // ---------------------------------------------------------------------------
 // Domain model: classification states, association rules, lifecycle states,
@@ -290,7 +293,7 @@ for (const term of [
   'Reminders never write records',
   'preference store',
   'Notification-independent',
-  'Medication question:',
+  'No medication question:',
   'boundary-confirmation questions',
   'start-recovery question',
   'end-confirmation question',
@@ -316,22 +319,23 @@ for (const term of [
 const medical = expectFile('docs/MEDICAL-BOUNDARY.md', 'permanent medical boundary');
 for (const term of [
   'permanent product boundary',
-  'Gekkabijin is a personal journal, not a medical tool',
-  'Cycle estimates are mathematical forecasts calculated from your previously recorded history',
+  'Gekkabijin is a private personal journal, not a medical app or medical-advisory service',
+  'Cycle estimates are mathematical estimates based on your recorded history',
   'never infer medical meaning',
   'medicationContext',
   'medically reviewed',
+  'Legacy compatibility only',
 ]) {
   expectContains(medical, term, 'MEDICAL-BOUNDARY.md');
 }
 
 const health = expectFile('docs/HEALTH-GUIDANCE.md', 'health-context guidance specification');
 for (const term of [
-  'Are you currently taking any medication or using contraception that you think may affect your menstrual cycle?',
-  'medicationContext',
-  'Never transmitted',
-  'Medical wording review',
-  'non-diagnostic',
+  'D-18 revised',
+  'No medication question, field or prompt exists',
+  'legacy `medicationContext`',
+  'never displayed',
+  'never used in any calculation',
 ]) {
   expectContains(health, term, 'HEALTH-GUIDANCE.md');
 }

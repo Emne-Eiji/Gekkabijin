@@ -48,7 +48,6 @@ export type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok
  *  specification change other than this table (`docs/VALIDATION-SPEC.md` §3). */
 export const CONTENT_LIMITS = {
   notesMaxCharacters: 2000,
-  medicationContextMaxCharacters: 300,
   customSymptomNameMaxCharacters: 60,
   customSymptomNameMinCharacters: 1,
   customSymptomsMaxPerDay: 12,
@@ -118,8 +117,10 @@ export interface BleedingObservation {
 /**
  * Daily journal content — facts tied to a date, independent of the bleeding
  * model (`docs/DOMAIN-MODEL.md` §3.5). No field is mandatory merely to save
- * a day. `medicationContext` (D-18) is optional free text: never required,
- * never parsed, never transmitted, never a calculation input.
+ * a day. Medication context is not part of the active journal model (D-18
+ * revised by the owner on 2026-12-22); a legacy `medicationContext` value in
+ * old stored records or export files is accepted by validation, kept
+ * untouched and never displayed or used.
  */
 export interface JournalContent {
   readonly moods?: readonly Mood[];
@@ -128,7 +129,6 @@ export interface JournalContent {
   readonly symptoms?: readonly Symptom[];
   readonly customSymptoms?: readonly string[];
   readonly notes?: string;
-  readonly medicationContext?: string;
 }
 
 /**

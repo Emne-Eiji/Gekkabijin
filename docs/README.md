@@ -16,8 +16,8 @@ then the documents below as needed.
 | Document | Content |
 |---|---|
 | [README.md](../README.md) | Product overview, principles, current status, development setup, licence |
-| [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-25 (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01) and D-26 (permanent medical boundary, WO-03A 2026-12-19), carried-forward approvals P-01…P-08, open decisions (O-01 resolved; O-06 and O-07 open), and the rejected/superseded list |
-| [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) | The permanent medical boundary (D-26): what the product must never claim or conclude, required general and forecast disclosures, where they appear, medication-context rules, enforcement |
+| [DECISIONS.md](DECISIONS.md) | The decision register: owner-approved decisions D-01…D-25 (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), D-26 (permanent medical boundary, WO-03A 2026-12-19), the D-18 revision (2026-12-22: explicitly non-medical identity, no medication functionality), carried-forward approvals P-01…P-08, open decisions (O-01, O-06 and O-07 resolved), and the rejected/superseded list |
+| [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) | The permanent medical boundary (D-26, D-18 revised 2026-12-22): explicitly non-medical identity, what the product must never claim or conclude, required general and forecast disclosures, where they appear, removal of medication functionality and legacy read-only handling, enforcement |
 | [HANDOFF.md](HANDOFF.md) | Contributor guide: project history, repository workflow, workspace boundary, binding preservation contract, operating rules, known defects, next-stage recommendation |
 | [AGENTS.md](../AGENTS.md) | Permanent workspace boundary: sole authorized working directory, path rules, temporary-file placement and `deliveries/` location |
 
@@ -35,7 +35,7 @@ then the documents below as needed.
 |---|---|
 | [REMINDER-SPEC.md](REMINDER-SPEC.md) | The boundary-confirmation questions and the reminder and follow-up lifecycle: eligibility, event-driven pacing, dismissal, ignored and reopened follow-ups, the interaction-state model, notification independence; questions and reminders never write records (D-16, D-22) |
 | [VISUAL-STATES.md](VISUAL-STATES.md) | How the existing design system communicates the five record states: markers, labels, legend, the open-period live marker, the approximate-boundary qualifier, question-surface presentation, accessibility and calendar constraints (D-17, D-19, D-21/D-22/D-25) |
-| [HEALTH-GUIDANCE.md](HEALTH-GUIDANCE.md) | The optional medication question, the private `medicationContext` journal field, and calm non-diagnostic guidance wording with its medical-review precondition (D-18); WO-03A clarification and review status |
+| [HEALTH-GUIDANCE.md](HEALTH-GUIDANCE.md) | D-18 revised (2026-12-22): medication functionality is removed; legacy read-only `medicationContext` compatibility; non-medical identity |
 
 ## Validation and testing
 
@@ -53,13 +53,13 @@ then the documents below as needed.
   conflict choices and explicit replace confirmation, atomic import apply, a
   tracked deletion lifecycle (blocked waits and completes automatically;
   failed reports failure and retries safely), the permanent medical boundary
-  with required disclosures, provisional calendar markers, and a production
-  service worker for offline use with a waiting-update flow. O-01 is resolved;
-  marker artwork and wording are provisional pending O-06; O-07 remains open
-  under the strict rule; the D-18 wording review was not performed and remains
-  an acceptance item. An independent WO-03 audit was completed on 2026-12-20;
-  its six Low findings are remediated under WO-03C on `progress` and await
-  owner review.
+  with required disclosures, the owner-accepted calendar markers (O-06), and a
+  production service worker for offline use with a waiting-update flow. O-01,
+  O-06 and O-07 are resolved; D-18 is revised (2026-12-22): the product is
+  explicitly non-medical and has no medication functionality. WO-03C-F was
+  accepted and closed by the owner on 2026-12-22; the D-18 / O-06 / O-07
+  closure work was delivered on `progress` on 2026-12-22 and awaits owner
+  review.
   Nothing is merged to `main`. See [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).

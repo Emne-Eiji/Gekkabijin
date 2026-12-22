@@ -212,18 +212,16 @@ correction (§8).
 
 ### 3.5 Daily journal content
 
-Moods, energy, physical symptoms, custom symptoms, notes and — optionally —
-medication/contraception context are journal facts tied to a date. They are stored
-and displayed with the day, and are independent of the bleeding model: recording a
-symptom never implies anything about bleeding, and vice versa. No field is
-mandatory merely to save a day.
+Moods, energy, physical symptoms, custom symptoms and notes are journal facts
+tied to a date. They are stored and displayed with the day, and are independent
+of the bleeding model: recording a symptom never implies anything about bleeding,
+and vice versa. No field is mandatory merely to save a day.
 
-The optional `medicationContext` journal field (D-18; added by WO-01B) is
-free-text, user-entered, never required, never parsed, classified or interpreted,
-never displayed as a cause of anything, and never transmitted anywhere or exposed
-in URLs. Its length is limited (§7; `docs/HEALTH-GUIDANCE.md` §3). It exists so a
-user *may* record context they consider relevant to their own observations; it
-never becomes input to any calculation and never triggers inference.
+Medication context is **not** part of the active journal model (D-18 revised by
+the owner, 2026-12-22): there is no medication field, prompt or medication-related
+UI. A legacy `medicationContext` value already present in a stored record or an
+older export file is accepted by validation, preserved unchanged and never
+displayed or used (`docs/HEALTH-GUIDANCE.md` §2).
 
 ### 3.6 Observation lifecycle states (D-15)
 
@@ -555,9 +553,10 @@ DayRecord {
                                  // mutually exclusive with menstrualEnd
   journal?: {
     moods, energy, pain, symptoms, customSymptoms, notes
-    medicationContext?: string // optional, free text, ≤ 300 characters (D-18);
-                                 // never required, parsed, transmitted or used
-                                 // for inference
+    // Legacy read-only compatibility only (D-18 revised, 2026-12-22): a
+    // medicationContext value in an old stored record or export is accepted
+    // (string, ≤ 300 characters), preserved unchanged and never displayed,
+    // edited or used. It is not an active journal field.
   }
   updatedAt: string            // instant (RFC 3339 UTC), never displayed as a calendar day
 }
@@ -590,10 +589,9 @@ Rules:
   a `DayRecord`** — they live in the preference/interaction store keyed by
   (period, question, epoch) and are inputs to the follow-up derivation only
   (D-22; `docs/REMINDER-SPEC.md` §5).
-- `medicationContext` is the only health-context field in schema version 1
-  (D-18). It is user-entered free text with a length limit, stored like any other
-  journal fact. It is never required to save a day, never analysed, never shown as
-  a cause, never exported to URLs, and never leaves the device. The broader
+- The schema has no active medication or health-context field (D-18 revised,
+  2026-12-22). A legacy `medicationContext` value in an old stored record or
+  export is preserved unchanged, never displayed, edited or used. The broader
   contextual-records direction remains future work
   (`docs/future-plan/BLEEDING-EVENT-JOURNAL.md`).
 - **Lifecycle, reminder and visual states are never stored** (§5.2): they are
@@ -616,10 +614,9 @@ Extensibility (future, not current scope): the classification domain can later
 acquire additional explicit categories (contraceptive-related, illness-related,
 pregnancy/postpartum, user-defined) beyond the three current states —
 non-menstrual spotting is already expressible as `non-menstrual` — and contextual
-records (medication changes as structured events, illness, milestones) can be
-added as separate record kinds; `medicationContext` is the deliberately minimal,
-free-text bridge to that direction and is specified now only as an optional
-journal field. The eligibility gateway does not change with such expansion: only
+records can be added as separate record kinds through a new owner-approved
+specification; the legacy `medicationContext` value is not a bridge to that
+direction and is not an active field. The eligibility gateway does not change with such expansion: only
 the `menstrual` classification ever feeds menstrual-cycle calculations. No assumption
 anywhere may equate "bleeding" with "menstrual".
 
@@ -673,7 +670,7 @@ historical-estimate behaviour; see `docs/LIFECYCLE-EXAMPLES.md`.
   recomputes; a corrected boundary that would conflict with other records is
   flagged and held for clarification, never silently accepted and never refused
   without explanation (`docs/VALIDATION-SPEC.md` §6).
-- **Reminders, follow-ups, confirmation questions and any medication question
+- **Reminders, follow-ups and confirmation questions
   never create, edit or remove a record, classification or boundary assertion
   (D-16, D-22).** Only the user's explicit action changes records; ignoring,
   dismissing or *answering* a follow-up leaves every record exactly as it was —
@@ -725,7 +722,7 @@ historical-estimate behaviour; see `docs/LIFECYCLE-EXAMPLES.md`.
 - Reminder, confirmation-question and follow-up lifecycle: `docs/REMINDER-SPEC.md`.
 - Visual states, question surfaces and their accessibility requirements:
   `docs/VISUAL-STATES.md`.
-- Medication and health-context guidance: `docs/HEALTH-GUIDANCE.md`.
+- Health-context guidance and the D-18 revision: `docs/HEALTH-GUIDANCE.md`.
 - Validation of every input boundary, precision and relationship conflict:
   `docs/VALIDATION-SPEC.md`.
 - Future expansion: `docs/future-plan/`.

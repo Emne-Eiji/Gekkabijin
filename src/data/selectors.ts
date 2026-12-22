@@ -45,8 +45,7 @@ export function getJournalDates(records: readonly DayRecord[]): Set<string> {
       journal.pain !== undefined ||
       (journal.symptoms?.length ?? 0) > 0 ||
       (journal.customSymptoms?.length ?? 0) > 0 ||
-      (journal.notes?.trim().length ?? 0) > 0 ||
-      (journal.medicationContext?.trim().length ?? 0) > 0;
+      (journal.notes?.trim().length ?? 0) > 0;
     if (hasContent) dates.add(record.date);
   }
   return dates;

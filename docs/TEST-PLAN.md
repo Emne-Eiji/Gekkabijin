@@ -248,8 +248,8 @@ re-verify them in the application.
 | RM-12 | Presentation counting is shared across channels (event card, catch-up, notification mirror); caps cannot be evaded by switching surfaces; reopening after missed events presents due questions once, in chronological order | REM §3.4, §5–6, LIFECYC BC-24 |
 | RM-13 | Interaction answers (continuing, unsure, I don't remember, started earlier) are stored in the interaction store only; records, classifications and assertions bit-identical after every answer | REM §5, DOM §5.2, LIFECYC BC-10/BC-11/BC-04 |
 | RM-14 | Question and follow-up content never in URLs, logs or crash reports; default notification content is the application name alone; no badges or sounds for unresolved optional questions | REM §7, D-07/P-05, D-25 |
-| HG-01 | The medication question is optional, dismissible, separate from classification, and never required to save an observation | HEALTH §2 |
-| HG-02 | `medicationContext` accepted only as a string ≤ 300 characters; over-limit and non-string values rejected, never truncated | VAL §3, HEALTH §3 |
+| HG-01 | No medication question, field or prompt exists in the interface (D-18 revised 2026-12-22) | HEALTH §1; content boundary unit test; e2e |
+| HG-02 | Legacy `medicationContext` accepted only as a string ≤ 300 characters; over-limit and non-string values rejected, never truncated; never displayed or used | VAL §3, HEALTH §2; validation unit test |
 | HG-03 | The field and question never appear in URLs, analytics, telemetry, or any network request (zero-external-request check extended to their flows) | HEALTH §3, PV-02/03 |
 | HG-04 | All user-facing guidance wording (question, options, labels, signposting) passes an appropriate medical-language review before implementation or release — an acceptance precondition, recorded per release | HEALTH §5 |
 | HG-05 | No causal, diagnostic, normal/abnormal or reassurance language anywhere in product copy | HEALTH §4 |

@@ -11,8 +11,8 @@
 //   1. Arithmetic: every documented worked example value is reproduced.
 //   2. Domain schema: every example record set is validated against the
 //      DayRecord shape of DOMAIN-MODEL.md §6, including the three permitted
-//      classification states (D-13), the optional medicationContext
-//      journal field (D-18) and the boundary-precision fields
+//      classification states (D-13), the legacy medicationContext
+//      compatibility field (D-18 revised) and the boundary-precision fields
 //      menstrualStartApprox / menstrualEndApprox (D-19, WO-01C). Invalid or
 //      malformed records are rejected — never coerced, never silently
 //      repaired.
@@ -848,21 +848,6 @@ function deriveReminders(records, todayISO, dismissed = new Set(), interactions 
 }
 
 /**
- * Optional medication-question eligibility (docs/HEALTH-GUIDANCE.md §2,
- * D-18): offered after a single-day menstrual observation or an incomplete
- * observation (lifecycle states A or B). Never required, never a record.
- */
-function medicationQuestionEligibility(records) {
-  const out = [];
-  for (const o of lifecycleObservations(records)) {
-    if (o.episodeStart === o.episodeEnd || o.state === 'no-boundaries' || o.state === 'end-only') {
-      out.push(`medication:${o.episodeStart}:${o.episodeEnd}`);
-    }
-  }
-  return out;
-}
-
-/**
  * Per-record eligibility booleans for the matrix conformance check
  * (DOMAIN-MODEL.md §5.1, the WO-01B required baseline). Every value is
  * DERIVED from the domain functions for a focus observation (identified by
@@ -1606,9 +1591,6 @@ section('LC-01 — menstrual observation, no start or end (state A)');
       question: 'continued-ended-or-single-day',
     },
   ]);
-  check('medication question applicable (incomplete observation)', medicationQuestionEligibility(records), [
-    'medication:2026-09-20:2026-09-23',
-  ]);
 }
 
 section('LC-02 — menstrual observation, end known, start unknown (state B)');
@@ -1628,9 +1610,6 @@ section('LC-02 — menstrual observation, end known, start unknown (state B)');
   check('no estimate', estimate(deriveIntervals(records), null).status, 'insufficient-history');
   check('optional end-only follow-up due from 2026-09-26', deriveReminders(records, '2026-09-28'), [
     { type: 'end-only', key: 'end-only:2026-09-20:2026-09-22', dueFrom: '2026-09-26', question: 'when-did-it-begin' },
-  ]);
-  check('medication question applicable (incomplete observation)', medicationQuestionEligibility(records), [
-    'medication:2026-09-20:2026-09-22',
   ]);
 }
 
@@ -1653,7 +1632,6 @@ section('LC-03 — menstrual observation, start known, end unknown (state C, ope
   check('check-in due from 2026-09-27 (start + 7)', deriveReminders(records, '2026-09-27'), [
     { type: 'open-period', key: 'open:2026-09-20', dueFrom: '2026-09-27', question: 'has-the-bleeding-ended' },
   ]);
-  check('medication question not applicable (open period, multi-day)', medicationQuestionEligibility(records), []);
 }
 
 section('LC-04 — completed menstrual period, start and end known (state D)');
@@ -1673,7 +1651,6 @@ section('LC-04 — completed menstrual period, start and end known (state D)');
   check('no intervals yet', deriveIntervals(records), []);
   check('no estimate (insufficient history)', estimate(deriveIntervals(records), '2026-09-20').status, 'insufficient-history');
   check('no follow-ups for a completed period', deriveReminders(records, '2026-10-01'), []);
-  check('medication question not applicable (multi-day completed observation)', medicationQuestionEligibility(records), []);
 }
 
 section('LC-05 — unclassified observation with a start assertion (pending)');
@@ -1809,9 +1786,6 @@ section('LC-12 — an end-only observation without sufficient prior history');
   check('no estimate', estimate(deriveIntervals(records), null).status, 'insufficient-history');
   check('end-only follow-up due from 2026-10-09', deriveReminders(records, '2026-10-09').map((m) => m.key), [
     'end-only:2026-10-05:2026-10-05',
-  ]);
-  check('medication question applicable (single-day and incomplete)', medicationQuestionEligibility(records), [
-    'medication:2026-10-05:2026-10-05',
   ]);
 }
 
@@ -2262,9 +2236,6 @@ section('BC-04 — "No, it started earlier" then "I don\'t remember" (D-20)');
       question: 'ended-only',
     },
   ]);
-  check('the medication question may accompany it (incomplete observation)', medicationQuestionEligibility(records), [
-    'medication:2026-09-21:2026-09-23',
-  ]);
 }
 
 section('BC-05 — "I\'m not sure" at the event; exactly one later retry (D-20)');
@@ -2298,9 +2269,6 @@ section('BC-05 — "I\'m not sure" at the event; exactly one later retry (D-20)'
   check('records bit-identical after every presentation', JSON.stringify(step3), before);
   check('the state-A catch-up is unaffected by the start question\'s retirement', deriveReminders(step3, '2026-09-29').map((m) => [m.key, m.question]), [
     ['incomplete:2026-09-21:2026-09-23', 'continued-ended-or-single-day'],
-  ]);
-  check('the medication question remains independently applicable', medicationQuestionEligibility(step3), [
-    'medication:2026-09-21:2026-09-23',
   ]);
 }
 
@@ -2517,7 +2485,6 @@ section('BC-13 — unknown-start pacing: two recorded days, measured from the fi
   check('its follow-up is the state-A catch-up (window 2026-10-09 … 10-12)', deriveReminders(single, '2026-10-09').map((m) => [m.key, m.question]), [
     ['incomplete:2026-10-05:2026-10-05', 'continued-ended-or-single-day'],
   ]);
-  check('plus the medication question (single-day and incomplete)', medicationQuestionEligibility(single), ['medication:2026-10-05:2026-10-05']);
 }
 
 section('BC-14 — an end-only record receives the recovery question, never the end question');
@@ -2964,32 +2931,34 @@ section('BC-24 — reopening after missed events: once, in chronological order; 
 }
 
 // ---------------------------------------------------------------------------
-// medicationContext journal field (D-18) — optional, private, structurally
-// validated; never an eligibility or reminder input.
+// Legacy medicationContext compatibility (D-18 revised by the owner,
+// 2026-12-22): not an active journal field and never displayed or used; a
+// value already stored or present in an older export stays valid, is
+// preserved unchanged and is never an eligibility or reminder input.
 // ---------------------------------------------------------------------------
 
-section('medicationContext journal field (D-18) — optional, private, structurally validated');
+section('legacy medicationContext field — accepted for stored/imported records only (D-18 revised)');
 {
-  const withMed = [
+  const withLegacy = [
     {
       date: '2026-10-05',
       bleeding: { flow: 'light', classification: 'unclassified' },
-      journal: { notes: 'long day', medicationContext: 'combined oral contraceptive since March' },
+      journal: { notes: 'long day', medicationContext: 'older saved value' },
     },
   ];
-  checkSchemaValid(withMed, 'medicationContext');
-  check('valid free-text context is accepted as journal content', validateDayRecord(withMed[0]).ok, true);
+  checkSchemaValid(withLegacy, 'legacy medicationContext');
+  check('a legacy value stays accepted so old records are not destroyed', validateDayRecord(withLegacy[0]).ok, true);
   const bad = [
     { record: { date: '2026-10-05', journal: { medicationContext: 42 } }, code: 'FIELD_TYPE' },
     { record: { date: '2026-10-05', journal: { medicationContext: 'x'.repeat(301) } }, code: 'CONTENT_LIMIT' },
   ];
   for (const { record, code } of bad) {
     const v = validateDayRecord(record);
-    check(`rejected (never truncated, never coerced): ${code}`, v.ok, false);
+    check(`malformed legacy value rejected (never truncated, never coerced): ${code}`, v.ok, false);
     check(`  reason is ${code}`, v.code, code);
   }
-  check('300 characters is the accepted boundary', validateDayRecord({ date: '2026-10-05', journal: { medicationContext: 'x'.repeat(300) } }).ok, true);
-  check('the field never changes eligibility or reminders', [eligibleStarts(withMed), deriveReminders(withMed, '2026-10-20')], [[], []]);
+  check('300 characters is the accepted legacy boundary', validateDayRecord({ date: '2026-10-05', journal: { medicationContext: 'x'.repeat(300) } }).ok, true);
+  check('the legacy value never changes eligibility or reminders', [eligibleStarts(withLegacy), deriveReminders(withLegacy, '2026-10-20')], [[], []]);
 }
 
 section('Calendar sanity (leap years and month boundaries)');

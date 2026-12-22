@@ -49,6 +49,13 @@ const DAY_FIELDS = new Set([
   'updatedAt',
 ]);
 const BLEEDING_FIELDS = new Set(['flow', 'classification']);
+/**
+ * Active journal fields. `medicationContext` is NOT an active field (D-18
+ * revised by the owner on 2026-12-22: no medication functionality). It is
+ * still accepted as a legacy field so records already stored on a device or
+ * present in older export files stay valid and are never destroyed, but it
+ * is never displayed, editable or used anywhere in the application.
+ */
 const JOURNAL_FIELDS = new Set([
   'moods',
   'energy',
@@ -56,8 +63,10 @@ const JOURNAL_FIELDS = new Set([
   'symptoms',
   'customSymptoms',
   'notes',
-  'medicationContext',
 ]);
+const LEGACY_JOURNAL_FIELDS = new Set(['medicationContext']);
+/** Length limit for the legacy, read-only field (was 300 characters). */
+const LEGACY_MEDICATION_CONTEXT_MAX_CHARACTERS = 300;
 const ASSERTION_FIELDS = ['menstrualStart', 'menstrualStartApprox', 'menstrualEnd', 'menstrualEndApprox'] as const;
 
 function error(code: ValidationError['code'], message: string, field?: string): Result<never> {
@@ -159,7 +168,7 @@ export function validateDayRecord(record: unknown, context: ValidationContext): 
       return error('FIELD_TYPE', '"journal" must be an object.', 'journal');
     }
     for (const key of Object.keys(record.journal)) {
-      if (!JOURNAL_FIELDS.has(key)) {
+      if (!JOURNAL_FIELDS.has(key) && !LEGACY_JOURNAL_FIELDS.has(key)) {
         return error('FIELD_UNKNOWN', `Unknown journal field "${key}".`, `journal.${key}`);
       }
     }
@@ -235,15 +244,19 @@ export function validateDayRecord(record: unknown, context: ValidationContext): 
         'journal.notes',
       );
     }
-    const medication = journal.medicationContext;
-    if (medication !== undefined) {
-      if (typeof medication !== 'string') {
+    // Legacy compatibility only (D-18 revised, 2026-12-22): an existing
+    // medicationContext value is validated and preserved unchanged, never
+    // truncated, but is not part of the active journal model and is never
+    // displayed, edited or used by any calculation.
+    const legacyMedication = journal.medicationContext;
+    if (legacyMedication !== undefined) {
+      if (typeof legacyMedication !== 'string') {
         return error('FIELD_TYPE', '"medicationContext" must be a string when present.', 'journal.medicationContext');
       }
-      if (medication.length > CONTENT_LIMITS.medicationContextMaxCharacters) {
+      if (legacyMedication.length > LEGACY_MEDICATION_CONTEXT_MAX_CHARACTERS) {
         return error(
           'CONTENT_LIMIT',
-          `"medicationContext" is limited to ${CONTENT_LIMITS.medicationContextMaxCharacters} characters (got ${medication.length}).`,
+          `"medicationContext" is limited to ${LEGACY_MEDICATION_CONTEXT_MAX_CHARACTERS} characters (got ${legacyMedication.length}).`,
           'journal.medicationContext',
         );
       }

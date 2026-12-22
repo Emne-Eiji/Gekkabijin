@@ -244,7 +244,8 @@ export function BoundaryQuestionCard({ question, eventDate, onDismiss }: Boundar
                   onChange={(value) => setRecoveryPrecision(value as 'exact' | 'approximate')}
                 />
                 <p className="field-hint">
-                  An approximate date is kept and shown with a qualifier, but it is never used in calculations.
+                  An approximate date is recorded and shown with a qualifier. It is not used in calculations until you
+                  correct it to an exact date.
                 </p>
                 <Button disabled={saving} onClick={() => void runExclusive(startedEarlier)}>
                   Save start date

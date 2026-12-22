@@ -68,7 +68,6 @@ export function CalendarScreen() {
             </li>
           </ul>
           <p className="field-hint">{FORECAST_DISCLOSURE}</p>
-          <p className="field-hint">Marker shapes and labels are a provisional treatment pending owner approval (O-06).</p>
         </Card>
 
         <DateDetailPanel />

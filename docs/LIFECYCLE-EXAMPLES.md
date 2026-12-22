@@ -36,8 +36,8 @@ For every example, six things are stated, as required:
 5. **User sees** — presentation per `docs/VISUAL-STATES.md` and the calm
    insufficient-information states.
 6. **Reminder** — whether a follow-up or boundary question is applicable
-   (`docs/REMINDER-SPEC.md`), including the optional medication question
-   (`docs/HEALTH-GUIDANCE.md` §2).
+   (`docs/REMINDER-SPEC.md`). No medication question exists (D-18 revised,
+   2026-12-22).
 
 ## 2. Shared baseline history ("BASE")
 
@@ -119,9 +119,7 @@ are BASE; BASE6 generates no reminders.
   marking a start or end.
 - **Reminder:** yes — one gentle follow-up in the window 2026-09-27 …
   2026-09-30 (four to seven days after the last recorded day), asking whether
-  the bleeding continued, ended, or was a single-day occurrence. The optional
-  medication question (`docs/HEALTH-GUIDANCE.md` §2) may accompany it
-  (incomplete observation).
+  the bleeding continued, ended, or was a single-day occurrence.
 
 ### LC-02 — Menstrual observation, end known, start unknown (state B)
 
@@ -140,8 +138,7 @@ are BASE; BASE6 generates no reminders.
   observation marker (end-tick variant); the end date shown as recorded.
 - **Reminder:** yes — one optional follow-up (window 2026-09-26 … 2026-09-29,
   four to seven days after the end) asking whether the user *knows* when
-  bleeding began; never pressing for a guess. Medication question: applicable
-  (incomplete observation).
+  bleeding began; never pressing for a guess.
 
 ### LC-03 — Menstrual observation, start known, end unknown (state C, open period)
 
@@ -159,8 +156,6 @@ are BASE; BASE6 generates no reminders.
   yet recorded"); Today shows cycle day 3 and an open-period indication.
 - **Reminder:** yes — one check-in from 2026-09-27 (approximately seven days
   after the start) asking whether the bleeding has ended; never required.
-  Medication question: not applicable (open period, not single-day and not
-  incomplete).
 
 ### LC-04 — Completed menstrual period, start and end known (state D)
 
@@ -179,8 +174,7 @@ are BASE; BASE6 generates no reminders.
   marker is not shown.
 - **User sees:** period summary "menstrual period · 3 days" with the
   completed-period marker.
-- **Reminder:** none — completed periods generate no follow-up. Medication
-  question: not applicable (multi-day completed observation).
+- **Reminder:** none — completed periods generate no follow-up.
 
 ### LC-05 — Unclassified observation with a start assertion (pending)
 
@@ -312,7 +306,6 @@ are BASE; BASE6 generates no reminders.
   explicit start assertions).
 - **Reminder:** one optional follow-up (window 2026-10-09 … 2026-10-12)
   asking whether the user knows when it began — never pressing a guess.
-  Medication question: applicable (single-day *and* incomplete observation).
 
 ### LC-13 — An ignored 4–7-day follow-up (state A)
 
@@ -577,7 +570,7 @@ defaults per `docs/REMINDER-SPEC.md` §3.3.
   when it appears, asks only about the end and **must not re-invite a start
   date** for that period.
 - **Reminder:** the state-A catch-up window is 2026-09-27 … 09-30 with
-  end-only content; the medication question may accompany it. "Unknown" and
+  end-only content. "Unknown" and
   "not yet confirmed" stay different facts: no further start question is
   presented for this episode.
 
@@ -599,8 +592,7 @@ defaults per `docs/REMINDER-SPEC.md` §3.3.
 - **Eligible / Excluded:** as LC-01 at every step.
 - **User sees:** a calm inline card at events 1 and 2 only; never a modal,
   never a badge, never pressure.
-- **Reminder:** the medication question remains independently applicable
-  (incomplete observation); the state-A catch-up window 2026-09-27 … 09-30 is
+- **Reminder:** the state-A catch-up window 2026-09-27 … 09-30 is
   unaffected by the start question's retirement.
 
 ### BC-06 — a continuation day of a known-open period is not asked the start question
@@ -742,8 +734,7 @@ defaults per `docs/REMINDER-SPEC.md` §3.3.
   **eligible**).
 - **Stored (case 2):** a single-day menstrual observation 2026-10-05, no
   assertions — never eligible for the end question (fewer than two recorded
-  menstrual days); its follow-up is the state-A catch-up and the medication
-  question.
+  menstrual days); its follow-up is the state-A catch-up.
 - **Derived:** in both cases nothing is anchored and no boundaries exist;
   the pacing is a measure of *recording history*, never a claim about period
   length.
@@ -1069,7 +1060,6 @@ defaults per `docs/REMINDER-SPEC.md` §3.3.
 | Only completed eligible periods enter duration statistics | LC-04, LC-09, LC-10, LC-15, LC-17; CALCULATION-SPEC Examples I, N |
 | Reminders never create or change a boundary assertion automatically | LC-13, LC-14, LC-17, LC-18, LC-19; BC-05, BC-10, BC-11, BC-12, BC-24 |
 | Visual states distinguish record types | LC-01, LC-02, LC-03, LC-04, LC-20 (states A/B/C/D); BC-03, BC-15 (approximate qualifier) |
-| Medication prompts optional, private, non-diagnostic | LC-01, LC-12 (applicability); HEALTH-GUIDANCE §2; BC-04, BC-13 (case 2) |
 | Examples, matrices, specifications and checkers agree | every example is mirrored and asserted in `scripts/verify-spec-examples.mjs` |
 
 WO-01C gates:
@@ -1094,5 +1084,5 @@ WO-01C gates:
   cover the WO-01C rules and share BASE6 / BASE).
 - Reminder, question and interaction rules: `docs/REMINDER-SPEC.md` §3–§7.
 - Visual presentation: `docs/VISUAL-STATES.md`.
-- Medication question: `docs/HEALTH-GUIDANCE.md`.
+- Health-context guidance and the D-18 revision: `docs/HEALTH-GUIDANCE.md`.
 - Planned test cases: `docs/TEST-PLAN.md` (LC and BC cases).

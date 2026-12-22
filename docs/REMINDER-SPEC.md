@@ -267,10 +267,10 @@ so the user is never asked the same question twice by two surfaces.
   incomplete menstrual observation; no completed period is created silently; no
   cycle-start anchor is manufactured. Nothing changes except that the follow-up
   is not asked again (per §5).
-- **Medication question:** after a single-day menstrual observation or an
-  incomplete observation, the optional medication/contraception context
-  question of `docs/HEALTH-GUIDANCE.md` §2 may accompany this follow-up
-  (once, dismissible, never required).
+- **No medication question:** there is no medication or contraception question
+  (D-18 revised by the owner, 2026-12-22; `docs/HEALTH-GUIDANCE.md` §1). No
+  follow-up asks about medication, and no health guidance is attached to this
+  follow-up.
 
 ### 4.2 Check-in for an open period (lifecycle state C — start known, end unknown)
 

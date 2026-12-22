@@ -413,3 +413,29 @@ evidence lives in stage reports under `docs/reports/`.
 - **Scope:** source, tests, scripts and documentation only; existing commits
   preserved; O-06, O-07, D-18 and all other excluded observations unchanged;
   no merge to `main`; owner review pending.
+
+## 2026-12-22 — WO-04: consolidated product decisions (D-18 / O-06 / O-07 / repository description)
+
+- **D-18 revised by the owner:** Gekkabijin is explicitly non-medical — a
+  private, local-first personal cycle journal, not a medical app or
+  medical-advisory service. The general product disclosure was updated. All
+  medication functionality was removed (Log field, date-detail display, draft
+  field, selectors, journal model and the medication-question derivation). A
+  legacy `medicationContext` value in old stored records or exports is accepted
+  read-only, preserved unchanged and never displayed or used.
+- **O-06 accepted and closed:** the owner accepted the existing marker artwork
+  and wording. The existing markers, labels, legend and calendar integration
+  were reused; the provisional label was removed; mechanical verification
+  covered state mapping, observed versus forecast, approximate qualifiers,
+  accessible labels, legend, light/dark and mobile/desktop rendering.
+- **O-07 approved and implemented:** exact dates keep their eligibility;
+  approximate dates are retained as approximate observations, never converted or
+  guessed, and never anchor intervals, cycle day, forecasts or completed-duration
+  statistics; unknown stays unknown; an explicit correction to an exact date
+  restores eligibility; import/export preserves precision. The UI explains the
+  exclusion until the user supplies an exact date.
+- **Repository description:** set and verified on GitHub; README introduction
+  and `package.json` description aligned.
+- **Verification and scope:** full typecheck, unit, e2e, build, specification and
+  documentation checks recorded in `docs/reports/WO-04-D18-O06-O07-CLOSURE-REPORT.md`;
+  nothing pushed, merged or deployed; `main` untouched.

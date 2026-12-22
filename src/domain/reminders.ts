@@ -5,8 +5,8 @@
  * derivation — domain logic only; no browser notifications, no
  * notification permissions, no UI presentation, no persistence).
  * Governing rules: `docs/REMINDER-SPEC.md` §4 (the catch-up windows),
- * §4.3 (the end-only question), §5 (state model), §6 (behaviour rules);
- * `docs/HEALTH-GUIDANCE.md` §2 (the optional medication question).
+ * §4.3 (the end-only question), §5 (state model), §6 (behaviour rules).
+ * There is no medication question (D-18 revised by the owner, 2026-12-22).
  *
  * Reminders are optional, non-blocking derived presentation state: a pure
  * function of (records, dismissed keys, today, interaction state).
@@ -116,19 +116,3 @@ export function deriveReminders(
   return out;
 }
 
-/**
- * The optional medication/contraception question (HEALTH-GUIDANCE §2,
- * D-18): offered after a single-day menstrual observation or an incomplete
- * observation (lifecycle states A or B). Never required, never a record,
- * never an inference — the derivation only reports where it may accompany
- * the follow-up.
- */
-export function medicationQuestionEligibility(records: readonly DayRecord[]): readonly string[] {
-  const out: string[] = [];
-  for (const observation of deriveLifecycleObservations(records)) {
-    if (observation.episodeStart === observation.episodeEnd || observation.state === 'no-boundaries' || observation.state === 'end-only') {
-      out.push(`medication:${observation.episodeStart}:${observation.episodeEnd}`);
-    }
-  }
-  return out;
-}

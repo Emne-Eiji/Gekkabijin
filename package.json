@@ -2,7 +2,7 @@
   "name": "gekkabijin",
   "private": true,
   "version": "0.1.0",
-  "description": "Gekkabijin — A private cycle journal. UI/UX frontend skeleton (WO-01).",
+  "description": "Gekkabijin — A private, local-first cycle journal for recording, organizing, and understanding your own cycle history through transparent mathematical estimates. No accounts, cloud sync, tracking, or medical advice.",
   "license": "GPL-3.0-only",
   "type": "module",
   "engines": {

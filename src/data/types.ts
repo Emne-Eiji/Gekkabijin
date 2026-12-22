@@ -59,7 +59,6 @@ export interface RecordDraft {
   readonly symptoms: readonly Symptom[];
   readonly customSymptoms: readonly string[];
   readonly notes: string;
-  readonly medicationContext: string;
 }
 
 /** The kind of a recent-activity row. */

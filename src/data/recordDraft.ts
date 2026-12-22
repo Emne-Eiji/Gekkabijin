@@ -43,7 +43,6 @@ export function blankDraft(date: string): RecordDraft {
     symptoms: [],
     customSymptoms: [],
     notes: '',
-    medicationContext: '',
   };
 }
 
@@ -66,7 +65,6 @@ export function draftFromRecord(record: DayRecord | undefined, date: string): Re
     symptoms: journal.symptoms ?? [],
     customSymptoms: journal.customSymptoms ?? [],
     notes: journal.notes ?? '',
-    medicationContext: journal.medicationContext ?? '',
   };
 }
 
@@ -83,8 +81,7 @@ export function draftHasContent(draft: RecordDraft): boolean {
     draft.pain !== undefined ||
     draft.symptoms.length > 0 ||
     draft.customSymptoms.length > 0 ||
-    draft.notes.trim().length > 0 ||
-    draft.medicationContext.trim().length > 0
+    draft.notes.trim().length > 0
   );
 }
 
@@ -120,7 +117,6 @@ export function recordFromDraft(draft: RecordDraft): RecordCandidate {
     symptoms?: readonly Symptom[];
     customSymptoms?: readonly string[];
     notes?: string;
-    medicationContext?: string;
   } = {};
   if (draft.moods.length > 0) journal.moods = draft.moods;
   if (draft.energy !== undefined) journal.energy = draft.energy;
@@ -128,7 +124,6 @@ export function recordFromDraft(draft: RecordDraft): RecordCandidate {
   if (draft.symptoms.length > 0) journal.symptoms = draft.symptoms;
   if (draft.customSymptoms.length > 0) journal.customSymptoms = draft.customSymptoms;
   if (draft.notes.trim().length > 0) journal.notes = draft.notes;
-  if (draft.medicationContext.trim().length > 0) journal.medicationContext = draft.medicationContext;
   if (Object.keys(journal).length > 0) candidate.journal = journal;
 
   return candidate;
