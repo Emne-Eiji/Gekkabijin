@@ -5,7 +5,9 @@
 **Status:** Implemented under WO-03 (Stages C–F) and completed under WO-03A
 (2026-12-19) on `progress`. Import apply follows the approved O-01 rule
 (merge by default, replacement only after explicit destructive confirmation).
-Calendar marker artwork and wording are provisional pending O-06.
+Calendar marker artwork and wording are accepted and implemented under O-06
+(owner decision, 2026-12-22): the existing markers, labels, legend and
+calendar integration are reused.
 
 This document describes how the implemented application keeps data on the
 device, how backup files are shaped, and how offline operation works. It does

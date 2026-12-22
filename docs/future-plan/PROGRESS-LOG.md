@@ -439,3 +439,22 @@ evidence lives in stage reports under `docs/reports/`.
 - **Verification and scope:** full typecheck, unit, e2e, build, specification and
   documentation checks recorded in `docs/reports/WO-04-D18-O06-O07-CLOSURE-REPORT.md`;
   nothing pushed, merged or deployed; `main` untouched.
+
+## 2026-12-22 — WO-04 independent audit closure: Low documentation findings corrected
+
+- **Independent audit:** verdict PASS WITH LOW FINDINGS on the original WO-04 target tree
+  (`30f25b4`, tree `f96c5b23403f8332e796319044ad316db356956f`); the audit report is kept
+  unchanged in the review package.
+- **WO04-LOW-01 resolved:** `docs/STORAGE-AND-OFFLINE.md` now states that calendar marker
+  artwork and wording are accepted and implemented under O-06 (2026-12-22).
+- **WO04-LOW-02 resolved:** `docs/VISUAL-STATES.md` status line and §5 now describe the
+  accepted and implemented marker direction; open-decision/owner-review wording removed.
+- **Other stale O-06 wording corrected:** `docs/ASSETS.md`, `docs/ARCHITECTURE.md` and
+  `docs/HANDOFF.md`; dated historical reports and progress-log entries are unchanged.
+- **Provenance:** the corrections were made and verified by the implementation side; the
+  corrected tree is not independently audited and no re-audit was performed. See
+  `docs/reports/WO-04-AUDIT-CORRECTION-ADDENDUM.md`.
+- **Status:** D-18, O-06 and O-07 implementation complete, subject to owner acceptance;
+  WO-04 owner acceptance still pending; five launch-readiness items stay open (Firefox,
+  WebKit, real devices, screen readers, deployment); documentation only; nothing pushed,
+  merged or deployed; `main` untouched.

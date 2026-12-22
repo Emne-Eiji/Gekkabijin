@@ -201,8 +201,9 @@ Rules:
   optional reduced-motion-safe slow pulse), incomplete observations,
   unclassified bleeding and non-menstrual bleeding using shape plus accessible
   label — never colour alone — with a legend and one primary marker per day cell.
-  The requirements and proposed marker direction are specified in
-  `docs/VISUAL-STATES.md`; the final glyphs are an owner-review item (O-06).
+  The requirements and the accepted marker direction are specified in
+  `docs/VISUAL-STATES.md`; the markers are accepted and implemented (O-06
+  resolved 2026-12-22).
 - **Browser history (D-07):** section-level back/forward navigation via the History
   API. URLs carry section identity only — never dates, symptoms, notes or any other
   personal record.

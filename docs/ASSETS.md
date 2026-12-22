@@ -107,8 +107,8 @@ captured on 2026-12-19 from the running production build (`npm run build` and
 `vite preview` on `127.0.0.1:4173`) with `scripts/capture-wo03a-screenshots.mjs`.
 The records shown were temporary verification records entered into a throwaway
 browser profile; they are not product sample data and are not shipped. The
-images demonstrate the implemented disclosures, the five provisional marker
-treatments (O-06), the legend/date-detail layout and responsive behaviour at
+images demonstrate the implemented disclosures, the five marker
+treatments (O-06, accepted 2026-12-22), the legend/date-detail layout and responsive behaviour at
 1440 px, 390 px and 320 px. They are not referenced by the application, and
 they do not replace the Stage A baseline evidence in §4.
 
@@ -116,7 +116,7 @@ they do not replace the Stage A baseline evidence in §4.
 |---|---|---|
 | `docs/screenshots/wo03a-today-desktop-1440.png` | 1440×900, Today, full page | Captured from the WO-03A production build; temporary verification records |
 | `docs/screenshots/wo03a-calendar-desktop-1440.png` | 1440×900, Calendar, full page | Same capture; December 2026 with five record-state markers and an estimate |
-| `docs/screenshots/wo03a-calendar-markers-closeup.png` | Calendar card with grid and legend (element capture, 2× scale) | Same capture; provisional markers for completed period, open period, incomplete menstrual observation, unclassified bleeding, non-menstrual bleeding, estimate, journal entry |
+| `docs/screenshots/wo03a-calendar-markers-closeup.png` | Calendar card with grid and legend (element capture, 2× scale) | Same capture; markers for completed period, open period, incomplete menstrual observation, unclassified bleeding, non-menstrual bleeding, estimate, journal entry |
 | `docs/screenshots/wo03a-calendar-legend-detail.png` | Calendar layout with legend and date-detail panel (element capture, 2× scale) | Same capture; 1 December 2026 selected |
 | `docs/screenshots/wo03a-calendar-320.png` | 320×568, Calendar, full page | Same capture; narrow mobile layout |
 | `docs/screenshots/wo03a-calendar-mobile-390.png` | 390×844, Calendar, full page | Same capture; mobile layout |

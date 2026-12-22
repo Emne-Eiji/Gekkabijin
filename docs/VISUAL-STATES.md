@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/VISUAL-STATES.md
 **Stage:** A (WO-01B work package 3, extended by WO-01C) — specification and visual-state definition only; this document does not authorize changing application source
-**Status:** Stage A specification with the WO-01C question-surface and approximate-boundary display rules applied; accepted by the product owner with Stage A (WO-01D, 2026-12-01); not yet implemented
+**Status:** Stage A specification with the WO-01C question-surface and approximate-boundary display rules applied; accepted by the product owner with Stage A (WO-01D, 2026-12-01); implemented under WO-03/WO-03A; calendar marker artwork and wording accepted and implemented under O-06 (owner decision, 2026-12-22)
 **Governing decisions:** D-17 (approved in WO-01B); D-06, D-05 (WO-01); D-13, D-14 (WO-01A); D-15 (WO-01B); D-19, D-21, D-22, D-25 (approved in WO-01C; owner acceptance WO-01D, 2026-12-01); preservation contract: `docs/HANDOFF.md` §5
 
 ---
@@ -162,29 +162,31 @@ D-22, D-25):
   nothing has been changed; they never use warning colours or error styling
   (`docs/VALIDATION-SPEC.md` §6).
 
-## 5. Proposed marker direction (for owner review — decision O-06)
+## 5. Accepted marker direction (O-06, accepted 2026-12-22)
 
-A concrete direction within the existing token set (`src/styles/tokens.css`;
-no new palette, no new fonts, no new assets are authorized now):
+The owner accepted the existing marker direction and wording under O-06 on
+2026-12-22. The implementation in `src/data/calendarStates.ts`,
+`src/features/calendar/CalendarGrid.tsx` and `src/styles/components.css`
+follows this direction. The markers use the existing token set
+(`src/styles/tokens.css`); no new palette, font or asset was introduced.
 
-| State | Shape direction | Token family (accent only; never sole meaning) |
+| State | Implemented shape | Token family (accent only; never sole meaning) |
 |---|---|---|
-| Completed period (all days; start emphasised) | Filled petal / blossom | `--color-recorded` / `--color-recorded-soft` (today's "recorded" family) |
-| Open period (live/open marker) | Open-ring or open-bud, hollow, unclosed; optional slow pulse | `--color-rose` family |
-| Incomplete observation | Dashed petal outline (end-tick variant for state B) | `--color-rose` family, outline only |
-| Unclassified bleeding | Small outline dot/teardrop | `--color-sage` family |
-| Non-menstrual bleeding | Small slashed/asterisk outline glyph | `--color-lavender` family |
+| Completed period (all days; start emphasised) | Filled solid marker (`.marker--recorded`); the day cell uses the completed-period treatment | `--color-recorded` / `--color-recorded-soft` (today's "recorded" family) |
+| Open period (live/open marker) | Hollow ring with a solid outline (`.marker--open`); static — no animation is required or used | `--color-rose` family |
+| Incomplete observation | Hollow marker with a dashed outline (`.marker--incomplete`); states A and B share the shape and are told apart by their accessible labels | `--color-rose` family, outline only |
+| Unclassified bleeding | Small outline dot with a dotted edge (`.marker--unclassified`) | neutral `--color-text-secondary` outline; day-cell accent in the `--color-sage` family |
+| Non-menstrual bleeding | Small square outline turned 45° (`.marker--non-menstrual`) | neutral `--color-text-secondary` outline; day-cell accent in the `--color-lavender` family |
 
 - Decorative accents (gold, sakura) are never used as text or as the sole
   indicator of any state, consistent with the measured contrast baseline.
 - Non-text graphical objects aim for at least 3:1 contrast against their
   adjacent background in both themes (WCAG 2.2 non-text contrast); label text
   uses the standard text tokens and the 4.5:1 text rule.
-- Marker sizes must fit the compact 36 px day cells without growth; the final
-  glyph artwork, sizing and short label wording are a visual-baseline change
-  that requires owner review before implementation (open decision O-06 in
-  `docs/DECISIONS.md`). This section proposes the direction; it changes
-  nothing now.
+- The marker sizes fit the compact 36 px day cells; the day-cell background
+  and border in the state token family are a supporting accent only and never
+  the sole meaning. The accepted direction is implemented; no owner review is
+  pending (O-06 resolved 2026-12-22 in `docs/DECISIONS.md`).
 
 ## 6. Accessibility requirements
 

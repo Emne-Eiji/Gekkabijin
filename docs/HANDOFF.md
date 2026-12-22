@@ -223,7 +223,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/DOMAIN-MODEL.md` | Observations, classifications, boundary assertions, boundary precision, lifecycle states, eligibility matrix; the twelve scenarios |
 | `docs/CALCULATION-SPEC.md` | Date semantics, eligibility, statistics, estimate rules, worked examples A–P |
 | `docs/REMINDER-SPEC.md` | Boundary-confirmation questions, interaction-state model, reminder and follow-up lifecycle (timing, pacing, dismissal, notification independence; never writes records) |
-| `docs/VISUAL-STATES.md` | Calendar visual states for the five record kinds, question surfaces, approximate-boundary display, accessibility requirements, proposed marker direction (O-06) |
+| `docs/VISUAL-STATES.md` | Calendar visual states for the five record kinds, question surfaces, approximate-boundary display, accessibility requirements, accepted and implemented marker direction (O-06 resolved 2026-12-22) |
 | `docs/HEALTH-GUIDANCE.md` | D-18 revised (2026-12-22): medication functionality removed; legacy read-only compatibility; non-medical identity |
 | `docs/MEDICAL-BOUNDARY.md` | Permanent medical boundary (D-26, D-18 revised 2026-12-22), required general and forecast disclosures, removal of medication functionality, enforcement |
 | `docs/LIFECYCLE-EXAMPLES.md` | The twenty validated lifecycle examples (LC-01…LC-20) and the twenty-four boundary-confirmation examples (BC-01…BC-24) with record sets, interaction answers and reminder eligibility |
