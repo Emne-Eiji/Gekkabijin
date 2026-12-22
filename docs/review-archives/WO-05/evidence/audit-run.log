@@ -1,0 +1,54 @@
+
+> gekkabijin@0.1.0 audit:stage-g
+> node scripts/audit-wo05.mjs
+
+bundle: 663406 bytes total, JS 270048 (82702 gzip), CSS 37806 (7105 gzip), fonts 305696 in 14 files
+network: 40 requests, 0 external, 0 personal-data URLs, 0 console warnings/errors, 0 page errors
+axe desktop-light-today: 0 violation types
+axe desktop-light-calendar: 0 violation types
+axe desktop-light-log: 0 violation types
+axe desktop-light-insights: 0 violation types
+axe desktop-light-settings: 0 violation types
+axe desktop-dark-today: 0 violation types
+axe desktop-dark-calendar: 0 violation types
+axe desktop-dark-log: 0 violation types
+axe desktop-dark-insights: 0 violation types
+axe desktop-dark-settings: 0 violation types
+axe desktop-dark-import-rejected: 0 violation types
+axe desktop-dark-replace-dialog: 0 violation types
+axe desktop-dark-delete-dialog: 0 violation types
+axe mobile-light-today: 0 violation types
+axe mobile-light-calendar: 0 violation types
+axe mobile-light-log: 0 violation types
+axe mobile-light-insights: 0 violation types
+axe mobile-light-settings: 0 violation types
+axe mobile-dark-today: 0 violation types
+axe mobile-dark-calendar: 0 violation types
+axe mobile-dark-log: 0 violation types
+axe mobile-dark-insights: 0 violation types
+axe mobile-dark-settings: 0 violation types
+axe mobile-dark-log-dirty: 0 violation types
+axe empty-welcome: 0 violation types
+axe empty-desktop-today: 0 violation types
+axe empty-desktop-calendar: 0 violation types
+axe empty-desktop-insights: 0 violation types
+axe storage-error: 0 violation types
+axe desktop-light-update-banner: 0 violation types
+axe desktop-light-update-dirty-dialog: 0 violation types
+axe: 31 states, 0 violation types total, 0 serious/critical
+responsive: 92 checks, 0 horizontal overflow failures, 2/2 dialogs fit at 320px
+screenshot: desktop-1440-light-today.png
+screenshot: desktop-1440-light-calendar.png
+screenshot: desktop-1440-light-log.png
+screenshot: desktop-1440-light-insights.png
+screenshot: desktop-1440-light-settings.png
+screenshot: desktop-1440-light-delete-dialog.png
+screenshot: desktop-1440-light-empty.png
+screenshot: desktop-1440-light-insufficient-insights.png
+screenshot: desktop-1440-light-storage-error.png
+screenshot: mobile-390-dark-today.png
+screenshot: mobile-390-dark-calendar.png
+screenshot: mobile-390-light-insights.png
+screenshot: mobile-320-light-calendar.png
+screenshot: mobile-320-dark-today.png
+cache: 1 cache(s), 23 entries, 0 personal-data entries, 0 non-same-origin, offline record visible=true

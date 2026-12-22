@@ -1,0 +1,705 @@
+{
+  "widths": [
+    320,
+    360,
+    390,
+    430,
+    768,
+    820,
+    1024,
+    1280,
+    1440
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "checks": 92,
+  "overflowRows": [],
+  "dialogRows": [
+    {
+      "width": 320,
+      "theme": "light",
+      "section": "delete-dialog",
+      "dialogFits": true,
+      "rect": {
+        "left": 16,
+        "right": 304,
+        "top": 113.53125,
+        "bottom": 828,
+        "width": 288
+      }
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "section": "delete-dialog",
+      "dialogFits": true,
+      "rect": {
+        "left": 16,
+        "right": 304,
+        "top": 113.53125,
+        "bottom": 828,
+        "width": 288
+      }
+    }
+  ],
+  "results": [
+    {
+      "width": 320,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "section": "delete-dialog",
+      "dialogFits": true,
+      "rect": {
+        "left": 16,
+        "right": 304,
+        "top": 113.53125,
+        "bottom": 828,
+        "width": 288
+      }
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "section": "delete-dialog",
+      "dialogFits": true,
+      "rect": {
+        "left": 16,
+        "right": 304,
+        "top": 113.53125,
+        "bottom": 828,
+        "width": 288
+      }
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 430,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 820,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "section": "Today",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "section": "Calendar",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "section": "Log",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "section": "Insights",
+      "overflow": 0,
+      "bodyOverflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "section": "Settings",
+      "overflow": 0,
+      "bodyOverflow": 0
+    }
+  ]
+}

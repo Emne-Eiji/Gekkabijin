@@ -1,0 +1,23 @@
+WO-05 Stage G verification summary — 2026-12-22
+
+Environment: Windows, Git Bash; Node v26.15.1; Playwright 1.65.1; Chromium bundled (headless)
+Target: progress commit 3fa628cb5d837c7eb9796f31351a684c43a9cac2; tree 9bd9ca40f52aa3666c116ea1d6630591e85794c6
+Baseline: origin/progress 7c379aa644a7588570d3a412190d924f67e8720c (public)
+
+Commands executed on the target tree:
+- npm run typecheck -> exit 0 (no diagnostics)
+- npm run typecheck:tests -> exit 0 (no diagnostics)
+- npm run test:unit -> exit 0; 22 test files passed, 430 tests passed
+- npm run build -> exit 0; 88 modules transformed; no build warnings; dist/_headers emitted; _headers not in dist/sw.js precache
+- node scripts/verify-spec-examples.mjs -> exit 0; ALL CHECKS PASSED (1111 checks)
+- node scripts/verify-docs.mjs -> exit 0; ALL CHECKS PASSED (35 required documents, 31 asset files, 21 living documents)
+- CI=1 npm run test:e2e -> exit 0; 48 passed (24 desktop-chromium + 24 mobile-chromium), 57.8 s
+- npm run audit:stage-g (= node scripts/audit-wo05.mjs) -> exit 0
+  bundle: 663406 bytes total; JS 270048 (82702 gzip, includes sw.js 3818/1503); CSS 37806 (7105 gzip); fonts 305696 in 14 files; source maps none
+  network: 40 requests, 0 external, 0 personal-data URLs, 0 console warnings/errors, 0 page errors
+  axe: 31 states, 0 violation types total, 0 serious/critical
+  responsive: 92 checks across 320,360,390,430,768,820,1024,1280,1440 px in light/dark, 0 horizontal overflow failures, 2/2 dialogs fit at 320 px
+  cache: 1 cache, 23 entries, 0 personal-data entries, 0 non-same-origin, offline record visible=true
+  screenshots: 14 captured
+
+Not tested: Firefox, WebKit, physical devices, manual screen readers, deployed production origin.

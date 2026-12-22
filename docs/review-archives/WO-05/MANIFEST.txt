@@ -1,0 +1,32 @@
+WO-05 Stage G review archive — MANIFEST
+Generated 2026-12-22
+
+SHA256                                                            SIZE    PATH
+705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da         8  .gitattributes
+449042a40cfe3d7f63af65370e0b6eb2679a16bf7052442069ba5ca005c857b0      6257  README.md
+b8c7d3114e2e0cce0a487adcb395326211a4a11b76785ff48a8a2a5116409266     10524  WO-05-EVIDENCE-INDEX.md
+3671252b90107738406b2edab04c9f8e87580e7e472153e01ebc47f9e93fc357   3631242  WO-05-FULL-DIFF.patch
+814c1dd57eb4be00a00720d8137525c521ef0880748953cd1bdc9882043821b7     26492  WO-05-STAGE-G-REPORT.md
+707d6bd3baf4593807707abeffebafb2ffe149a3c1cb4a1014598f1685fa9ce7   3219429  WO-05-SUBSET-DIFF.patch
+830f6c67ff168b7a6d60cacb07e8f2922424ee58ff8d7888d1b5907693661919      4726  evidence/a11y.json
+07262baaa0f7046ca1c2a95fbfb4341fc2d3518828380c62564319151ac0606c      2497  evidence/audit-run.log
+85550dc637959b95d37ca308850d3881c92ba76a6110e4b0912f642c187dad4d      2951  evidence/bundle.json
+a675887d5c6f9f9109470221c9df39f003e77fb58804aa5898c31fb4b63bd26e      1962  evidence/cache-inventory.json
+1689cb08058c822279ac9115e213dedab6783235619c374a9f89c90f23716c95        47  evidence/console-errors.json
+a612b114dc1b174ad0bd68cdeb37d8748649fd02eb81b09ecb3f83bcb86fd946     11733  evidence/request-inventory.json
+f0c8a1d696fbf81f4506dd627f56e153b8103cbffb04b83105dd1e69537771d2     12867  evidence/responsive.json
+26b16f16b444d48d98cf9968bb8a984920526cf1410e806ba57cc89d44906bad      1718  evidence/verification-summary.txt
+850807b4df2f14a45bcc277f67a349f6ce4bb48e31ed0c221fb00718d63d1693    249728  screenshots/desktop-1440-light-calendar.png
+7e89989f7c73785256faa38378a26d6c556bc2c1966832170bfa394f8238f20a    215537  screenshots/desktop-1440-light-delete-dialog.png
+3487476b30aad8f0b10a8101d63ac781c48d8993319daf2f562fc35b090973a4    210924  screenshots/desktop-1440-light-empty.png
+ca6e8c694db7ced262e48dd37d7394fe7f94f740d9c5d680a09f7e56033314d3    237949  screenshots/desktop-1440-light-insights.png
+c71e2c07a75812f7b8301a7e7b81831d6086ce9e643f3d28706719ad0c629c44    181440  screenshots/desktop-1440-light-insufficient-insights.png
+fc6e0d068bd6e94438810ee402d8ec24dba21c8b83fde958dc63c59f905f9f67    209342  screenshots/desktop-1440-light-log.png
+67b88feec9093f0d3ce54cc2c2e45331c9c9e7b20e7d1d8a5664001afa365115    230039  screenshots/desktop-1440-light-settings.png
+a5c39830b12b41ee6d4a552f7739aa9103d76c9e2149ba2354408fbc456670e9    223877  screenshots/desktop-1440-light-storage-error.png
+85d8d5767836a48b31a278edf1bb05577439e3fbfc1c94c56652e72d65c53426    242389  screenshots/desktop-1440-light-today.png
+bfb660ae952edcc9f7866ab879b55792cbb2fb7699965d4f66747f6ddf273648     64211  screenshots/mobile-320-dark-today.png
+62b87662f668315feca1c0182aa0df8fc78a800adecc1b47883a76082dd2751e     62061  screenshots/mobile-320-light-calendar.png
+9c1f5f01fe0cdf58e8b0bf365f7742c9e03fd73f2664dfb7f1f18cd41affb5e6    102072  screenshots/mobile-390-dark-calendar.png
+8f269fb496267a8aa86b44375418a160dd4cd3d9537d05e019a3f5a8c652d5ef    117854  screenshots/mobile-390-dark-today.png
+51d3377025c8d46153deb7ec0b704668c941b84491308c7bd7e47a9917b647c5     93468  screenshots/mobile-390-light-insights.png

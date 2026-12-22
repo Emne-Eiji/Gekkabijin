@@ -1,0 +1,107 @@
+{
+  "totalBytes": 663406,
+  "totalGzipBytes": 441357,
+  "js": {
+    "files": [
+      {
+        "file": "assets/index-kf_Ele5l.js",
+        "bytes": 266230,
+        "gzipBytes": 81199
+      },
+      {
+        "file": "sw.js",
+        "bytes": 3818,
+        "gzipBytes": 1503
+      }
+    ],
+    "bytes": 270048,
+    "gzipBytes": 82702
+  },
+  "css": {
+    "files": [
+      {
+        "file": "assets/index-CGfxH3Af.css",
+        "bytes": 37806,
+        "gzipBytes": 7105
+      }
+    ],
+    "bytes": 37806,
+    "gzipBytes": 7105
+  },
+  "fonts": {
+    "count": 14,
+    "bytes": 305696,
+    "gzipBytes": 305915
+  },
+  "largest": [
+    {
+      "file": "assets/index-kf_Ele5l.js",
+      "bytes": 266230,
+      "gzipBytes": 81199
+    },
+    {
+      "file": "assets/index-CGfxH3Af.css",
+      "bytes": 37806,
+      "gzipBytes": 7105
+    },
+    {
+      "file": "assets/cormorant-garamond-latin-500-normal-zIXX3Q-H.woff",
+      "bytes": 31372,
+      "gzipBytes": 31393
+    },
+    {
+      "file": "assets/cormorant-garamond-latin-600-normal-2CBVLo0M.woff",
+      "bytes": 31304,
+      "gzipBytes": 31306
+    },
+    {
+      "file": "assets/cormorant-garamond-latin-400-normal-B7YtguxJ.woff",
+      "bytes": 30980,
+      "gzipBytes": 31000
+    },
+    {
+      "file": "assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "bytes": 23396,
+      "gzipBytes": 23424
+    },
+    {
+      "file": "assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "bytes": 23312,
+      "gzipBytes": 23340
+    },
+    {
+      "file": "assets/cormorant-garamond-latin-400-normal-B-1hWBU7.woff2",
+      "bytes": 22876,
+      "gzipBytes": 22904
+    }
+  ],
+  "sourceMapsInDist": [],
+  "serviceWorker": {
+    "precacheCount": 22,
+    "precacheIncludesHeaders": false,
+    "precache": [
+      "/assets/cormorant-garamond-latin-400-normal-B-1hWBU7.woff2",
+      "/assets/cormorant-garamond-latin-400-normal-B7YtguxJ.woff",
+      "/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "/assets/cormorant-garamond-latin-500-normal-zIXX3Q-H.woff",
+      "/assets/cormorant-garamond-latin-600-normal-2CBVLo0M.woff",
+      "/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "/assets/index-CGfxH3Af.css",
+      "/assets/index-kf_Ele5l.js",
+      "/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "/assets/source-sans-3-latin-400-normal-RR2C27NP.woff",
+      "/assets/source-sans-3-latin-500-normal-BHNJO6aI.woff",
+      "/assets/source-sans-3-latin-500-normal-DiWS0tcR.woff2",
+      "/assets/source-sans-3-latin-600-normal-Ck0n4g8U.woff",
+      "/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "/assets/source-sans-3-latin-700-normal-B-h9tW5h.woff",
+      "/assets/source-sans-3-latin-700-normal-CkzU-mV9.woff2",
+      "/icons/gekkabijin-192.png",
+      "/icons/gekkabijin-512.png",
+      "/icons/gekkabijin-maskable-512.png",
+      "/icons/gekkabijin.svg",
+      "/index.html",
+      "/manifest.webmanifest"
+    ]
+  }
+}
