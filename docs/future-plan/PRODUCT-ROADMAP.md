@@ -25,6 +25,7 @@ Statuses: `Documented`, `Research needed`, `Proposed`, `Awaiting owner approval`
 | WO-03 Stages C–G implementation | Completed under WO-03 on `progress`; awaits owner review |
 | WO-03A O-01 import apply, honest deletion, permanent medical boundary (D-26), disclosures, accessibility/update verification and fresh screenshots | Completed on `progress` (2026-12-19); awaits owner review and independent review |
 | WO-03A-B IndexedDB deletion lifecycle correction and verification | Completed on `progress` (2026-12-20); awaits independent review and owner acceptance |
+| WO-03C-F quarantine initialization race correction (IR-05) and independent audit | Accepted / Closed — accepted by the product owner on 2026-12-22, based on the corrected independent audit report (`docs/reports/WO-03C-F-INDEPENDENT-AUDIT-REPORT.md`: PASS WITH LOW FINDINGS) and the subsequent implementation verification; on `progress`, not merged to `main` |
 
 ## 2. Current approved implementation stages (each begins only via a work order)
 
