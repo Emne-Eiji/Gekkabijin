@@ -69,7 +69,7 @@ specifications and remain in force.
    (start-only open periods anchor cycle calculations; end-only and
    boundary-less observations never anchor; only completed periods enter
    duration statistics), the explicit completed-period pairing rule, the
-   reminder and follow-up lifecycle, visual-state differentiation, 
+   reminder and follow-up lifecycle, visual-state differentiation,
    medication-context guidance (withdrawn by the D-18 revision of 2026-12-22),
    twenty validated lifecycle examples, and the checker extensions that assert
    all of them.
