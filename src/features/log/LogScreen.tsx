@@ -65,10 +65,12 @@ export function LogScreen() {
     saveRecord,
     deleteRecord,
     noteQuestionPresented,
+    setDraftDirty,
   } = useAppState();
 
   const existing = records.find((record) => record.date === logDate);
   const [draft, setDraft] = useState<RecordDraft>(() => draftFromRecord(existing, logDate));
+  const [savedDraft, setSavedDraft] = useState<RecordDraft>(() => draftFromRecord(existing, logDate));
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -76,12 +78,22 @@ export function LogScreen() {
 
   // Reset the editor when the selected day changes.
   useEffect(() => {
-    setDraft(draftFromRecord(records.find((record) => record.date === logDate), logDate));
+    const next = draftFromRecord(records.find((record) => record.date === logDate), logDate);
+    setDraft(next);
+    setSavedDraft(next);
     setError(null);
     setStatusMsg(null);
     setQuestion(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logDate]);
+
+  // Report unsaved draft state to the shell so a service-worker update never
+  // reloads over an unsaved draft without an explicit choice (WO-05, G-07).
+  const draftDirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
+  useEffect(() => {
+    setDraftDirty(draftDirty);
+  }, [draftDirty, setDraftDirty]);
+  useEffect(() => () => setDraftDirty(false), [setDraftDirty]);
 
   const patch = (changes: Partial<RecordDraft>) => {
     setDraft((previous) => ({ ...previous, ...changes }));
@@ -108,6 +120,7 @@ export function LogScreen() {
       return;
     }
     setStatusMsg('Saved on this device.');
+    setSavedDraft(draftFromRecord(result.value, logDate));
     const nextRecords: readonly DayRecord[] = existing
       ? records.map((record) => (record.date === logDate ? result.value : record))
       : [...records, result.value];
@@ -128,6 +141,7 @@ export function LogScreen() {
       return;
     }
     setDraft(blankDraft(logDate));
+    setSavedDraft(blankDraft(logDate));
     setQuestion(null);
     setStatusMsg('Record deleted from this device.');
   };

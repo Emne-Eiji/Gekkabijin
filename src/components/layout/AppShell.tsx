@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAppState } from '../../app/AppState';
 import { navItems } from '../../app/navigation';
 import { NavIcon, ShieldIcon } from '../ui/Icons';
 import { CereusMark } from '../botanical/CereusMark';
 import { useServiceWorkerUpdate } from '../../app/useServiceWorkerUpdate';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
 import { WelcomePanel } from './WelcomePanel';
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { section, navigate, toast, dismissToast, status } = useAppState();
+  const { section, navigate, toast, dismissToast, status, draftDirty } = useAppState();
   const { updateReady, applyUpdate, dismissUpdate } = useServiceWorkerUpdate();
+  const [confirmUpdate, setConfirmUpdate] = useState(false);
 
   return (
     <div className="app-shell">
@@ -84,7 +87,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="update-banner" role="status">
           <span>A new version of Gekkabijin is ready. Your records stay on this device.</span>
           <span className="update-banner__actions">
-            <button type="button" className="btn btn--secondary btn--sm" onClick={applyUpdate}>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => {
+                if (draftDirty) setConfirmUpdate(true);
+                else applyUpdate();
+              }}
+            >
               Update now
             </button>
             <button type="button" className="btn btn--ghost btn--sm" onClick={dismissUpdate}>
@@ -99,6 +109,36 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span>{toast}</span>
           <button type="button" onClick={dismissToast} aria-label="Dismiss notification">✕</button>
         </div>
+      )}
+
+      {updateReady && (
+        <Dialog
+          open={confirmUpdate}
+          title="Update Gekkabijin now?"
+          description="A new version is ready. You have an unsaved draft in the daily log."
+          onClose={() => setConfirmUpdate(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmUpdate(false)}>
+                Keep editing
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setConfirmUpdate(false);
+                  applyUpdate();
+                }}
+              >
+                Discard draft and update
+              </Button>
+            </>
+          }
+        >
+          <p>
+            Updating reloads the page and discards the unsaved draft. Save the draft first if you want
+            to keep it.
+          </p>
+        </Dialog>
       )}
     </div>
   );

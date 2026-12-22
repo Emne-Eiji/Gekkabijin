@@ -201,7 +201,11 @@ export function TodayScreen() {
                 <span className={`activity-item__dot activity-item__dot--${item.kind}`} aria-hidden="true" />
                 <div className="activity-item__body">
                   <p className="activity-item__title">{item.title}</p>
-                  <p className="activity-item__detail">{item.detail}</p>
+                  <p
+                    className={`activity-item__detail${item.kind === 'note' ? ' activity-item__detail--note' : ''}`}
+                  >
+                    {item.detail}
+                  </p>
                 </div>
                 <time className="activity-item__date numeric" dateTime={item.date}>{formatShortDate(item.date)}</time>
               </li>

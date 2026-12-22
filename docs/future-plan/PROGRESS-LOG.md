@@ -458,3 +458,34 @@ evidence lives in stage reports under `docs/reports/`.
   WO-04 owner acceptance still pending; five launch-readiness items stay open (Firefox,
   WebKit, real devices, screen readers, deployment); documentation only; nothing pushed,
   merged or deployed; `main` untouched.
+
+## 2026-12-22 — WO-05 Stage G production audit, hardening and release-readiness evidence
+
+- **Scope:** Stage G audit against the production build on `progress`: privacy/network,
+  CSP and security headers, input and stored-data security, automated accessibility,
+  responsive and visual regression, data lifecycle, offline service worker, performance
+  and bundle, documentation and evidence. No redesign, feature phase or deployment.
+- **Findings corrected:** WO05-F01 missing hosting security-header configuration
+  (`public/_headers` added with restrictive CSP, no `unsafe-eval`, no
+  `unsafe-inline`, no wildcards; excluded from the service-worker precache);
+  WO05-F02 service-worker update could reload over an unsaved daily-log draft
+  (draft tracking and explicit confirmation dialog added); WO05-F03 dark-theme
+  contrast failures on the active nav description and future estimated calendar day
+  numbers (dark-only overrides added); WO05-F04 unsupported `browsing-topics`
+  Permissions-Policy token removed before delivery; WO05-F05 CSS title-casing of user
+  notes and reminder sentences corrected. Regression tests added for F02, F03 audit
+  states, F05 and the CSP/headers compatibility.
+- **Evidence:** `scripts/audit-wo05.mjs` (`npm run audit:stage-g`): 40 same-origin
+  requests, 0 external, 0 personal-data URLs, 0 console errors; axe 31 states with 0
+  violations; 92 responsive checks across 320–1440 px in light and dark with 0
+  horizontal overflow and dialogs fitting 320 px; 1 cache with 23 shell entries and
+  0 personal-data entries; 14 curated screenshots in `docs/screenshots/wo05/`. Report
+  and evidence index in `docs/reports/WO-05-STAGE-G-REPORT.md` and
+  `docs/reports/WO-05-EVIDENCE-INDEX.md`.
+- **Limitations:** automated accessibility checks do not establish complete WCAG 2.2 AA
+  conformity; Firefox, WebKit, real-device testing, manual screen-reader testing and
+  deployment verification remain open as LR-01 to LR-05. Production security headers
+  are configured and verified locally only until deployment.
+- **Status:** delivered on `progress` for owner review; independent review of the
+  Stage G package is not performed; nothing pushed, merged, released or deployed;
+  `main` untouched.

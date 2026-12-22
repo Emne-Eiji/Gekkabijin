@@ -974,6 +974,13 @@
   text-transform: capitalize;
 }
 
+/* WO-05 (G-05): user notes and reminder sentences keep their original
+   letter case; only short data labels are title-cased. */
+.activity-item__detail--note,
+.reminder-item .activity-item__detail {
+  text-transform: none;
+}
+
 .activity-item__date {
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
@@ -1874,4 +1881,15 @@
     left: calc(var(--space-4) + 16rem);
     transform: none;
   }
+}
+
+/* --- WO-05 (G-04) dark-theme contrast corrections ----------------------- */
+/* Keep the dark theme at WCAG 2.2 AA text contrast without changing the
+   light theme or the visual system. */
+[data-theme='dark'] .sidebar__link.is-active .sidebar__description {
+  color: var(--color-text-secondary);
+}
+
+[data-theme='dark'] .calendar-day--future {
+  color: var(--color-text-secondary);
 }

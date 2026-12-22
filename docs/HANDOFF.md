@@ -29,7 +29,15 @@ audit (IR-01…IR-06) and hardened the deletion result contract (IR-OBS-07) on
 revised (explicitly non-medical identity; medication functionality removed;
 legacy values read-only), O-06 accepted and closed (existing markers reused and
 mechanically verified), O-07 approved, implemented and verified, and the GitHub
-repository description set and verified. Owner review is pending. Nothing is
+repository description set and verified; WO-04 was accepted by the owner.
+**WO-05 (2026-12-22) ran the Stage G production audit and hardening on
+`progress`:** privacy/network audit, CSP and security headers configuration
+(`public/_headers`), input/stored-data review, automated accessibility audit
+(31 states, zero violations), nine-width responsive and visual audit,
+data-lifecycle and offline verification, bundle review and evidence package.
+Five low/medium/high findings were corrected (security headers, update over an
+unsaved draft, dark-theme contrast, an unsupported header token, letter case
+of user notes). Owner review and independent review are pending. Nothing is
 merged to `main`.
 
 This document is the contributor guide: how the project is run, how to work in
@@ -195,6 +203,7 @@ npm run test:unit           # Vitest unit suite (domain engine, storage, transfe
 npm run build               # tsc -b && vite build (fills the precache list in dist/sw.js)
 npm run preview             # serve the production build at http://localhost:4173
 npm run test:e2e            # Playwright: app on 5173 and offline tests on the 4173 preview (CI=1 for verification runs)
+npm run audit:stage-g       # WO-05 Stage G audit against dist/ with the shipped headers (run npm run build first)
 node scripts/verify-spec-examples.mjs   # spec arithmetic + schema + eligibility checks
 node scripts/verify-docs.mjs            # documentation consistency checks
 
@@ -208,9 +217,13 @@ stores records. Browser storage is not automatically encrypted. Export,
 merge-by-default import with conflict choices and atomic apply, explicit
 replace confirmation and honest deletion outcomes are implemented. The
 permanent medical boundary and required disclosures are recorded in
-`docs/MEDICAL-BOUNDARY.md`. Exact verification results and the list of open
-items are in `docs/reports/WO-03A-COMPLETION-REPORT.md`; storage and offline
-behaviour are described in `docs/STORAGE-AND-OFFLINE.md`.
+`docs/MEDICAL-BOUNDARY.md`. Security headers and CSP for the hosting layer are
+in `public/_headers` (verified locally against the production build; not
+active on any deployed origin until a deployment verifies the response).
+Exact Stage G verification results and the evidence index are in
+`docs/reports/WO-05-STAGE-G-REPORT.md` and
+`docs/reports/WO-05-EVIDENCE-INDEX.md`; storage and offline behaviour are
+described in `docs/STORAGE-AND-OFFLINE.md`.
 
 ## 4. Document map
 
@@ -231,7 +244,10 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/TEST-PLAN.md` | Status convention, verified baseline results, full planned case matrix |
 | `docs/DECISIONS.md` | D-01…D-25 approved (D-19…D-25 accepted with Stage A under WO-01D, 2026-12-01), D-26 approved (WO-03A, 2026-12-19), D-18 revised (2026-12-22), carried-forward approvals, open decisions (O-01, O-06 and O-07 resolved) |
 | `docs/ASSETS.md` | Asset inventory: artwork, icons, screenshots, fonts, licences |
-| `docs/STORAGE-AND-OFFLINE.md` | Implemented local storage, export/import format and status, service-worker and offline behaviour |
+| `docs/STORAGE-AND-OFFLINE.md` | Implemented local storage, export/import format and status, service-worker and offline behaviour, security headers and CSP |
+| `public/_headers` | Hosting security headers (CSP without `unsafe-eval`/`unsafe-inline`/wildcards, `nosniff`, `no-referrer`, `Permissions-Policy`, frame restriction, HSTS); verified locally only until deployment |
+| `docs/reports/WO-05-STAGE-G-REPORT.md` | WO-05 Stage G production audit report: findings, audit results, verification matrix, limitations |
+| `docs/reports/WO-05-EVIDENCE-INDEX.md` | WO-05 evidence artifacts, reproduction steps and review package contents |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
@@ -318,20 +334,32 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
   **O-07** approved decision implemented and verified (approximate dates are
   retained and calculation-inert); **D-18** revised (explicitly non-medical
   identity, medication functionality removed, legacy values read-only).
-- Not yet done: independent review of the WO-03A, WO-03A-B and complete
-  `progress` diff (no independent reviewer was available); deployment;
-  real-device and screen-reader testing; Firefox/WebKit verification. Fresh WO-03A
-  verification screenshots exist in `docs/screenshots/`; the older 12 Stage A
-  baseline screenshots are retained as historical evidence.
+- WO-05 Stage G (2026-12-22) corrected five findings: missing hosting
+  security-header configuration (`public/_headers` added); a service-worker
+  update reloading over an unsaved daily-log draft (draft tracking and a
+  confirmation dialog added); dark-theme text contrast on the active nav
+  description and future calendar day numbers; an unsupported
+  `Permissions-Policy` feature token; and CSS title-casing of user notes and
+  reminder sentences. All have regression coverage except the header token,
+  which is covered by the zero-warning audit result. Automated axe now reports
+  zero violations across 31 states; responsive checks report zero horizontal
+  overflow at nine widths in light and dark.
+- Remaining limitations: automated accessibility checks do not establish
+  complete WCAG 2.2 AA conformity; manual screen-reader testing, real-device
+  testing, Firefox/WebKit verification and deployment verification remain
+  open as LR-01 to LR-05. The production headers are configured and verified
+  locally only. WO-05 verification screenshots are in `docs/screenshots/wo05/`;
+  the older baseline and WO-03A screenshots are retained as historical evidence.
 
 ## 8. Recommended next stage (requires a new work order)
 
-WO-03A, the WO-03A-B deletion lifecycle correction, the workspace boundary
-correction, WO-03C, WO-03C-F and WO-04 are delivered on `progress` and await
-the owner's review. O-01, O-06 and O-07 are resolved and D-18 is revised. An
-independent review of the `progress` diff remains outstanding. An
-independent review of the WO-03A, WO-03A-B and complete
-`progress` diff, deployment (D-11 hosting direction), real-device and
-screen-reader accessibility testing and Firefox/WebKit verification are the
-remaining release steps; each begins only with an explicit work order. Nothing
-is merged to `main` until the owner accepts the delivery.
+WO-05 Stage G (privacy, security, accessibility, responsive, visual,
+data-lifecycle, offline and performance audit with evidence and hardening) is
+delivered on `progress` and awaits the owner's review. The next planned step
+is independent review of the Stage G evidence package; it has not been
+performed by the implementation side and begins only with an explicit review
+work order. The five launch-readiness items remain open and separate:
+LR-01 Firefox compatibility, LR-02 WebKit compatibility, LR-03 real-device
+testing, LR-04 manual screen-reader testing, LR-05 deployment and production
+verification (D-11 hosting direction). Each begins only with an explicit work
+order. Nothing is merged to `main` until the owner accepts the delivery.

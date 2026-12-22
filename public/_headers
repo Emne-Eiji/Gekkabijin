@@ -1,0 +1,23 @@
+# Gekkabijin — production security headers (WO-05, G-02).
+#
+# Format: Cloudflare Pages / Netlify `_headers`. Vite copies this file from
+# `public/` to the build output root (`dist/_headers`) for the hosting
+# platform to read. It is not precached by the service worker.
+#
+# These headers take effect only when the host serves the built output. They
+# are verified locally against a static server that applies them; they are
+# not active on any deployed origin until a separate, owner-authorized
+# deployment verifies the actual HTTP response.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=()
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# The service worker must be revalidated so updates are detected promptly.
+/sw.js
+  Cache-Control: no-cache

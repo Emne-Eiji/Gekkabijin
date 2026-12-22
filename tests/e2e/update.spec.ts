@@ -141,3 +141,54 @@ test('service-worker update waits for user choice and a failed update keeps the 
     await new Promise<void>((resolve) => app.server.close(() => resolve()));
   }
 });
+test('update never reloads over an unsaved daily-log draft without an explicit choice', async ({ page }) => {
+  const app = await startStaticServer();
+  try {
+    await page.goto(`${app.url}/`);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await expect
+      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15_000 })
+      .toBe(true);
+
+    // Start an unsaved draft in the daily log.
+    const width = page.viewportSize()?.width ?? 1440;
+    const nav = width < 900 ? page.locator('.mobile-nav') : page.locator('.sidebar__nav');
+    await nav.getByText('Log', { exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+    await page.getByRole('switch', { name: 'Bleeding observed on this day' }).click();
+    await page.locator('#log-notes').fill('Unsaved draft that must survive until I choose.');
+
+    // A valid update installs and waits.
+    app.setMutation('valid');
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration?.update();
+    });
+    await expect(page.getByText('A new version of Gekkabijin is ready.')).toBeVisible({ timeout: 15_000 });
+
+    // "Update now" must not reload while the draft is dirty.
+    await page.getByRole('button', { name: 'Update now' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('unsaved draft');
+    await expect(page.locator('#log-notes')).toHaveValue('Unsaved draft that must survive until I choose.');
+
+    // Keep editing: dialog closes, draft stays, no reload happened.
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('#log-notes')).toHaveValue('Unsaved draft that must survive until I choose.');
+
+    // Explicit choice to discard the draft and update reloads into the new shell.
+    await page.getByRole('button', { name: 'Update now' }).click();
+    const reloaded = page.waitForEvent('load');
+    await page.getByRole('button', { name: 'Discard draft and update' }).click();
+    await reloaded;
+    await expect(page.locator('meta[name="gekkabijin-test-update"]')).toHaveAttribute('content', 'applied');
+    await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+    await expect(page.locator('#log-notes')).toHaveValue('');
+  } finally {
+    await new Promise<void>((resolve) => app.server.close(() => resolve()));
+  }
+});

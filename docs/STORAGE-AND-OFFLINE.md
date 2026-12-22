@@ -197,7 +197,8 @@ claims complete deletion when the underlying operation did not succeed.
   change produces a new cache name `gekkabijin-shell-<build version>`.
 - **Cache contents:** application shell files only. Service-worker requests to
   other origins are not intercepted and not cached. Journal records stay in
-  IndexedDB only and never enter Cache Storage.
+  IndexedDB only and never enter Cache Storage. Hosting configuration files
+  such as `_headers` are excluded from the precache list by the build plugin.
 - **Fetch strategy:** navigation requests are answered with the cached
   `index.html` (section hash only, D-07). Same-origin static files are served
   from the cache first, otherwise from the network. Cache matching uses
@@ -206,12 +207,38 @@ claims complete deletion when the underlying operation did not succeed.
   shows a non-blocking banner offering to reload when convenient; the new
   worker activates only after the user chooses (or when all tabs are closed).
   Old caches are removed on activation. A failed or interrupted update leaves
-  the old active worker serving the shell; nothing is reloaded over
-  unsaved work.
+  the old active worker serving the shell. When the daily-log editor holds an
+  unsaved draft, choosing Update now opens a confirmation dialog first; the
+  draft is kept unless the user explicitly chooses to discard it and update
+  (WO-05, G-07).
 - **Manifest:** `public/manifest.webmanifest` (name, short name, description,
   theme colours, display `standalone`, icons including a maskable icon).
 
-## 6. What is not present
+## 6. Security headers and Content Security Policy (WO-05)
+
+- **`public/_headers`:** a Cloudflare Pages / Netlify header file copied by the
+  Vite build to `dist/_headers`. It sets a restrictive Content Security
+  Policy (`default-src 'self'`; `script-src 'self'`; `style-src 'self'`;
+  `img-src 'self'`; `font-src 'self'`; `connect-src 'self'`; `manifest-src
+  'self'`; `worker-src 'self'`; `media-src 'none'`; `object-src 'none'`;
+  `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`), with no
+  `unsafe-eval`, no `unsafe-inline` and no wildcard. It also sets
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a
+  restrictive `Permissions-Policy`, `X-Frame-Options: DENY`,
+  `Cross-Origin-Opener-Policy: same-origin`, HSTS, and `Cache-Control:
+  no-cache` for `/sw.js`.
+- **Compatibility:** the production build (including the service worker,
+  offline reload and update flow) is verified under these headers by
+  `tests/e2e/security-headers.spec.ts` and `scripts/audit-wo05.mjs`, with zero
+  CSP violations and zero external requests. The service-worker precache uses
+  only same-origin shell files.
+- **Deployment limitation:** these headers are effective only when the host
+  serves the built output. They are verified locally against a static server
+  that applies `dist/_headers`; they are not active on any deployed origin
+  until a separate deployment work order verifies the actual HTTP response
+  (LR-05 remains open).
+
+## 7. What is not present
 
 - No backend, account, cloud sync, analytics, telemetry or remote asset.
 - No push notification, badge or notification permission request (D-25).

@@ -125,6 +125,34 @@ they do not replace the Stage A baseline evidence in §4.
 | `docs/screenshots/wo03a-insights-desktop-1440.png` | 1440×900, Insights, full page | Same capture; forecast card and general disclosure |
 | `docs/screenshots/wo03a-settings-desktop-1440.png` | 1440×900, Settings, full page | Same capture; privacy, import/export, deletion and About disclosure |
 
+## 4c. WO-05 Stage G verification screenshots (evidence, not product artwork)
+
+The 14 `docs/screenshots/wo05/*.png` files are **verification evidence**
+captured on 2026-12-22 from the running production build with `dist/_headers`
+applied by `scripts/audit-wo05.mjs` (fixed clock 2026-12-22, fictional
+verification fixtures in a throwaway browser profile). They are viewport
+screenshots (not full page), are not product sample data, are not shipped and
+are not referenced by the application. They demonstrate the five sections,
+a representative dialog, empty/insufficient-data states, the storage-error
+state, light and dark themes and narrow mobile layouts.
+
+| File | Viewport / theme / state |
+|---|---|
+| `docs/screenshots/wo05/desktop-1440-light-today.png` | 1440×900, light, Today with seeded records and follow-up |
+| `docs/screenshots/wo05/desktop-1440-light-calendar.png` | 1440×900, light, Calendar with markers and estimate |
+| `docs/screenshots/wo05/desktop-1440-light-log.png` | 1440×900, light, Log editor |
+| `docs/screenshots/wo05/desktop-1440-light-insights.png` | 1440×900, light, Insights with forecast and statistics |
+| `docs/screenshots/wo05/desktop-1440-light-settings.png` | 1440×900, light, Settings (estimates, appearance, privacy) |
+| `docs/screenshots/wo05/desktop-1440-light-delete-dialog.png` | 1440×900, light, Delete all journal data confirmation dialog |
+| `docs/screenshots/wo05/desktop-1440-light-empty.png` | 1440×900, light, empty Today state |
+| `docs/screenshots/wo05/desktop-1440-light-insufficient-insights.png` | 1440×900, light, Insights not-enough-history state |
+| `docs/screenshots/wo05/desktop-1440-light-storage-error.png` | 1440×900, light, local storage unavailable error state |
+| `docs/screenshots/wo05/mobile-390-dark-today.png` | 390×844, dark, Today |
+| `docs/screenshots/wo05/mobile-390-dark-calendar.png` | 390×844, dark, Calendar |
+| `docs/screenshots/wo05/mobile-390-light-insights.png` | 390×844, light, Insights |
+| `docs/screenshots/wo05/mobile-320-light-calendar.png` | 320×568, light, Calendar (narrow mobile) |
+| `docs/screenshots/wo05/mobile-320-dark-today.png` | 320×568, dark, Today (narrow mobile) |
+
 ## 5. Fonts (production assets, third-party)
 
 Bundled locally via Fontsource packages; no remote font requests.

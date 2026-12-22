@@ -72,6 +72,8 @@ export interface AppStateValue {
   readonly logDate: LocalDate;
   readonly logReturnTo: Section;
   readonly toast: string | null;
+  /** True while the daily-log editor holds unsaved changes (WO-05, G-07). */
+  readonly draftDirty: boolean;
 
   navigate: (section: Section) => void;
   openLog: (date: string, returnTo?: Section) => void;
@@ -88,6 +90,7 @@ export interface AppStateValue {
   setSelectedDate: (date: string) => void;
   setCalendarMonth: (month: CalendarMonth) => void;
   dismissToast: () => void;
+  setDraftDirty: (dirty: boolean) => void;
   reload: () => Promise<void>;
 }
 
@@ -138,6 +141,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [logDate, setLogDate] = useState<LocalDate>(() => localTodayOf(new Date()));
   const [logReturnTo, setLogReturnTo] = useState<Section>('today');
   const [toast, setToast] = useState<string | null>(null);
+  const [draftDirty, setDraftDirty] = useState(false);
   const [deletionStatus, setDeletionStatus] = useState<DeletionStatus>(() =>
     repoRef.current
       ? repoRef.current.getDeletionStatus()
@@ -463,6 +467,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const setSelectedDate = useCallback((date: string) => setSelectedDateState(parseLocalDate(date)), []);
 
   const dismissToast = useCallback(() => setToast(null), []);
+  const updateDraftDirty = useCallback((dirty: boolean) => setDraftDirty(dirty), []);
 
   const value = useMemo<AppStateValue>(
     () => ({
@@ -483,6 +488,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       logDate,
       logReturnTo,
       toast,
+      draftDirty,
       navigate,
       openLog,
       closeLog,
@@ -498,6 +504,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setSelectedDate,
       setCalendarMonth,
       dismissToast,
+      setDraftDirty: updateDraftDirty,
       reload: load,
     }),
     [
@@ -518,6 +525,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       logDate,
       logReturnTo,
       toast,
+      draftDirty,
       navigate,
       openLog,
       closeLog,
@@ -532,6 +540,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       noteQuestionPresented,
       setSelectedDate,
       dismissToast,
+      updateDraftDirty,
       load,
     ],
   );

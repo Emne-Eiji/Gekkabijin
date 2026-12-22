@@ -737,3 +737,16 @@ test('no horizontal overflow at 320px width on the primary sections', async ({ p
     expect(overflow, `${section} horizontal overflow in CSS px`).toBeLessThanOrEqual(0);
   }
 });
+
+test('follow-up reminders and journal notes keep their original letter case (WO-05 G-05)', async ({ page }) => {
+  await seedJournal(page, [
+    { date: daysAgo(12), bleeding: { classification: 'menstrual', flow: 'spotting' } },
+    { date: daysAgo(1), journal: { notes: 'a quiet day with lowercase words.' } },
+  ]);
+  const note = page.locator('.activity-item__detail--note');
+  await expect(note).toContainText('a quiet day with lowercase words.');
+  expect(await note.evaluate((el) => getComputedStyle(el).textTransform)).toBe('none');
+  const reminder = page.locator('.reminder-item .activity-item__detail');
+  await expect(reminder.first()).toBeVisible();
+  expect(await reminder.first().evaluate((el) => getComputedStyle(el).textTransform)).toBe('none');
+});

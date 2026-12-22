@@ -4,7 +4,7 @@
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
 WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
-workspace boundary correction and WO-03C
+workspace boundary correction, WO-03C, WO-04 and WO-05
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -58,8 +58,14 @@ then the documents below as needed.
   O-06 and O-07 are resolved; D-18 is revised (2026-12-22): the product is
   explicitly non-medical and has no medication functionality. WO-03C-F was
   accepted and closed by the owner on 2026-12-22; the D-18 / O-06 / O-07
-  closure work was delivered on `progress` on 2026-12-22 and awaits owner
-  review.
+  closure work was delivered on `progress` on 2026-12-22 and accepted by the
+  owner under WO-04. **WO-05 Stage G** was delivered on `progress` on
+  2026-12-22: privacy/network audit, CSP and security headers
+  (`public/_headers`), input/stored-data review, automated accessibility audit
+  (31 states, zero violations), nine-width responsive and visual audit,
+  lifecycle/offline verification, bundle review and a reproducible evidence
+  package. Owner review and independent review are pending; launch-readiness
+  items LR-01 to LR-05 remain open.
   Nothing is merged to `main`. See [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
@@ -119,3 +125,5 @@ specifications govern.
 | [reports/WO-03A-B-COMPLETION-REPORT.md](reports/WO-03A-B-COMPLETION-REPORT.md) | The WO-03A-B correction report: confirmed IndexedDB deletion lifecycle defect, tracked request correction, state machine, lifecycle tests A–G, focused and full verification results, commit hashes and remaining limitations |
 | [reports/WO-03C-REMEDIATION-REPORT.md](reports/WO-03C-REMEDIATION-REPORT.md) | The WO-03C remediation report: independent audit findings IR-01 through IR-06 corrected with regression tests, deletion result contract hardened (IR-OBS-07), documentation reconciled, verification results and remaining limitations |
 | [reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md](reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md) | The workspace boundary correction report: authorized root, permanent policy, relocation and hash verification of six delivery artifacts, parent-directory verification, audit findings and commit information |
+| [reports/WO-05-STAGE-G-REPORT.md](reports/WO-05-STAGE-G-REPORT.md) | The WO-05 Stage G report: starting state, findings with corrections and regression tests, audit results G-01 to G-09, verification matrix, limitations and open launch-readiness items |
+| [reports/WO-05-EVIDENCE-INDEX.md](reports/WO-05-EVIDENCE-INDEX.md) | The WO-05 evidence index: artifacts, reproduction steps, review archive contents and cleanliness statement |

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -35,7 +35,11 @@ function appShellServiceWorker(): Plugin {
       } catch {
         return;
       }
-      const files = collectFiles(outDir).filter((file) => file !== swPath);
+      // Hosting configuration files (for example `_headers`) are copied to
+      // the output for the host, not precached as application shell assets.
+      const files = collectFiles(outDir).filter(
+        (file) => file !== swPath && !basename(file).startsWith('_'),
+      );
       const urls = files.map((file) => `/${relative(outDir, file).split(sep).join('/')}`).sort();
       const hash = createHash('sha256');
       for (const file of files.sort()) {

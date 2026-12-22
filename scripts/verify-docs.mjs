@@ -72,11 +72,36 @@ const required = [
   'docs/reports/WO-03A-COMPLETION-REPORT.md',
   'docs/reports/WO-03A-B-COMPLETION-REPORT.md',
   'docs/reports/WO-03C-REMEDIATION-REPORT.md',
+  'docs/reports/WO-05-STAGE-G-REPORT.md',
+  'docs/reports/WO-05-EVIDENCE-INDEX.md',
 ];
 for (const path of required) expectFile(path, 'required deliverable');
 
 // Removed in WO-01A WP5: obsolete standalone development-prompt document.
 expectAbsent('docs/GLM-5.4-INITIAL-PROMPT.md', 'obsolete agent prompt removed in WO-01A');
+
+// WO-05 WP2: hosting security headers and restrictive CSP configuration.
+const headers = expectFile('public/_headers', 'hosting security headers');
+for (const needle of [
+  'Content-Security-Policy:',
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  'X-Content-Type-Options: nosniff',
+  'Referrer-Policy: no-referrer',
+  'Permissions-Policy:',
+  'Strict-Transport-Security:',
+]) {
+  expectContains(headers, needle, 'public/_headers');
+}
+if (headers !== null && /unsafe-eval|unsafe-inline/.test(headers)) {
+  failures.push('public/_headers: unsafe-eval/unsafe-inline is not permitted');
+}
 
 // Binary assets restored in WO-01A WP4 (public/icons + docs/screenshots).
 const requiredAssets = [
