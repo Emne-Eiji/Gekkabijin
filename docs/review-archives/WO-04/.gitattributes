@@ -1,0 +1,3 @@
+# Review archive files must be byte-identical on every platform so that
+# SHA256SUMS verifies the checked-out files and the patch applies reliably.
+* -text

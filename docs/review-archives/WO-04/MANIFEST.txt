@@ -1,0 +1,22 @@
+Gekkabijin WO-04 independent review archive (D-18 / O-06 / O-07)
+Archive branch: review-archive/wo-04-review; directory docs/review-archives/WO-04/
+Prepared 2026-12-22.
+
+Review provenance:
+- Published baseline: 7c379aa644a7588570d3a412190d924f67e8720c (tree 527c4de6988e1ff593f38e9d97cecd9bdb8ac092)
+- Original audit target: 30f25b4569dd4b6d94945c5fd4439c2a786dc976 (tree f96c5b23403f8332e796319044ad316db356956f) - independent audit verdict PASS WITH LOW FINDINGS
+- Corrected final target: 0bbca150aa5c7f1bf3b219f302f6420f49da4261 (tree 14688b3d801e36887c3b02c07a0cdd8afd891a9f) - corrected by implementation side, NOT independently audited
+
+Files (bytes, SHA-256):
+.gitattributes                                156  68479ccf1b824c42de7261e1f4bb1fa33bceb51f70631cbcdf43efd65fd3788a
+README.md                                    8584  7ed34cca1a7480c32adb96a86b8fa8e6195c705642ac4ae50d8290b42767c758
+AUDIT-REPORT-WO-04.md                       30789  c512d368352108d04623f95aa7c99f5f7eba98686898488379c45ba1f12d0b2d
+CORRECTION-ADDENDUM-WO-04.md                 4277  b6866744ddd1629b1289c9b9a2c58cbc3dec7bcedf7e68ab1ea0d8175574615f
+WO-04-D18-O06-O07-CLOSURE-REPORT.md          7119  f61d91f575568358d10205e1f50c82791f3e3351fa680eb09a558a996b82b03f
+WO-04-FULL-DIFF.patch                      426515  5c14d6092eda4994ffd44f22e1875c5a92fa59e6bf4dee4fb895d79f15b622b9
+WO-04-SUBSET-DIFF.patch                    227220  283b41e746d615c7f9049382e4e4d3a29cd8c51b9d184ac630198806911da8b5
+SHA256SUMS                                    620  ebf00d42c9bde68d24b835857a7c12a6133dfdfe2675d2682cd08ccd6d8828e7
+MANIFEST.txt                             (this file)  (not self-hashed)
+
+Verify checksums: sha256sum -c SHA256SUMS (Git Bash from this directory).
+MANIFEST.txt is not listed in SHA256SUMS (it contains the checksums).
