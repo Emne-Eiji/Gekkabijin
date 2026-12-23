@@ -1,0 +1,34 @@
+WO-05A verification summary
+Date: 2026-12-23
+Workspace: D:/Alien_Workspace/Cherry Studio Workspace/GEKKABIJIN
+Environment: Windows Git Bash; Node v26.15.1; Playwright 1.65.1; bundled Chromium headless
+
+Commands on the corrected target tree:
+npm run typecheck                 exit 0
+npm run typecheck:tests           exit 0
+npm run test:unit                 exit 0  (22 files, 430 tests passed)
+npm run build                     exit 0  (88 modules, no warnings, built in 962 ms; dist/_headers emitted; no source maps; 22 precache entries)
+node scripts/verify-spec-examples.mjs  exit 0  (ALL CHECKS PASSED, 1111 checks)
+node scripts/verify-docs.mjs      exit 0  (36 required documents, 31 asset files, 21 living documents)
+CI=1 npm run test:e2e             exit 0  (66 passed: 33 desktop + 33 mobile; 48 existing + 18 new runs = 9 new cases x 2 projects)
+npm run audit:stage-g             exit 0
+
+Focused regression runs:
+tests/e2e/app.spec.ts WO-05A AUD-01 letter-case test: passed desktop + mobile (failed on WO-05 target before correction)
+tests/e2e/draft-guard.spec.ts (7 cases): passed desktop + mobile (failed on WO-05 target before correction)
+tests/e2e/update.spec.ts (3 cases, including update-vs-navigation race): passed desktop + mobile
+
+Final audit evidence (from the same run):
+bundle: 666302 bytes total; JS 272713 (gzip 83440; includes sw.js 3818 / 1503); CSS 38037 (gzip 7153); fonts 305696 in 14 files
+network: 40 requests, 0 external, 0 personal-data URLs, 0 console warnings/errors, 0 page errors
+axe: 35 states, 0 violation types total, 0 serious/critical (four new calendar date-detail states: desktop/mobile x light/dark)
+responsive: 94 checks, 0 horizontal overflow failures, 4/4 dialogs fit at 320px
+update dialog at 320px (light+dark): 2/2 checks passed (both actions visible/enabled/inside viewport/operable, essential content inside viewport, no clipping, draft kept)
+cache: 1 cache, 23 entries, 0 personal-data entries, 0 non-same-origin, offline record visible=true
+screenshots: 14 runtime PNGs
+
+Limits:
+- In-app draft guard does not cover browser refresh, tab closure, crash, OS termination or power loss; no beforeunload prompt or automatic draft recovery.
+- Automated axe does not establish complete WCAG 2.2 AA conformity.
+- Firefox, WebKit, physical devices, manual screen readers and deployment verification were not run (LR-01 to LR-05 open).
+- This is implementation-side verification, not independent audit or owner acceptance.

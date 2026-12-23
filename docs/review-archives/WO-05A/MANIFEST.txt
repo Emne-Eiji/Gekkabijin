@@ -1,0 +1,37 @@
+WO-05A independent audit finding closure review archive — MANIFEST
+Generated 2026-12-23
+WO-05A target commit: ded8d24ae5eae255625a51b83dcbb8c29fba3eb5
+WO-05A target tree:   767262213addfa91629162b59599b2fbe44ef03c
+WO-05A implementation commit: a28da1ebd24b8506e67d21a6f30bea056694f949
+Public baseline: 7c379aa644a7588570d3a412190d924f67e8720c
+WO-05 target tree: 9bd9ca40f52aa3666c116ea1d6630591e85794c6
+
+SHA256                                                            SIZE    PATH
+705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da         8  .gitattributes
+60e2123b81dae90c28766782e18547a51389ff9ba10782b5dd5be36d00e73761      7534  README.md
+5f3fc9ee714ab20067988bbbfdab287bcbcebd9fc412c760747d3ccd64b88d94     13602  WO-05-EVIDENCE-INDEX.md
+fee7cf20bca6a0406a04189208c1dd2348987a41aa9eb8ba89bb60f3cd75971b     15787  WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md
+454f9771178766e48a2e24d9a93f3c9f44747c9384bcfed738bb681827160c32   3704091  WO-05A-FULL-DIFF.patch
+52ec22d04b5bb7bc339b2e6d328ae182d4b5e7825d1f21cd71c41fd8d605eca7    659239  WO-05A-SUBSET-DIFF.patch
+4fa8b2a1b7260da905f72ea1bb7fef942ad8b5a78e0960d439a2d1d98a573b77      5372  evidence/a11y.json
+ee22d4fdc71baaa56587f3b5ba63f554610828a08bade2a17d8cfeead2c304cd      2780  evidence/audit-run.log
+e4548580dad1160b55180ba62ed2429321089f75949985db64196c456f51aa8c      2951  evidence/bundle.json
+e35e18c96c29c4409cef5f0cea97f6da0ebc78bd31b0585e5ce1cc9fa112e088      1962  evidence/cache-inventory.json
+1689cb08058c822279ac9115e213dedab6783235619c374a9f89c90f23716c95        47  evidence/console-errors.json
+3977d5537e703fdd7f078a941b3d8c24f9dfe2166426ff53f18f5ba3581b757a     11726  evidence/request-inventory.json
+67763b6e1e661e366bcd333a0b424a2185c2136362ef8a330ed468e05a64a9c6     18313  evidence/responsive.json
+ea13d661037e776c7fdc06a986971bacc002710e40c341b1195fc54df8e37ee8      2465  evidence/verification-summary.txt
+89d1419bded4bda897db769678b9fadce66355cd5117d858884fad0c08688aec    249757  screenshots/desktop-1440-light-calendar.png
+d8cd39582c65335cc4b67f997964129f6baa2d5d1e26328016baedb3b532d703    214925  screenshots/desktop-1440-light-delete-dialog.png
+3487476b30aad8f0b10a8101d63ac781c48d8993319daf2f562fc35b090973a4    210924  screenshots/desktop-1440-light-empty.png
+ca6e8c694db7ced262e48dd37d7394fe7f94f740d9c5d680a09f7e56033314d3    237949  screenshots/desktop-1440-light-insights.png
+c71e2c07a75812f7b8301a7e7b81831d6086ce9e643f3d28706719ad0c629c44    181440  screenshots/desktop-1440-light-insufficient-insights.png
+fc6e0d068bd6e94438810ee402d8ec24dba21c8b83fde958dc63c59f905f9f67    209342  screenshots/desktop-1440-light-log.png
+67b88feec9093f0d3ce54cc2c2e45331c9c9e7b20e7d1d8a5664001afa365115    230039  screenshots/desktop-1440-light-settings.png
+a5c39830b12b41ee6d4a552f7739aa9103d76c9e2149ba2354408fbc456670e9    223877  screenshots/desktop-1440-light-storage-error.png
+85d8d5767836a48b31a278edf1bb05577439e3fbfc1c94c56652e72d65c53426    242389  screenshots/desktop-1440-light-today.png
+bfb660ae952edcc9f7866ab879b55792cbb2fb7699965d4f66747f6ddf273648     64211  screenshots/mobile-320-dark-today.png
+62b87662f668315feca1c0182aa0df8fc78a800adecc1b47883a76082dd2751e     62061  screenshots/mobile-320-light-calendar.png
+9c1f5f01fe0cdf58e8b0bf365f7742c9e03fd73f2664dfb7f1f18cd41affb5e6    102072  screenshots/mobile-390-dark-calendar.png
+8f269fb496267a8aa86b44375418a160dd4cd3d9537d05e019a3f5a8c652d5ef    117854  screenshots/mobile-390-dark-today.png
+51d3377025c8d46153deb7ec0b704668c941b84491308c7bd7e47a9917b647c5     93468  screenshots/mobile-390-light-insights.png
