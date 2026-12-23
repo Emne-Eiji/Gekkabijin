@@ -192,3 +192,69 @@ test('update never reloads over an unsaved daily-log draft without an explicit c
     await new Promise<void>((resolve) => app.server.close(() => resolve()));
   }
 });
+
+test('update confirmation and the in-app navigation confirmation cannot race or bypass draft protection', async ({
+  page,
+}) => {
+  const app = await startStaticServer();
+  try {
+    await page.goto(`${app.url}/`);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await expect
+      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15_000 })
+      .toBe(true);
+
+    const width = page.viewportSize()?.width ?? 1440;
+    const nav = width < 900 ? page.locator('.mobile-nav') : page.locator('.sidebar__nav');
+    await nav.getByText('Log', { exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+    await page.locator('#log-notes').fill('Unsaved draft across update and navigation guards.');
+    await page.getByRole('switch', { name: 'Bleeding observed on this day' }).click();
+
+    app.setMutation('valid');
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration?.update();
+    });
+    await expect(page.getByText('A new version of Gekkabijin is ready.')).toBeVisible({ timeout: 15_000 });
+
+    // The update dialog opens first, inerting the page. Escape keeps the draft.
+    await page.getByRole('button', { name: 'Update now' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText('Update Gekkabijin now?');
+    await expect(page.locator('#root')).toHaveJSProperty('inert', true);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('#log-notes')).toHaveValue('Unsaved draft across update and navigation guards.');
+    await expect(page.locator('#root')).toHaveJSProperty('inert', false);
+
+    // With the update banner still present, navigation shows only the navigation confirmation.
+    await nav.getByText('Today', { exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText(/unsaved draft/i);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(page.locator('#root')).toHaveJSProperty('inert', true);
+    await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('#log-notes')).toHaveValue('Unsaved draft across update and navigation guards.');
+
+    // Discarding for navigation proceeds to Today; the update banner remains available.
+    await nav.getByText('Today', { exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Discard draft and continue' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // No draft remains, so Update now reloads directly without another dialog.
+    const reloaded = page.waitForEvent('load');
+    await page.getByRole('button', { name: 'Update now' }).click();
+    await reloaded;
+    await expect(page.locator('meta[name="gekkabijin-test-update"]')).toHaveAttribute('content', 'applied');
+  } finally {
+    await new Promise<void>((resolve) => app.server.close(() => resolve()));
+  }
+});

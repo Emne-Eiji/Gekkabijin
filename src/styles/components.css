@@ -380,6 +380,11 @@
   transition: all var(--motion-fast) var(--ease-out);
 }
 
+/* WO-05A (AUD-01): chips that render user-entered text (custom symptoms). */
+.chip--user-text {
+  text-transform: none;
+}
+
 .chip:hover {
   border-color: var(--color-rose);
   color: var(--color-text);
@@ -974,9 +979,11 @@
   text-transform: capitalize;
 }
 
-/* WO-05 (G-05): user notes and reminder sentences keep their original
-   letter case; only short data labels are title-cased. */
+/* WO-05 (G-05) / WO-05A (AUD-01): user notes, custom symptom details and
+   reminder sentences keep their original letter case; only application
+   labels are title-cased. */
 .activity-item__detail--note,
+.activity-item__detail--user-text,
 .reminder-item .activity-item__detail {
   text-transform: none;
 }
@@ -1195,7 +1202,16 @@
 
 .detail-list dd {
   margin: 0;
+}
+
+/* WO-05A (AUD-01): application-authored detail values keep their label
+   casing; user notes and custom symptoms use `.detail-list__user-text`. */
+.detail-list__value {
   text-transform: capitalize;
+}
+
+.detail-list__user-text {
+  text-transform: none;
 }
 
 .date-detail .btn {
@@ -1339,7 +1355,17 @@
   gap: var(--space-3);
   font-size: var(--text-sm);
   margin-bottom: var(--space-2);
+}
+
+/* WO-05A (AUD-01): known symptom labels and the day count keep label casing;
+   user-defined custom symptom names keep their exact letter case. */
+.symptom-pattern__name,
+.symptom-pattern__count {
   text-transform: capitalize;
+}
+
+.symptom-pattern__name--user {
+  text-transform: none;
 }
 
 .symptom-pattern__track {

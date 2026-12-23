@@ -6,6 +6,8 @@
 **Branch:** `progress` (not pushed, not merged, not deployed)
 **Status:** Delivered for owner review. Independent review has not been performed. The product owner is the sole acceptance authority.
 
+> **Correction note (2026-12-23, WO-05A):** The independent audit of this WO-05 target returned PASS WITH FINDINGS. AUD-01 (incomplete preservation of user-entered text casing in the Calendar date detail, Today custom-symptom detail and Insights pattern labels) and AUD-02 (unsaved Log draft lost on in-app navigation, Close or date change) were corrected under WO-05A; AUD-04 added the previously missing Calendar date-detail axe states and 320 px update-dialog checks. The historical WO-05 claims in this report are preserved unchanged. See `docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md`. AUD-03 needed no correction; AUD-05 remains the LR-05 deployment decision.
+
 ---
 
 ## 1. Starting state

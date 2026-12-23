@@ -53,6 +53,16 @@ function toggleInList<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
+// Compare the meaningful draft content regardless of object key order or
+// selection order, so reverting to the saved values is genuinely clean.
+function draftSignature(draft: RecordDraft): string {
+  const entries = Object.entries(draft)
+    .filter(([, value]) => value !== undefined)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value]);
+  return JSON.stringify(entries);
+}
+
 export function LogScreen() {
   const {
     logDate,
@@ -84,19 +94,22 @@ export function LogScreen() {
     setError(null);
     setStatusMsg(null);
     setQuestion(null);
+    setDraftDirty(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logDate]);
 
   // Report unsaved draft state to the shell so a service-worker update never
   // reloads over an unsaved draft without an explicit choice (WO-05, G-07).
-  const draftDirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
+  const draftDirty = draftSignature(draft) !== draftSignature(savedDraft);
   useEffect(() => {
     setDraftDirty(draftDirty);
   }, [draftDirty, setDraftDirty]);
   useEffect(() => () => setDraftDirty(false), [setDraftDirty]);
 
   const patch = (changes: Partial<RecordDraft>) => {
-    setDraft((previous) => ({ ...previous, ...changes }));
+    const next = { ...draft, ...changes };
+    setDraft(next);
+    setDraftDirty(draftSignature(next) !== draftSignature(savedDraft));
     setError(null);
     setStatusMsg(null);
   };
@@ -120,7 +133,9 @@ export function LogScreen() {
       return;
     }
     setStatusMsg('Saved on this device.');
-    setSavedDraft(draftFromRecord(result.value, logDate));
+    const nextSaved = draftFromRecord(result.value, logDate);
+    setSavedDraft(nextSaved);
+    setDraftDirty(draftSignature(draft) !== draftSignature(nextSaved));
     const nextRecords: readonly DayRecord[] = existing
       ? records.map((record) => (record.date === logDate ? result.value : record))
       : [...records, result.value];
@@ -142,6 +157,7 @@ export function LogScreen() {
     }
     setDraft(blankDraft(logDate));
     setSavedDraft(blankDraft(logDate));
+    setDraftDirty(false);
     setQuestion(null);
     setStatusMsg('Record deleted from this device.');
   };

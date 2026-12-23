@@ -58,6 +58,7 @@ export function SymptomSelector({ symptoms, customSymptoms, onToggleSymptom, onT
         {customSymptoms.map((symptom) => (
           <Chip
             key={`custom-${symptom}`}
+            className="chip--user-text"
             label={symptom}
             selected
             onClick={() => onToggleCustom(symptom)}

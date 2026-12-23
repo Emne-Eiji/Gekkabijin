@@ -39,6 +39,17 @@ Five low/medium/high findings were corrected (security headers, update over an
 unsaved draft, dark-theme contrast, an unsupported header token, letter case
 of user notes). Owner review and independent review are pending. Nothing is
 merged to `main`.
+**WO-05A (2026-12-23) closed the actionable findings of the independent WO-05
+audit on `progress`:** corrected the remaining user-text letter-case paths
+(Today Recent activity custom symptoms, Calendar date detail notes and custom
+symptoms, Insights symptom patterns, Log custom-symptom chips); added a
+centralized in-app draft guard for section navigation, Close, date changes and
+browser history (Keep editing / Discard draft and continue) alongside the
+existing service-worker update confirmation; extended automated accessibility
+coverage with four calendar date-detail states (35 states total) and added
+320 px update-confirmation dialog checks in light and dark (94 responsive
+checks total). LR-01 to LR-05 remain open. Owner review and independent review
+of WO-05A are pending.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -248,6 +259,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `public/_headers` | Hosting security headers (CSP without `unsafe-eval`/`unsafe-inline`/wildcards, `nosniff`, `no-referrer`, `Permissions-Policy`, frame restriction, HSTS); verified locally only until deployment |
 | `docs/reports/WO-05-STAGE-G-REPORT.md` | WO-05 Stage G production audit report: findings, audit results, verification matrix, limitations |
 | `docs/reports/WO-05-EVIDENCE-INDEX.md` | WO-05 evidence artifacts, reproduction steps and review package contents |
+| `docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md` | WO-05A corrective report: independent audit findings AUD-01, AUD-02 and AUD-04 closed, tests, verification matrix, archive provenance and remaining limitations |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
@@ -344,6 +356,16 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
   which is covered by the zero-warning audit result. Automated axe now reports
   zero violations across 31 states; responsive checks report zero horizontal
   overflow at nine widths in light and dark.
+- WO-05A (2026-12-23) closed the independent audit's actionable findings:
+  remaining user-text letter-case paths (Today Recent activity custom symptoms,
+  Calendar date detail, Insights symptom patterns, Log custom-symptom chips);
+  silent loss of an unsaved Log draft on section navigation, Close and date
+  changes (central in-app confirmation with Keep editing / Discard draft and
+  continue, plus browser history); and the accessibility/responsive evidence
+  gaps (four calendar date-detail axe states and 320 px update-dialog checks in
+  both themes). The draft guard covers in-app transitions only: refresh, tab
+  closure, browser crash and process termination can still discard an unsaved
+  in-memory draft, and no automatic draft recovery exists.
 - Remaining limitations: automated accessibility checks do not establish
   complete WCAG 2.2 AA conformity; manual screen-reader testing, real-device
   testing, Firefox/WebKit verification and deployment verification remain

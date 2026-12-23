@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useAppState } from '../../app/AppState';
 import { navItems } from '../../app/navigation';
 import { NavIcon, ShieldIcon } from '../ui/Icons';
@@ -9,9 +9,27 @@ import { Dialog } from '../ui/Dialog';
 import { WelcomePanel } from './WelcomePanel';
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { section, navigate, toast, dismissToast, status, draftDirty } = useAppState();
+  const { section, navigate, toast, dismissToast, status, draftDirty, pendingTransition, resolvePendingTransition } =
+    useAppState();
   const { updateReady, applyUpdate, dismissUpdate } = useServiceWorkerUpdate();
   const [confirmUpdate, setConfirmUpdate] = useState(false);
+
+  useEffect(() => {
+    if (pendingTransition !== null) setConfirmUpdate(false);
+  }, [pendingTransition]);
+
+  const cancelPendingTransition = useCallback(() => resolvePendingTransition(false), [resolvePendingTransition]);
+  const discardPendingTransition = useCallback(() => resolvePendingTransition(true), [resolvePendingTransition]);
+  const pendingDestination =
+    pendingTransition?.kind === 'section'
+      ? navItems.find((item) => item.id === pendingTransition.section)?.label ?? pendingTransition.section
+      : null;
+  const pendingDescription =
+    pendingTransition === null
+      ? ''
+      : pendingTransition.kind === 'log-date'
+        ? 'You have unsaved changes in the daily log. Changing the day will discard this draft.'
+        : `You have unsaved changes in the daily log. Leaving for ${pendingDestination} will discard this draft.`;
 
   return (
     <div className="app-shell">
@@ -111,9 +129,31 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      <Dialog
+        open={pendingTransition !== null}
+        title="Discard unsaved draft?"
+        description={pendingDescription}
+        onClose={cancelPendingTransition}
+        footer={
+          <>
+            <Button variant="secondary" onClick={cancelPendingTransition}>
+              Keep editing
+            </Button>
+            <Button variant="danger" onClick={discardPendingTransition}>
+              Discard draft and continue
+            </Button>
+          </>
+        }
+      >
+        <p>
+          Your saved records are not changed. This draft is not saved. Choose Keep editing to continue writing,
+          or discard it and continue.
+        </p>
+      </Dialog>
+
       {updateReady && (
         <Dialog
-          open={confirmUpdate}
+          open={confirmUpdate && pendingTransition === null}
           title="Update Gekkabijin now?"
           description="A new version is ready. You have an unsaved draft in the daily log."
           onClose={() => setConfirmUpdate(false)}

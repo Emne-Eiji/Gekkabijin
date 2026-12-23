@@ -211,6 +211,24 @@ claims complete deletion when the underlying operation did not succeed.
   unsaved draft, choosing Update now opens a confirmation dialog first; the
   draft is kept unless the user explicitly chooses to discard it and update
   (WO-05, G-07).
+- **Unsaved daily-log draft protection (WO-05A, AUD-02):** saved records live in
+  IndexedDB; the Log editor also keeps an in-memory draft that is not stored
+  until Save record succeeds. If the draft differs from the saved record, an
+  in-app transition that would replace the editor opens a confirmation dialog
+  before anything changes. Protected transitions: navigation to Today,
+  Calendar, Insights or Settings; Close; previous-day and next-day actions;
+  opening another day; and browser back/forward to another section. The two
+  choices are **Keep editing** (cancel the pending transition; keep the current
+  date and every draft value) and **Discard draft and continue** (discard the
+  unsaved draft and perform the originally requested transition once). A clean
+  draft does not prompt. The confirmation reuses the shared modal dialog:
+  accessible name and description, focus inside the dialog, focus trap, inert
+  background, Escape and backdrop dismissal as cancel, and focus restored on
+  cancel. It is separate from the update confirmation; the two dialogs do not
+  open together. The draft is cleared only after a successful save or
+  successful deletion; a failed save or deletion keeps the draft and its
+  unsaved state. A pending transition is cleared when the choice is made, so
+  no stale transition survives.
 - **Manifest:** `public/manifest.webmanifest` (name, short name, description,
   theme colours, display `standalone`, icons including a maskable icon).
 
@@ -240,6 +258,11 @@ claims complete deletion when the underlying operation did not succeed.
 
 ## 7. What is not present
 
+- No automatic draft persistence or draft recovery. **Boundary of the draft
+  guard:** it protects in-app transitions only. An unsaved in-memory Log draft
+  can be lost on browser refresh, tab closure, browser crash, operating system
+  termination or power loss. No `beforeunload` prompt is added; saved records
+  are not affected and remain in IndexedDB.
 - No backend, account, cloud sync, analytics, telemetry or remote asset.
 - No push notification, badge or notification permission request (D-25).
 - No background sync and no storage of personal data in URLs, logs or caches.

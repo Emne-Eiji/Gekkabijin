@@ -4,7 +4,7 @@
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
 WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
-workspace boundary correction, WO-03C, WO-04 and WO-05
+workspace boundary correction, WO-03C, WO-04, WO-05 and WO-05A
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -64,7 +64,11 @@ then the documents below as needed.
   (`public/_headers`), input/stored-data review, automated accessibility audit
   (31 states, zero violations), nine-width responsive and visual audit,
   lifecycle/offline verification, bundle review and a reproducible evidence
-  package. Owner review and independent review are pending; launch-readiness
+  package. **WO-05A** (2026-12-23) closed the independent audit's actionable
+  findings on `progress`: remaining user-text letter-case paths, the in-app
+  unsaved Log draft guard (navigation, Close, date changes, browser history)
+  and additional axe/responsive evidence (35 states, 94 checks). Owner review
+  and independent review of WO-05A are pending; launch-readiness
   items LR-01 to LR-05 remain open.
   Nothing is merged to `main`. See [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
@@ -126,4 +130,5 @@ specifications govern.
 | [reports/WO-03C-REMEDIATION-REPORT.md](reports/WO-03C-REMEDIATION-REPORT.md) | The WO-03C remediation report: independent audit findings IR-01 through IR-06 corrected with regression tests, deletion result contract hardened (IR-OBS-07), documentation reconciled, verification results and remaining limitations |
 | [reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md](reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md) | The workspace boundary correction report: authorized root, permanent policy, relocation and hash verification of six delivery artifacts, parent-directory verification, audit findings and commit information |
 | [reports/WO-05-STAGE-G-REPORT.md](reports/WO-05-STAGE-G-REPORT.md) | The WO-05 Stage G report: starting state, findings with corrections and regression tests, audit results G-01 to G-09, verification matrix, limitations and open launch-readiness items |
-| [reports/WO-05-EVIDENCE-INDEX.md](reports/WO-05-EVIDENCE-INDEX.md) | The WO-05 evidence index: artifacts, reproduction steps, review archive contents and cleanliness statement |
+| [reports/WO-05-EVIDENCE-INDEX.md](reports/WO-05-EVIDENCE-INDEX.md) | The WO-05 evidence index: artifacts, reproduction steps, review archive contents and cleanliness statement; updated with the WO-05A audit additions |
+| [reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md](reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md) | The WO-05A closure report: independent audit findings AUD-01, AUD-02 and AUD-04 corrected, regression tests, verification matrix, provenance and archive reconstruction |

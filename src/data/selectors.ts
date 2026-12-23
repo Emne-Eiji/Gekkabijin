@@ -184,7 +184,12 @@ function describeRecord(record: DayRecord): RecentActivityItem | null {
   const journal = record.journal;
   if (!journal) return null;
 
-  const symptoms = [...(journal.symptoms ?? []), ...(journal.customSymptoms ?? [])];
+  // Built-in symptom names are application labels and display title-cased;
+  // user-entered custom symptom names keep the exact case the user typed.
+  const symptoms = [
+    ...(journal.symptoms ?? []).map((symptom) => capitalizeWords(symptom)),
+    ...(journal.customSymptoms ?? []),
+  ];
   if (symptoms.length > 0) {
     return {
       date: record.date as LocalDate,
@@ -214,4 +219,8 @@ function describeRecord(record: DayRecord): RecentActivityItem | null {
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function capitalizeWords(value: string): string {
+  return value.replace(/(^|\s)(\S)/g, (_match, space: string, letter: string) => `${space}${letter.toUpperCase()}`);
 }

@@ -66,7 +66,8 @@ const RECORDS = [
       energy: 'steady',
       pain: 1,
       symptoms: ['bloating', 'fatigue'],
-      notes: 'Quiet day. A short fixture note.',
+      customSymptoms: ['mild dizziness'],
+      notes: 'quiet evening walk with lowercase words',
     },
   },
   {
@@ -214,6 +215,15 @@ async function navTo(page, label) {
   const nav = width < 900 ? page.locator('.mobile-nav') : page.locator('.sidebar__nav');
   await nav.getByText(label, { exact: true }).click();
   await page.getByRole('heading', { level: 1, name: label }).waitFor();
+  await page.waitForTimeout(120);
+}
+
+// Select the seeded 19 December date so the date-detail panel renders
+// user-entered notes and a custom symptom name (WO-05A, AUD-01/AUD-04).
+async function openDateDetail(page) {
+  await navTo(page, 'Calendar');
+  await page.getByRole('button', { name: /December 19, 2026/ }).click();
+  await page.locator('.date-detail__title').filter({ hasText: '19' }).waitFor();
   await page.waitForTimeout(120);
 }
 
@@ -457,12 +467,20 @@ try {
       for (const section of ['Today', 'Calendar', 'Log', 'Insights', 'Settings']) {
         await navTo(page, section);
         await axe(page, `desktop-light-${section.toLowerCase()}`, a11y);
+        if (section === 'Calendar') {
+          await openDateDetail(page);
+          await axe(page, 'desktop-light-calendar-date-detail', a11y);
+        }
       }
       await page.getByText('Dark', { exact: true }).click();
       await page.waitForTimeout(150);
       for (const section of ['Today', 'Calendar', 'Log', 'Insights', 'Settings']) {
         await navTo(page, section);
         await axe(page, `desktop-dark-${section.toLowerCase()}`, a11y);
+        if (section === 'Calendar') {
+          await openDateDetail(page);
+          await axe(page, 'desktop-dark-calendar-date-detail', a11y);
+        }
       }
       // Import preview with rejected records (error state).
       await page.locator('#import-file').setInputFiles({
@@ -511,6 +529,10 @@ try {
       for (const section of ['Today', 'Calendar', 'Log', 'Insights', 'Settings']) {
         await navTo(page, section);
         await axe(page, `mobile-light-${section.toLowerCase()}`, a11y);
+        if (section === 'Calendar') {
+          await openDateDetail(page);
+          await axe(page, 'mobile-light-calendar-date-detail', a11y);
+        }
       }
       await navTo(page, 'Settings');
       await page.getByText('Dark', { exact: true }).click();
@@ -518,6 +540,10 @@ try {
       for (const section of ['Today', 'Calendar', 'Log', 'Insights', 'Settings']) {
         await navTo(page, section);
         await axe(page, `mobile-dark-${section.toLowerCase()}`, a11y);
+        if (section === 'Calendar') {
+          await openDateDetail(page);
+          await axe(page, 'mobile-dark-calendar-date-detail', a11y);
+        }
       }
       await navTo(page, 'Log');
       await page.locator('#log-notes').fill('Dirty draft for audit.');
@@ -640,6 +666,82 @@ try {
             rect,
           });
           await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+
+          // Dirty-draft update confirmation dialog at 320 px in this theme
+          // (WO-05A, AUD-04): fits the viewport, no horizontal overflow, and
+          // both actions and essential content stay visible and operable.
+          await navTo(page, 'Log');
+          const draftText = `Unsaved draft for the 320 px update dialog (${theme}).`;
+          await page.locator('#log-notes').fill(draftText);
+          await page.evaluate(async () => {
+            await navigator.serviceWorker.ready;
+          });
+          await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 15000 });
+          app.state.mutation = 'valid';
+          await page.evaluate(async () => {
+            const registration = await navigator.serviceWorker.getRegistration();
+            await registration?.update();
+          });
+          await page.getByText('A new version of Gekkabijin is ready.').waitFor({ timeout: 15000 });
+          await page.getByRole('button', { name: 'Update now' }).click();
+          const updateDialog = page.getByRole('dialog');
+          await updateDialog.waitFor();
+          const updateDialogCheck = await updateDialog.evaluate((el, viewport) => {
+            const r = el.getBoundingClientRect();
+            const buttons = Array.from(el.querySelectorAll('button')).map((button) => {
+              const br = button.getBoundingClientRect();
+              const style = getComputedStyle(button);
+              const raw = (button.textContent ?? '').trim();
+              return {
+                label: raw === '✕' ? button.getAttribute('aria-label') ?? 'Close dialog' : raw,
+                visible: br.width > 0 && br.height > 0 && style.visibility !== 'hidden' && style.display !== 'none',
+                enabled: !button.disabled,
+                insideViewport:
+                  br.left >= 0 && br.right <= viewport.width && br.top >= 0 && br.bottom <= viewport.height,
+                rect: { left: br.left, right: br.right, top: br.top, bottom: br.bottom, width: br.width, height: br.height },
+              };
+            });
+            const keep = buttons.find((b) => b.label === 'Keep editing');
+            const discard = buttons.find((b) => b.label === 'Discard draft and update');
+            const essential = [el.querySelector('h2'), el.querySelector('.dialog__description'), el.querySelector('.dialog__body')];
+            const essentialInsideViewport = essential.every((node) => {
+              if (!node) return false;
+              const nr = node.getBoundingClientRect();
+              return nr.width > 0 && nr.height > 0 && nr.left >= 0 && nr.right <= viewport.width && nr.top >= 0 && nr.bottom <= viewport.height;
+            });
+            return {
+              rect: { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height },
+              dialogFits: r.left >= 0 && r.right <= viewport.width && r.top >= 0 && r.bottom <= viewport.height && r.width <= viewport.width,
+              internalOverflowX: el.scrollWidth - el.clientWidth,
+              contentClipped: el.scrollHeight > el.clientHeight + 1,
+              actions: buttons.filter((b) => b.label === 'Keep editing' || b.label === 'Discard draft and update'),
+              actionsVisible: Boolean(keep?.visible && discard?.visible),
+              actionsEnabled: Boolean(keep?.enabled && discard?.enabled),
+              actionsInsideViewport: Boolean(keep?.insideViewport && discard?.insideViewport),
+              essentialContentInsideViewport: essentialInsideViewport,
+            };
+          }, { width, height });
+          const dialogMetrics = await page.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            bodyScrollWidth: document.body.scrollWidth,
+          }));
+          const keepButton = updateDialog.getByRole('button', { name: 'Keep editing' });
+          const actionsOperable = await keepButton.isEnabled();
+          await keepButton.click();
+          await page.getByRole('dialog').waitFor({ state: 'detached' });
+          responsive.push({
+            width,
+            theme,
+            section: 'update-dirty-dialog',
+            overflow: dialogMetrics.scrollWidth - dialogMetrics.innerWidth,
+            bodyOverflow: dialogMetrics.bodyScrollWidth - dialogMetrics.innerWidth,
+            ...updateDialogCheck,
+            actionsOperable,
+            closedAfterChoice: (await page.getByRole('dialog').count()) === 0,
+            draftKept: (await page.locator('#log-notes').inputValue()) === draftText,
+          });
+          app.state.mutation = 'none';
         }
       } finally {
         await context.close();
@@ -653,6 +755,21 @@ try {
     JSON.stringify({ widths, themes: ['light', 'dark'], checks: responsive.length, overflowRows, dialogRows, results: responsive }, null, 2),
   );
   console.log(`responsive: ${responsive.length} checks, ${overflowRows.length} horizontal overflow failures, ${dialogRows.filter((r) => r.dialogFits).length}/${dialogRows.length} dialogs fit at 320px`);
+  const updateDialogRows = dialogRows.filter((r) => r.section === 'update-dirty-dialog');
+  const updateDialogPass = updateDialogRows.filter(
+    (r) =>
+      r.dialogFits &&
+      r.overflow <= 0 &&
+      r.bodyOverflow <= 0 &&
+      r.actionsVisible &&
+      r.actionsEnabled &&
+      r.actionsInsideViewport &&
+      r.actionsOperable &&
+      r.essentialContentInsideViewport &&
+      r.closedAfterChoice &&
+      r.draftKept,
+  );
+  console.log(`update dialog at 320px (light+dark): ${updateDialogPass.length}/${updateDialogRows.length} checks passed`);
 
   // Curated runtime screenshots.
   async function capture(name, options, setup) {

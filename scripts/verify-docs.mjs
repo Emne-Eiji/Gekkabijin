@@ -74,6 +74,7 @@ const required = [
   'docs/reports/WO-03C-REMEDIATION-REPORT.md',
   'docs/reports/WO-05-STAGE-G-REPORT.md',
   'docs/reports/WO-05-EVIDENCE-INDEX.md',
+  'docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md',
 ];
 for (const path of required) expectFile(path, 'required deliverable');
 

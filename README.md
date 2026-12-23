@@ -126,14 +126,16 @@ The interface is organised into five sections:
 |---|---|
 | **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store (schema v2): records, boundary questions, reminders, estimates, validated **merge-by-default import** with conflict choices and explicit replacement confirmation, atomic apply, export, a tracked full-deletion lifecycle (deleting, waiting for an open connection, deleted, failed with retry), the owner-accepted calendar markers, an app-shell service worker for offline use with a waiting-update banner, restrictive security headers and Content Security Policy configured in `public/_headers`, and update protection for an unsaved daily-log draft |
 | **Decisions in force** | O-01 is resolved: merge is the default import mode; replacement is an explicit destructive action with confirmation. **O-06** is resolved (2026-12-22): the owner accepts the existing calendar marker artwork and wording; mechanical verification passed. **O-07** is resolved (2026-12-22): exact dates remain eligible, approximate dates are retained as approximate and never anchor intervals, cycle day, forecasts or durations until explicitly corrected to an exact date. **D-18** is revised (2026-12-22): Gekkabijin is explicitly non-medical and has no medication functionality; a legacy stored value is read-only. **D-26** records the permanent medical boundary (`docs/MEDICAL-BOUNDARY.md`) |
-| **Verified** | Typecheck, unit tests (430 tests), production build, Playwright e2e on desktop and mobile Chromium (import merge/conflict/idempotence/override/replace, rejected records blocking apply, blocked deletion waiting and automatic recovery, failure retry, service-worker update flow and dirty-draft protection, offline reload, disclosures, accessibility checks, no external requests, 320 px overflow), both specification checkers, and the WO-05 Stage G audit (31 axe states with zero violations, 92 responsive checks with zero horizontal overflow at nine widths in light and dark, no external requests, no personal data in URLs or Cache Storage, production build working under the shipped CSP and security headers applied locally) |
-| **Not done** | Independent review of the WO-05 Stage G package and the `progress` diff, deployment, Firefox/WebKit verification, real-device testing and manual screen-reader testing |
+| **Verified** | Typecheck, unit tests (430 tests), production build, Playwright e2e on desktop and mobile Chromium (import merge/conflict/idempotence/override/replace, rejected records blocking apply, blocked deletion waiting and automatic recovery, failure retry, service-worker update flow, dirty-draft protection for updates and in-app navigation/Close/date changes, letter-case preservation for user notes and custom symptoms, offline reload, disclosures, accessibility checks, no external requests, 320 px overflow), both specification checkers, and the WO-05/WO-05A Stage G audit (35 axe states with zero violations including calendar date detail in both themes, 94 responsive checks with zero horizontal overflow at nine widths in light and dark including the update dialog at 320 px in both themes, no external requests, no personal data in URLs or Cache Storage, production build working under the shipped CSP and security headers applied locally) |
+| **Not done** | Independent review of the WO-05A closure package and the `progress` diff, owner acceptance, deployment, Firefox/WebKit verification, real-device testing and manual screen-reader testing. An unsaved in-memory Log draft can still be lost on browser refresh, tab closure, crash or process termination; no automatic draft recovery exists |
 
 Nothing is claimed that was not run: see
 [`docs/reports/WO-05-STAGE-G-REPORT.md`](docs/reports/WO-05-STAGE-G-REPORT.md)
 and
 [`docs/reports/WO-05-EVIDENCE-INDEX.md`](docs/reports/WO-05-EVIDENCE-INDEX.md)
 for the Stage G audit, exact commands and evidence, and
+[`docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md`](docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md)
+for the WO-05A closure of the independent audit findings, and
 [`docs/reports/WO-03A-COMPLETION-REPORT.md`](docs/reports/WO-03A-COMPLETION-REPORT.md)
 and
 [`docs/reports/WO-03A-B-COMPLETION-REPORT.md`](docs/reports/WO-03A-B-COMPLETION-REPORT.md)
@@ -345,7 +347,8 @@ verification and fresh screenshots), WO-03A-B (IndexedDB deletion lifecycle
 correction and verification), WO-03C-F (accepted and closed by the owner on
 2026-12-22), the D-18 / O-06 / O-07 closure (accepted by the owner) and WO-05
 Stage G production audit, hardening and release-readiness evidence
-(2026-12-22), all on `progress` and not merged to `main`. Launch-readiness
+(2026-12-22) and WO-05A independent audit finding closure (2026-12-23), all on
+`progress` and not merged to `main`. Launch-readiness
 items LR-01 to LR-05 (Firefox, WebKit, real devices, manual screen readers,
 deployment) remain open.
 Each stage begins only with an explicit work order. Longer-term ideas are recorded as *not approved*

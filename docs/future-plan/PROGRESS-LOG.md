@@ -489,3 +489,37 @@ evidence lives in stage reports under `docs/reports/`.
 - **Status:** delivered on `progress` for owner review; independent review of the
   Stage G package is not performed; nothing pushed, merged, released or deployed;
   `main` untouched.
+
+## 2026-12-23 — WO-05A independent audit finding closure
+
+- **Scope:** narrow corrective pass on the WO-05 target after the independent audit
+  verdict PASS WITH FINDINGS. No redesign, data-model change, feature phase, new
+  runtime dependency, general refactor or new architecture.
+- **AUD-01 corrected:** remaining user-entered text casing paths fixed without
+  changing stored data: Today Recent activity custom symptom detail, Calendar
+  date-detail notes and custom symptoms, Insights recorded symptom pattern labels,
+  and Log custom-symptom chips. Static application labels keep their label casing;
+  a dedicated `detail-list__user-text` / `--user-text` / `--name--user` separation
+  marks user-controlled content. New regression test covers all four views plus the
+  stored record.
+- **AUD-02 corrected:** centralized in-app draft-transition guard in `AppState` /
+  `AppShell` uses the shared `Dialog` for navigation to any section, Close,
+  previous/next day, opening another day and browser history. The dialog offers
+  Keep editing (cancel and preserve date/draft) or Discard draft and continue
+  (perform the requested transition once). Clean drafts do not prompt; failed
+  save/delete keeps the dirty draft; successful save/delete clears it; repeated
+  requests cannot replace a pending transition; the existing service-worker
+  update confirmation remains and the two dialogs do not open together. Remaining
+  limit: refresh, tab closure, crash or process termination can still discard an
+  unsaved in-memory draft; no `beforeunload` prompt or automatic recovery.
+- **AUD-04 corrected:** `scripts/audit-wo05.mjs` now runs axe on the Calendar
+  date-detail panel with fictional notes and a custom symptom in light and dark
+  on desktop and mobile (35 states total, 0 violations) and checks the dirty-draft
+  update dialog at 320 px in light and dark (94 responsive checks total, 0
+  horizontal overflow, 4/4 dialogs fit, update-dialog actions and essential
+  content inside the viewport, draft kept after Keep editing).
+- **AUD-03:** informational; no implementation change. **AUD-05:** deployment
+  decision; remains LR-05.
+- **Status:** delivered on `progress` for independent review; not owner-accepted;
+  archive branch `review-archive/wo-05a-review`; nothing pushed to `progress`,
+  merged to `main`, released or deployed; LR-01 to LR-05 remain open.

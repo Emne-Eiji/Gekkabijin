@@ -54,6 +54,11 @@ import type { CalendarMonth, Section, ThemePreference } from '../data/types';
 
 export type AppStatus = 'loading' | 'ready' | 'error';
 
+/** An in-app transition that would replace the mounted daily-log editor. */
+export type PendingLogTransition =
+  | { readonly kind: 'section'; readonly section: Section }
+  | { readonly kind: 'log-date'; readonly date: LocalDate; readonly returnTo: Section };
+
 export interface AppStateValue {
   readonly status: AppStatus;
   readonly storageError: StorageError | null;
@@ -74,6 +79,8 @@ export interface AppStateValue {
   readonly toast: string | null;
   /** True while the daily-log editor holds unsaved changes (WO-05, G-07). */
   readonly draftDirty: boolean;
+  /** A pending transition waiting for the user's discard choice (WO-05A, AUD-02). */
+  readonly pendingTransition: PendingLogTransition | null;
 
   navigate: (section: Section) => void;
   openLog: (date: string, returnTo?: Section) => void;
@@ -91,6 +98,7 @@ export interface AppStateValue {
   setCalendarMonth: (month: CalendarMonth) => void;
   dismissToast: () => void;
   setDraftDirty: (dirty: boolean) => void;
+  resolvePendingTransition: (discard: boolean) => void;
   reload: () => Promise<void>;
 }
 
@@ -142,12 +150,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [logReturnTo, setLogReturnTo] = useState<Section>('today');
   const [toast, setToast] = useState<string | null>(null);
   const [draftDirty, setDraftDirty] = useState(false);
+  const [pendingTransition, setPendingTransition] = useState<PendingLogTransition | null>(null);
   const [deletionStatus, setDeletionStatus] = useState<DeletionStatus>(() =>
     repoRef.current
       ? repoRef.current.getDeletionStatus()
       : { state: 'idle', recordsCleared: false, preferencesCleared: false, error: null },
   );
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() => resolveTheme(DEFAULT_PREFERENCES.theme));
+
+  const sectionRef = useRef<Section>(section);
+  const draftDirtyRef = useRef(false);
+  const pendingTransitionRef = useRef<PendingLogTransition | null>(null);
 
   const load = useCallback(async () => {
     const repo = repoRef.current;
@@ -231,7 +244,25 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (window.location.hash !== `#${initial}`) {
       window.history.replaceState({ section: initial }, '', `#${initial}`);
     }
-    const onPop = () => setSection(sectionFromLocation());
+    const onPop = () => {
+      const next = sectionFromLocation();
+      if (next === sectionRef.current) return;
+      if (sectionRef.current === 'log' && draftDirtyRef.current) {
+        // Keep the dirty Log editor mounted and restore the section URL until
+        // the user explicitly keeps editing or discards the draft.
+        if (window.location.hash !== '#log') {
+          window.history.pushState({ section: 'log' }, '', '#log');
+        }
+        if (pendingTransitionRef.current === null) {
+          const intent: PendingLogTransition = { kind: 'section', section: next };
+          pendingTransitionRef.current = intent;
+          setPendingTransition(intent);
+        }
+        return;
+      }
+      sectionRef.current = next;
+      setSection(next);
+    };
     window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', onPop);
     return () => {
@@ -241,6 +272,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const pushSection = useCallback((next: Section) => {
+    sectionRef.current = next;
     setSection(next);
     if (window.location.hash !== `#${next}`) {
       window.history.pushState({ section: next }, '', `#${next}`);
@@ -248,31 +280,69 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const navigate = useCallback(
-    (next: Section) => {
-      if (next === 'log') {
+  const applyTransition = useCallback(
+    (intent: PendingLogTransition) => {
+      if (intent.kind === 'log-date') {
+        setLogDate(intent.date);
+        setLogReturnTo(intent.returnTo);
+        pushSection('log');
+        return;
+      }
+      if (intent.section === 'log') {
         const today = localTodayOf(new Date());
         setLogDate(today);
         setLogReturnTo('today');
       }
-      pushSection(next);
+      pushSection(intent.section);
     },
     [pushSection],
+  );
+
+  const requestTransition = useCallback(
+    (intent: PendingLogTransition) => {
+      if (draftDirtyRef.current) {
+        if (pendingTransitionRef.current !== null) return;
+        pendingTransitionRef.current = intent;
+        setPendingTransition(intent);
+        return;
+      }
+      applyTransition(intent);
+    },
+    [applyTransition],
+  );
+
+  const resolvePendingTransition = useCallback(
+    (discard: boolean) => {
+      const intent = pendingTransitionRef.current;
+      if (intent === null) return;
+      pendingTransitionRef.current = null;
+      setPendingTransition(null);
+      if (!discard) return;
+      draftDirtyRef.current = false;
+      setDraftDirty(false);
+      applyTransition(intent);
+    },
+    [applyTransition],
+  );
+
+  const navigate = useCallback(
+    (next: Section) => {
+      requestTransition({ kind: 'section', section: next });
+    },
+    [requestTransition],
   );
 
   const openLog = useCallback(
     (date: string, returnTo: Section = 'calendar') => {
       const parsed = parseLocalDate(date);
-      setLogDate(parsed);
-      setLogReturnTo(returnTo);
-      pushSection('log');
+      requestTransition({ kind: 'log-date', date: parsed, returnTo });
     },
-    [pushSection],
+    [requestTransition],
   );
 
   const closeLog = useCallback(() => {
-    pushSection(logReturnTo);
-  }, [logReturnTo, pushSection]);
+    requestTransition({ kind: 'section', section: logReturnTo });
+  }, [logReturnTo, requestTransition]);
 
   // Theme application.
   useEffect(() => {
@@ -467,7 +537,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const setSelectedDate = useCallback((date: string) => setSelectedDateState(parseLocalDate(date)), []);
 
   const dismissToast = useCallback(() => setToast(null), []);
-  const updateDraftDirty = useCallback((dirty: boolean) => setDraftDirty(dirty), []);
+  const updateDraftDirty = useCallback((dirty: boolean) => {
+    draftDirtyRef.current = dirty;
+    setDraftDirty(dirty);
+  }, []);
 
   const value = useMemo<AppStateValue>(
     () => ({
@@ -489,6 +562,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       logReturnTo,
       toast,
       draftDirty,
+      pendingTransition,
       navigate,
       openLog,
       closeLog,
@@ -505,6 +579,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setCalendarMonth,
       dismissToast,
       setDraftDirty: updateDraftDirty,
+      resolvePendingTransition,
       reload: load,
     }),
     [
@@ -526,6 +601,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       logReturnTo,
       toast,
       draftDirty,
+      pendingTransition,
       navigate,
       openLog,
       closeLog,
@@ -541,6 +617,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setSelectedDate,
       dismissToast,
       updateDraftDirty,
+      resolvePendingTransition,
       load,
     ],
   );

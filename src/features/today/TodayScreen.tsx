@@ -202,7 +202,7 @@ export function TodayScreen() {
                 <div className="activity-item__body">
                   <p className="activity-item__title">{item.title}</p>
                   <p
-                    className={`activity-item__detail${item.kind === 'note' ? ' activity-item__detail--note' : ''}`}
+                    className={`activity-item__detail${item.kind === 'note' ? ' activity-item__detail--note' : ''}${item.kind === 'note' || item.kind === 'symptom' ? ' activity-item__detail--user-text' : ''}`}
                   >
                     {item.detail}
                   </p>

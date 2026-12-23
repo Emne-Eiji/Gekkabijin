@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
 import { FORECAST_DISCLOSURE, GENERAL_DISCLOSURE } from '../../src/content/disclosures';
@@ -128,6 +128,21 @@ async function storedAnswers(page: Page): Promise<Record<string, unknown>> {
         };
       }),
   );
+}
+
+
+async function computedTextTransformFor(locator: Locator, text: string): Promise<string | null> {
+  return locator.evaluate((root, needle) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      if (node.textContent?.includes(needle)) {
+        return getComputedStyle(node.parentElement as Element).textTransform;
+      }
+      node = walker.nextNode();
+    }
+    return null;
+  }, text);
 }
 
 function backupFile(
@@ -749,4 +764,67 @@ test('follow-up reminders and journal notes keep their original letter case (WO-
   const reminder = page.locator('.reminder-item .activity-item__detail');
   await expect(reminder.first()).toBeVisible();
   expect(await reminder.first().evaluate((el) => getComputedStyle(el).textTransform)).toBe('none');
+});
+
+test('user notes and custom symptoms keep their original letter case across Today, Calendar, Insights and Log (WO-05A AUD-01)', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [
+    { date: daysAgo(100), bleeding: { classification: 'menstrual', flow: 'medium' }, menstrualStart: true },
+    { date: daysAgo(72), bleeding: { classification: 'menstrual', flow: 'medium' }, menstrualStart: true },
+    { date: daysAgo(44), bleeding: { classification: 'menstrual', flow: 'medium' }, menstrualStart: true },
+    { date: daysAgo(16), bleeding: { classification: 'menstrual', flow: 'medium' }, menstrualStart: true },
+    {
+      date: today,
+      journal: {
+        symptoms: ['bloating'],
+        customSymptoms: ['mild dizziness'],
+        notes: 'quiet evening walk with lowercase words',
+      },
+    },
+  ]);
+
+  // Today: Recent activity symptom detail preserves the custom symptom case.
+  const recentSymptom = page.locator('.activity-item__detail', { hasText: 'mild dizziness' });
+  await expect(recentSymptom).toBeVisible();
+  await expect(recentSymptom).toContainText('mild dizziness');
+  expect(await computedTextTransformFor(recentSymptom, 'mild dizziness')).toBe('none');
+  expect(await recentSymptom.innerText()).toContain('mild dizziness');
+
+  // Today: the journal card note preserves its exact case.
+  const todayNote = page.locator('.today-hero__side .muted-copy', { hasText: 'quiet evening walk with lowercase words' });
+  await expect(todayNote).toBeVisible();
+  await expect(todayNote).toHaveText('quiet evening walk with lowercase words');
+  expect(await todayNote.evaluate((el) => getComputedStyle(el).textTransform)).toBe('none');
+
+  // Calendar: date-detail notes and custom symptoms preserve their exact case.
+  await navTo(page, 'Calendar');
+  await page.locator('.calendar-grid__body button.calendar-day--today').click();
+  await expect(page.locator('.date-detail__title')).toContainText(String(new Date().getDate()));
+  const notesDd = page.locator('.detail-list div', { has: page.locator('dt', { hasText: /^Notes$/ }) }).locator('dd');
+  await expect(notesDd).toHaveText('quiet evening walk with lowercase words');
+  expect(await computedTextTransformFor(notesDd, 'quiet evening walk with lowercase words')).toBe('none');
+  const symptomsDd = page.locator('.detail-list div', { has: page.locator('dt', { hasText: /^Symptoms$/ }) }).locator('dd');
+  await expect(symptomsDd).toContainText('mild dizziness');
+  expect(await computedTextTransformFor(symptomsDd, 'mild dizziness')).toBe('none');
+  expect(await symptomsDd.innerText()).toContain('mild dizziness');
+
+  // Insights: recorded symptom patterns preserve the custom symptom case.
+  await navTo(page, 'Insights');
+  await expect(page.getByRole('heading', { name: 'Recorded symptom patterns' })).toBeVisible();
+  const pattern = page.locator('.symptom-pattern', { hasText: 'mild dizziness' }).locator('.symptom-pattern__label');
+  await expect(pattern).toContainText('mild dizziness');
+  expect(await computedTextTransformFor(pattern, 'mild dizziness')).toBe('none');
+  expect(await pattern.innerText()).toContain('mild dizziness');
+
+  // Log: the custom symptom chip preserves the entered name.
+  await navTo(page, 'Log');
+  const chip = page.locator('.chip', { hasText: 'mild dizziness' });
+  await expect(chip).toBeVisible();
+  expect(await chip.evaluate((el) => getComputedStyle(el).textTransform)).toBe('none');
+  expect(await chip.innerText()).toContain('mild dizziness');
+
+  // Presentation only: the stored record keeps the exact entered text.
+  const stored = await storedRecord(page, today);
+  expect((stored?.journal as { notes?: string } | undefined)?.notes).toBe('quiet evening walk with lowercase words');
+  expect((stored?.journal as { customSymptoms?: string[] } | undefined)?.customSymptoms).toEqual(['mild dizziness']);
 });

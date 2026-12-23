@@ -128,9 +128,11 @@ they do not replace the Stage A baseline evidence in §4.
 ## 4c. WO-05 Stage G verification screenshots (evidence, not product artwork)
 
 The 14 `docs/screenshots/wo05/*.png` files are **verification evidence**
-captured on 2026-12-22 from the running production build with `dist/_headers`
-applied by `scripts/audit-wo05.mjs` (fixed clock 2026-12-22, fictional
-verification fixtures in a throwaway browser profile). They are viewport
+captured on 2026-12-22 and refreshed on 2026-12-23 for WO-05A from the running
+production build with `dist/_headers` applied by `scripts/audit-wo05.mjs`
+(fixed clock 2026-12-22, fictional verification fixtures in a throwaway browser
+profile). The WO-05A refresh reflects the AUD-01 letter-case correction in the
+seeded activity detail; the file list and viewports are unchanged. They are viewport
 screenshots (not full page), are not product sample data, are not shipped and
 are not referenced by the application. They demonstrate the five sections,
 a representative dialog, empty/insufficient-data states, the storage-error
