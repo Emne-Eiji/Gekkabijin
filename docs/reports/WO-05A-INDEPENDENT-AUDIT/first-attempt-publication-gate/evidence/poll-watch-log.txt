@@ -1,0 +1,40 @@
+# WO-05A Publication Gate — Continuous Watch Log
+
+Watch method: `git ls-remote https://github.com/Emne-Eiji/Gekkabijin.git refs/heads/progress`
+every 30 seconds against the public GitHub repository, from an isolated
+online audit environment. The watch ran in six consecutive rounds while
+awaiting the owner-intended fast-forward publication of the local
+`progress` history (WO-05A implementation commit a28da1e, final-report
+commit ded8d24, target tree 7672622).
+
+Baseline ref at watch start: 7c379aa644a7588570d3a412190d924f67e8720c
+(pre-WO-05A tip, tree 527c4de6988e1ff593f38e9d97cecd9bdb8ac092).
+
+| Round | Start (UTC)        | End (UTC)          | Checks | Result |
+|-------|--------------------|--------------------|--------|--------|
+| 0     | 2026-12-24 11:22:42 | 2026-12-24 11:22:42 | 2 (ls-remote + clone ls-remote) | UNCHANGED |
+| 1     | 2026-12-24 11:23:28 | 2026-12-24 11:32:10 | 18 | UNCHANGED (553 s) |
+| 2     | 2026-12-24 11:33:01 | 2026-12-24 11:41:44 | 18 | UNCHANGED (553 s) |
+| 3     | 2026-12-24 11:42:48 | 2026-12-24 11:52:01 | 19 | UNCHANGED (583 s) |
+| 4     | 2026-12-24 11:52:40 | 2026-12-24 12:01:53 | 19 | UNCHANGED (584 s) |
+| 5     | 2026-12-24 12:02:27 | 2026-12-24 12:11:40 | 19 | UNCHANGED (584 s) |
+| 6     | 2026-12-24 12:12:13 | 2026-12-24 12:21:26 | 19 | UNCHANGED (584 s) |
+| Final  | 2026-12-24 12:22:20 | 2026-12-24 12:22:50 | 2 | UNCHANGED — GATE FAIL |
+
+Total observation window: 2026-12-24 11:22:42 UTC to 12:22:50 UTC
+(approximately 60 minutes, ~117 individual ls-remote probes).
+
+Outcome: the public `progress` branch never moved from
+7c379aa644a7588570d3a412190d924f67e8720c. The expected WO-05A
+publication (through ded8d24ae5eae255625a51b83dcbb8c29fba3eb5, tree
+767262213addfa91629162b59599b2fbe44ef03c) did not occur during the
+watch window.
+
+Context from public ref timestamps (same repository):
+- refs/heads/main: last commit 2026-12-01T10:45:29Z
+- refs/heads/progress: last commit 2026-12-20T01:29:42-05:00 (pre-WO-05A)
+- refs/heads/review-archive/wo-05a-review: last commit 2026-12-23T00:58:53-05:00
+
+The WO-04/WO-05/WO-05A work products were published only to
+review-archive branches on 2026-12-22/23. The canonical `progress`
+branch has not received the intended fast-forward.

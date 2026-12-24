@@ -1,0 +1,370 @@
+{
+  "totalRequests": 40,
+  "externalRequests": [],
+  "personalDataInUrls": [],
+  "requests": [
+    {
+      "step": "first-launch",
+      "method": "GET",
+      "resourceType": "document",
+      "url": "http://127.0.0.1:42327/",
+      "path": "/",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "first-launch",
+      "method": "GET",
+      "resourceType": "script",
+      "url": "http://127.0.0.1:42327/assets/index-Bq9LfY-h.js",
+      "path": "/assets/index-Bq9LfY-h.js",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "first-launch",
+      "method": "GET",
+      "resourceType": "stylesheet",
+      "url": "http://127.0.0.1:42327/assets/index-BJbK9y7e.css",
+      "path": "/assets/index-BJbK9y7e.css",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "first-launch",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "path": "/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "first-launch",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "path": "/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "first-launch",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "path": "/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "first-launch",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "path": "/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "first-launch",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-700-normal-CkzU-mV9.woff2",
+      "path": "/assets/source-sans-3-latin-700-normal-CkzU-mV9.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "navigate-calendar",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-500-normal-DiWS0tcR.woff2",
+      "path": "/assets/source-sans-3-latin-500-normal-DiWS0tcR.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "reload",
+      "method": "GET",
+      "resourceType": "document",
+      "url": "http://127.0.0.1:42327/",
+      "path": "/",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "reload",
+      "method": "GET",
+      "resourceType": "script",
+      "url": "http://127.0.0.1:42327/assets/index-Bq9LfY-h.js",
+      "path": "/assets/index-Bq9LfY-h.js",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "reload",
+      "method": "GET",
+      "resourceType": "stylesheet",
+      "url": "http://127.0.0.1:42327/assets/index-BJbK9y7e.css",
+      "path": "/assets/index-BJbK9y7e.css",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "reload",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "path": "/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "reload",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "path": "/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "reload",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "path": "/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "reload",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "path": "/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-reload",
+      "method": "GET",
+      "resourceType": "document",
+      "url": "http://127.0.0.1:42327/",
+      "path": "/",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-reload",
+      "method": "GET",
+      "resourceType": "script",
+      "url": "http://127.0.0.1:42327/assets/index-Bq9LfY-h.js",
+      "path": "/assets/index-Bq9LfY-h.js",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-reload",
+      "method": "GET",
+      "resourceType": "stylesheet",
+      "url": "http://127.0.0.1:42327/assets/index-BJbK9y7e.css",
+      "path": "/assets/index-BJbK9y7e.css",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-reload",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "path": "/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-reload",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "path": "/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-reload",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "path": "/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-reload",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "path": "/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-navigate",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-700-normal-CkzU-mV9.woff2",
+      "path": "/assets/source-sans-3-latin-700-normal-CkzU-mV9.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "offline-navigate",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-500-normal-DiWS0tcR.woff2",
+      "path": "/assets/source-sans-3-latin-500-normal-DiWS0tcR.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "online-return",
+      "method": "GET",
+      "resourceType": "document",
+      "url": "http://127.0.0.1:42327/",
+      "path": "/",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "online-return",
+      "method": "GET",
+      "resourceType": "script",
+      "url": "http://127.0.0.1:42327/assets/index-Bq9LfY-h.js",
+      "path": "/assets/index-Bq9LfY-h.js",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "online-return",
+      "method": "GET",
+      "resourceType": "stylesheet",
+      "url": "http://127.0.0.1:42327/assets/index-BJbK9y7e.css",
+      "path": "/assets/index-BJbK9y7e.css",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "online-return",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "path": "/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "online-return",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "path": "/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "online-return",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "path": "/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "online-return",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "path": "/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "update-activate",
+      "method": "GET",
+      "resourceType": "document",
+      "url": "http://127.0.0.1:42327/",
+      "path": "/",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "update-activate",
+      "method": "GET",
+      "resourceType": "script",
+      "url": "http://127.0.0.1:42327/assets/index-Bq9LfY-h.js",
+      "path": "/assets/index-Bq9LfY-h.js",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "update-activate",
+      "method": "GET",
+      "resourceType": "stylesheet",
+      "url": "http://127.0.0.1:42327/assets/index-BJbK9y7e.css",
+      "path": "/assets/index-BJbK9y7e.css",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "update-activate",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "path": "/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "update-activate",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "path": "/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "update-activate",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "path": "/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "update-activate",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "path": "/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    },
+    {
+      "step": "deletion",
+      "method": "GET",
+      "resourceType": "font",
+      "url": "http://127.0.0.1:42327/assets/source-sans-3-latin-700-normal-CkzU-mV9.woff2",
+      "path": "/assets/source-sans-3-latin-700-normal-CkzU-mV9.woff2",
+      "sameOrigin": true,
+      "protocol": "http:"
+    }
+  ],
+  "consoleMessages": [],
+  "pageErrors": [],
+  "finalUrl": "http://127.0.0.1:42327/#settings"
+}

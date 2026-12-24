@@ -1,0 +1,26 @@
+WO-05A INDEPENDENT AUDIT — EVIDENCE MANIFEST
+Generated: 2026-12-24T14:14:38Z
+
+WO-05A-INDEPENDENT-AUDIT-REPORT.md  29378 bytes  54bbf3ff21cea5a20a60fc993389198a70eaf0e0d45e50fa33297b4d6fc8e8dd
+WO-05A-INDEPENDENT-AUDIT/README.md  4846 bytes  2d9c3b855fe4673126943bb48a48fbc1adad8a7204eedd1fa6e906253a966727
+WO-05A-INDEPENDENT-AUDIT/evidence/01-source-verification.txt  3262 bytes  aea2a38f3824a1844ee1478d40bfc99433d86f7b3a4a3f4a2501d76e683b63bd
+WO-05A-INDEPENDENT-AUDIT/evidence/02-environment.txt  452 bytes  31f43d6587929ac7243e84ca0fbf1ef6a5dbe621d9c68c6ddc00c6fd5acb4aae
+WO-05A-INDEPENDENT-AUDIT/evidence/03-command-matrix.txt  640 bytes  601006a8f0375a54b7bc85e604a6418168173305b792e4879dc8b390a660a2c7
+WO-05A-INDEPENDENT-AUDIT/evidence/04-typecheck.log  94 bytes  c81adef35598db4e250baa4b3407d122aaeee172a1f546e4483ae7667293cc5f
+WO-05A-INDEPENDENT-AUDIT/evidence/05-typecheck-tests.log  134 bytes  161dfbe7a588195eaa6d5fdc4c573efa6033fe894c06c7d1408e0e87b226154e
+WO-05A-INDEPENDENT-AUDIT/evidence/06-test-unit.log  1470 bytes  a0ab2e84f8963fb9dff605b101a7b0b47e99f02d44897750217b3fd5ade92688
+WO-05A-INDEPENDENT-AUDIT/evidence/07-build.log  1560 bytes  12e9071b5d4079b0ca7e1ad83ea3115b5d1aaa95072524a511f67abd9c3fa9c8
+WO-05A-INDEPENDENT-AUDIT/evidence/08-spec-examples.log  83417 bytes  a1def2847290f969541b4de9ec699833d2011034045feaacdafe98896154dd32
+WO-05A-INDEPENDENT-AUDIT/evidence/09-verify-docs.log  226 bytes  8eeb8fae0e98b632d4c3529ce80cd816198963715845d6a2f21ed483b5a62e92
+WO-05A-INDEPENDENT-AUDIT/evidence/10-test-e2e.log  11400 bytes  81a52c268ff68c00bece33ff331a2cc91fb0531778e03e2e62d4e08b0f5cdfdb
+WO-05A-INDEPENDENT-AUDIT/evidence/11-audit-stage-g.log  2840 bytes  121df4d322e064076b767e69348df0eaeb4a3492479a1b8bdf7b0cb7d39589de
+WO-05A-INDEPENDENT-AUDIT/evidence/12-audit-evidence/a11y.json  5372 bytes  4fa8b2a1b7260da905f72ea1bb7fef942ad8b5a78e0960d439a2d1d98a573b77
+WO-05A-INDEPENDENT-AUDIT/evidence/12-audit-evidence/bundle.json  2951 bytes  acb4452f16f496748b67ff5380016ebee821359297736be006792731587eb559
+WO-05A-INDEPENDENT-AUDIT/evidence/12-audit-evidence/cache-inventory.json  1962 bytes  1645d44d68def45516a76f979124e8bb52b0f7480d43941347e8e73a13ed209e
+WO-05A-INDEPENDENT-AUDIT/evidence/12-audit-evidence/console-errors.json  47 bytes  1689cb08058c822279ac9115e213dedab6783235619c374a9f89c90f23716c95
+WO-05A-INDEPENDENT-AUDIT/evidence/12-audit-evidence/request-inventory.json  11733 bytes  10d965147eb87bb3aa89a058b20ce93d4c1b2b32d10f0ddc51fd6bfcdfc3820c
+WO-05A-INDEPENDENT-AUDIT/evidence/12-audit-evidence/responsive.json  18329 bytes  bc66bf7361d5345f457c9cf0f4b037875117d3f918b3796d21d015ed81ea762e
+WO-05A-INDEPENDENT-AUDIT/evidence/13-history-guard-probe-output.log  732 bytes  6c43c3a70714b32ea3b00e6f966f277ddfa8c1261b23b3079944d94301ddc847
+WO-05A-INDEPENDENT-AUDIT/evidence/13-history-guard-probe.spec.ts  4051 bytes  8b6dcdb87d4a45b527f0688d9721b72741f12256c5c0cc24062eac39c3af46d2
+WO-05A-INDEPENDENT-AUDIT/evidence/14-wo05-target-failure/aud01-test-on-wo05-target.log  6622 bytes  cc33114a23ad4355f7c814c3bb202029f3b00809f326456ab690982c44a2dd0e
+WO-05A-INDEPENDENT-AUDIT/evidence/14-wo05-target-failure/draft-guard-suite-on-wo05-target.log  34441 bytes  2bd1ce131c899df564b7235df3b3194107f35fe4fd79e2278fe72390bc2e272f

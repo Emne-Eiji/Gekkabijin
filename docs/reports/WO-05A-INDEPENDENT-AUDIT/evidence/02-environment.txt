@@ -1,0 +1,10 @@
+Audit environment (recorded 2026-12-24T14:12:24Z)
+
+OS: Linux 5.10.134-013.16.2.kangaroo.al8.x86_64 x86_64 (isolated sandbox)
+Node: v24.23.0
+npm: 11.21.3
+Python: Python 3.12.16
+Playwright (installed by committed lockfile): Version 1.65.1
+Chromium: chromium-1200 chromium-1255 chromium_headless_shell-1200 chromium_headless_shell-1255 ffmpeg-1011 
+Git: git version 2.47.3
+GitHub write access: NONE (no gh CLI, no credentials, no SSH keys, no API tokens)

@@ -1,0 +1,7 @@
+
+> gekkabijin@0.1.0 typecheck:tests
+> tsc -p tsconfig.test.json --noEmit
+
+command: npm run typecheck:tests
+exit_code: 0
+duration_s: 4

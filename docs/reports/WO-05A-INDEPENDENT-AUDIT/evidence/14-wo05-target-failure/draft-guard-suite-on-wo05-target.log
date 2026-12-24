@@ -1,0 +1,306 @@
+
+Running 7 tests using 1 worker
+
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] 
+[WebServer] - /home/z/my-project/audit-relaunch/wo05-target
+[WebServer] - /home/z/my-project/audit-relaunch/Gekkabijin/node_modules/vite/dist/client
+[WebServer] 
+[WebServer] Refer to docs https://vite.dev/config/server-options.html#server-fs-allow for configurations and more details.
+[WebServer] 
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff" is outside of Vite serving allow list.
+  ✓  1 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:73:1 › clean log navigation, reverted edits and successful save do not trigger the draft guard (2.1s)
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff" is outside of Vite serving allow list.
+  ✘  2 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:102:1 › dirty Log section navigation asks first; Keep editing preserves the draft and Discard continues once (6.0s)
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff" is outside of Vite serving allow list.
+  ✘  3 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:149:1 › dirty Log Close asks first and both Keep editing and Discard draft and continue work (6.9s)
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff" is outside of Vite serving allow list.
+  ✘  4 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:171:1 › dirty Log date change asks first for previous and next day, and both choices work (6.9s)
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff" is outside of Vite serving allow list.
+  ✘  5 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:213:1 › Escape and backdrop cancel the draft dialog, preserve the draft, trap and restore focus and inert the page (6.0s)
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+  ✘  6 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:256:1 › failed save and failed delete keep the draft and dirty state, then navigation still asks (6.5s)
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff" is outside of Vite serving allow list.
+  ✓  7 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:313:1 › successful delete clears the draft and following navigation does not ask (1.6s)
+
+
+  1) [desktop-chromium] › tests/e2e/draft-guard.spec.ts:102:1 › dirty Log section navigation asks first; Keep editing preserves the draft and Discard continues once 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('dialog') with timeout 5000ms
+      - waiting for getByRole('dialog')
+
+
+      109 |   await clickNav(page, 'Calendar');
+      110 |   const dialog = draftDialog(page);
+    > 111 |   await expect(dialog).toBeVisible();
+          |                        ^
+      112 |   await expect(dialog).toContainText(/unsaved draft/i);
+      113 |   await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+      114 |   expect(page.url()).toMatch(/#log$/);
+        at /home/z/my-project/audit-relaunch/wo05-target/tests/e2e/draft-guard.spec.ts:111:24
+
+    Error Context: test-results/draft-guard-dirty-Log-sect-90e30--and-Discard-continues-once-desktop-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/draft-guard-dirty-Log-sect-90e30--and-Discard-continues-once-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/draft-guard-dirty-Log-sect-90e30--and-Discard-continues-once-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [desktop-chromium] › tests/e2e/draft-guard.spec.ts:149:1 › dirty Log Close asks first and both Keep editing and Discard draft and continue work 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('dialog') with timeout 5000ms
+      - waiting for getByRole('dialog')
+
+
+      154 |   await page.getByRole('button', { name: 'Close', exact: true }).first().click();
+      155 |   const dialog = draftDialog(page);
+    > 156 |   await expect(dialog).toBeVisible();
+          |                        ^
+      157 |   await expect(dialog).toContainText(/unsaved draft/i);
+      158 |   await dialog.getByRole('button', { name: 'Keep editing' }).click();
+      159 |   await expect(draftDialog(page)).toHaveCount(0);
+        at /home/z/my-project/audit-relaunch/wo05-target/tests/e2e/draft-guard.spec.ts:156:24
+
+    Error Context: test-results/draft-guard-dirty-Log-Clos-0f7ee-ard-draft-and-continue-work-desktop-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/draft-guard-dirty-Log-Clos-0f7ee-ard-draft-and-continue-work-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/draft-guard-dirty-Log-Clos-0f7ee-ard-draft-and-continue-work-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [desktop-chromium] › tests/e2e/draft-guard.spec.ts:171:1 › dirty Log date change asks first for previous and next day, and both choices work 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('dialog') with timeout 5000ms
+      - waiting for getByRole('dialog')
+
+
+      178 |   // Previous day -> Keep editing keeps the date and the draft.
+      179 |   await page.getByRole('button', { name: 'Previous day' }).click();
+    > 180 |   await expect(draftDialog(page)).toBeVisible();
+          |                                   ^
+      181 |   await draftDialog(page).getByRole('button', { name: 'Keep editing' }).click();
+      182 |   await expect(draftDialog(page)).toHaveCount(0);
+      183 |   await expect(dateLabel).toHaveText(initialDate);
+        at /home/z/my-project/audit-relaunch/wo05-target/tests/e2e/draft-guard.spec.ts:180:35
+
+    Error Context: test-results/draft-guard-dirty-Log-date-8f484-t-day-and-both-choices-work-desktop-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/draft-guard-dirty-Log-date-8f484-t-day-and-both-choices-work-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/draft-guard-dirty-Log-date-8f484-t-day-and-both-choices-work-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [desktop-chromium] › tests/e2e/draft-guard.spec.ts:213:1 › Escape and backdrop cancel the draft dialog, preserve the draft, trap and restore focus and inert the page 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('dialog') with timeout 5000ms
+      - waiting for getByRole('dialog')
+
+
+      220 |   await clickNav(page, 'Insights');
+      221 |   const dialog = draftDialog(page);
+    > 222 |   await expect(dialog).toBeVisible();
+          |                        ^
+      223 |   await expect(dialog).toHaveAttribute('aria-modal', 'true');
+      224 |   await expect(dialog).toHaveAccessibleName(/discard unsaved draft/i);
+      225 |   await expect(page.locator('#root')).toHaveJSProperty('inert', true);
+        at /home/z/my-project/audit-relaunch/wo05-target/tests/e2e/draft-guard.spec.ts:222:24
+
+    Error Context: test-results/draft-guard-Escape-and-bac-92bfb-re-focus-and-inert-the-page-desktop-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/draft-guard-Escape-and-bac-92bfb-re-focus-and-inert-the-page-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/draft-guard-Escape-and-bac-92bfb-re-focus-and-inert-the-page-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [desktop-chromium] › tests/e2e/draft-guard.spec.ts:256:1 › failed save and failed delete keep the draft and dirty state, then navigation still asks 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('dialog') with timeout 5000ms
+      - waiting for getByRole('dialog')
+
+
+      281 |
+      282 |   await clickNav(page, 'Today');
+    > 283 |   await expect(draftDialog(page)).toBeVisible();
+          |                                   ^
+      284 |   await draftDialog(page).getByRole('button', { name: 'Keep editing' }).click();
+      285 |   await expect(notes(page)).toHaveValue('unsaved draft after failed save');
+      286 |
+        at /home/z/my-project/audit-relaunch/wo05-target/tests/e2e/draft-guard.spec.ts:283:35
+
+    Error Context: test-results/draft-guard-failed-save-an-d7ace--then-navigation-still-asks-desktop-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/draft-guard-failed-save-an-d7ace--then-navigation-still-asks-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/draft-guard-failed-save-an-d7ace--then-navigation-still-asks-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5 failed
+    [desktop-chromium] › tests/e2e/draft-guard.spec.ts:102:1 › dirty Log section navigation asks first; Keep editing preserves the draft and Discard continues once 
+    [desktop-chromium] › tests/e2e/draft-guard.spec.ts:149:1 › dirty Log Close asks first and both Keep editing and Discard draft and continue work 
+    [desktop-chromium] › tests/e2e/draft-guard.spec.ts:171:1 › dirty Log date change asks first for previous and next day, and both choices work 
+    [desktop-chromium] › tests/e2e/draft-guard.spec.ts:213:1 › Escape and backdrop cancel the draft dialog, preserve the draft, trap and restore focus and inert the page 
+    [desktop-chromium] › tests/e2e/draft-guard.spec.ts:256:1 › failed save and failed delete keep the draft and dirty state, then navigation still asks 
+  2 passed (46.3s)
+note: footer above recorded the grep pipe status; playwright process exit code was 1 (verified via PIPESTATUS in the audit session)
+exit_code=1

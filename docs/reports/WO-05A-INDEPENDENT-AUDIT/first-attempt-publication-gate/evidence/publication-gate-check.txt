@@ -1,0 +1,62 @@
+===================================================================
+WO-05A PUBLICATION GATE CHECK
+===================================================================
+Check time (UTC): 2026-12-24T12:22:50Z
+Repository: https://github.com/Emne-Eiji/Gekkabijin.git
+Expected WO-05A implementation commit: a28da1ebd24b8506e67d21a6f30bea056694f949
+Expected WO-05A final-report commit:   ded8d24ae5eae255625a51b83dcbb8c29fba3eb5
+Expected WO-05A target tree:          767262213addfa91629162b59599b2fbe44ef03c
+
+--- Live public refs (git ls-remote, direct from GitHub) ---
+f798030b98231e469da8209d4882f5f701f78a28	HEAD
+f798030b98231e469da8209d4882f5f701f78a28	refs/heads/main
+7c379aa644a7588570d3a412190d924f67e8720c	refs/heads/progress
+f5ee6abac60fcab14c606c197d9460e6c517ad16	refs/heads/review-archive/wo-03c
+1e5281180462796845fe678fe3b39de71d88cdc1	refs/heads/review-archive/wo-03c-f
+9729a6f4f2f7480c7246e35dd2c009641335a763	refs/heads/review-archive/wo-03c-f-review
+35ce38bcfe200e2b9898471d19e2397653907c96	refs/heads/review-archive/wo-03c-g
+88a9e223ce9895f9e8f1cb2319c11ceefaf17b96	refs/heads/review-archive/wo-04-review
+6a41394ac22e564b2949a120fd4859fe7ee77122	refs/heads/review-archive/wo-05-review
+6c2cf8f3f534b8d8a238ddb984048f160c0c44a1	refs/heads/review-archive/wo-05a-review
+
+--- Live progress HEAD and tree ---
+progress HEAD: 7c379aa644a7588570d3a412190d924f67e8720c
+527c4de6988e1ff593f38e9d97cecd9bdb8ac092
+
+--- progress tip metadata ---
+commit 7c379aa644a7588570d3a412190d924f67e8720c
+parent 3cfd32ed2bad04414f77991f85478ab948e97abd
+tree   527c4de6988e1ff593f38e9d97cecd9bdb8ac092
+author Freebuff <noreply@freebuff.com>
+date   2026-12-20T01:29:42-05:00
+subject docs: establish permanent workspace boundary and relocate deliveries
+
+--- Are the expected WO-05A commits present anywhere in the public repository? ---
+(clone contains all objects reachable from every public ref)
+impl commit a28da1ebd24b8506e67d21a6f30bea056694f949: ABSENT (not reachable from any public ref)
+final commit ded8d24ae5eae255625a51b83dcbb8c29fba3eb5: ABSENT (not reachable from any public ref)
+target tree 767262213addfa91629162b59599b2fbe44ef03c: ABSENT (not reachable from any public ref)
+
+--- Reachability from progress specifically ---
+impl commit NOT reachable from progress
+final commit NOT reachable from progress
+
+--- WO-05A closure report on published progress tip? ---
+ABSENT on published progress tip
+
+--- Latest report on published progress tip ---
+docs/reports/WO-03A-B-COMPLETION-REPORT.md
+docs/reports/WO-03A-COMPLETION-REPORT.md
+docs/reports/WORKSPACE-BOUNDARY-CORRECTION-REPORT.md
+
+--- Last commit date of each public ref (context) ---
+origin/main                              2026-12-01T10:45:29Z
+origin/progress                          2026-12-20T01:29:42-05:00
+origin/review-archive/wo-05a-review      2026-12-23T00:58:53-05:00
+
+===================================================================
+GATE RESULT: FAIL - progress has not moved from the pre-WO-05A
+state 7c379aa (tree 527c4de6988e1ff593f38e9d97cecd9bdb8ac092).
+The expected WO-05A target (ded8d24ae5eae255625a51b83dcbb8c29fba3eb5, tree 767262213addfa91629162b59599b2fbe44ef03c)
+is not published on progress. Audit MUST NOT proceed.
+===================================================================

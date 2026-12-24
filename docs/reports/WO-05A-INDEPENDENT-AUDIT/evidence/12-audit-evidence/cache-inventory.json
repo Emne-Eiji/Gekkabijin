@@ -1,0 +1,40 @@
+{
+  "cacheNames": [
+    "gekkabijin-shell-b84d0ae029e3"
+  ],
+  "entryCount": 23,
+  "personalDataEntries": [],
+  "nonSameOrigin": [],
+  "unexpectedEntries": [
+    {
+      "cache": "gekkabijin-shell-b84d0ae029e3",
+      "url": "http://127.0.0.1:42327/"
+    }
+  ],
+  "offlineTodayRecordVisible": true,
+  "entries": [
+    "http://127.0.0.1:42327/",
+    "http://127.0.0.1:42327/index.html",
+    "http://127.0.0.1:42327/manifest.webmanifest",
+    "http://127.0.0.1:42327/icons/gekkabijin.svg",
+    "http://127.0.0.1:42327/icons/gekkabijin-192.png",
+    "http://127.0.0.1:42327/icons/gekkabijin-512.png",
+    "http://127.0.0.1:42327/icons/gekkabijin-maskable-512.png",
+    "http://127.0.0.1:42327/assets/cormorant-garamond-latin-400-normal-B-1hWBU7.woff2",
+    "http://127.0.0.1:42327/assets/cormorant-garamond-latin-400-normal-B7YtguxJ.woff",
+    "http://127.0.0.1:42327/assets/cormorant-garamond-latin-500-normal-BsRWmXhO.woff2",
+    "http://127.0.0.1:42327/assets/cormorant-garamond-latin-500-normal-zIXX3Q-H.woff",
+    "http://127.0.0.1:42327/assets/cormorant-garamond-latin-600-normal-2CBVLo0M.woff",
+    "http://127.0.0.1:42327/assets/cormorant-garamond-latin-600-normal-Co1r35X9.woff2",
+    "http://127.0.0.1:42327/assets/index-BJbK9y7e.css",
+    "http://127.0.0.1:42327/assets/index-Bq9LfY-h.js",
+    "http://127.0.0.1:42327/assets/source-sans-3-latin-400-normal-DQi5PRDE.woff2",
+    "http://127.0.0.1:42327/assets/source-sans-3-latin-400-normal-RR2C27NP.woff",
+    "http://127.0.0.1:42327/assets/source-sans-3-latin-500-normal-BHNJO6aI.woff",
+    "http://127.0.0.1:42327/assets/source-sans-3-latin-500-normal-DiWS0tcR.woff2",
+    "http://127.0.0.1:42327/assets/source-sans-3-latin-600-normal-Ck0n4g8U.woff",
+    "http://127.0.0.1:42327/assets/source-sans-3-latin-600-normal-DeckBYAU.woff2",
+    "http://127.0.0.1:42327/assets/source-sans-3-latin-700-normal-B-h9tW5h.woff",
+    "http://127.0.0.1:42327/assets/source-sans-3-latin-700-normal-CkzU-mV9.woff2"
+  ]
+}

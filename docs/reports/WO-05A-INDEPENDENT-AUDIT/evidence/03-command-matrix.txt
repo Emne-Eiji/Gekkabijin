@@ -1,0 +1,17 @@
+=== [typecheck] npm run typecheck ===
+[typecheck] exit=0 duration=3s
+=== [typecheck-tests] npm run typecheck:tests ===
+[typecheck-tests] exit=0 duration=4s
+=== [test-unit] npm run test:unit ===
+[test-unit] exit=0 duration=4s
+=== [build] npm run build ===
+[build] exit=0 duration=4s
+=== [spec-examples] node scripts/verify-spec-examples.mjs ===
+[spec-examples] exit=0 duration=0s
+=== [verify-docs] node scripts/verify-docs.mjs ===
+[verify-docs] exit=0 duration=1s
+=== [test-e2e] env CI=1 npm run test:e2e ===
+[test-e2e] exit=0 duration=143s
+=== [audit-stage-g] npm run audit:stage-g ===
+[audit-stage-g] exit=0 duration=106s
+=== ALL DONE ===

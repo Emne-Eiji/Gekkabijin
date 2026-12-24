@@ -1,0 +1,5 @@
+Documentation consistency: ALL CHECKS PASSED
+36 required documents, 31 asset files and 21 living documents verified (content, links, terminology, placeholders).
+command: node scripts/verify-docs.mjs
+exit_code: 0
+duration_s: 1

@@ -1,0 +1,62 @@
+
+Running 1 test using 1 worker
+
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] 
+[WebServer] - /home/z/my-project/audit-relaunch/wo05-target
+[WebServer] - /home/z/my-project/audit-relaunch/Gekkabijin/node_modules/vite/dist/client
+[WebServer] 
+[WebServer] Refer to docs https://vite.dev/config/server-options.html#server-fs-allow for configurations and more details.
+[WebServer] 
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff" is outside of Vite serving allow list.
+[WebServer] The request url "/home/z/my-project/audit-relaunch/Gekkabijin/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff" is outside of Vite serving allow list.
+  ✘  1 [desktop-chromium] › tests/e2e/app.spec.ts:769:1 › user notes and custom symptoms keep their original letter case across Today, Calendar, Insights and Log (WO-05A AUD-01) (1.1s)
+
+
+  1) [desktop-chromium] › tests/e2e/app.spec.ts:769:1 › user notes and custom symptoms keep their original letter case across Today, Calendar, Insights and Log (WO-05A AUD-01) 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "none"
+    Received: "capitalize"
+
+      788 |   await expect(recentSymptom).toBeVisible();
+      789 |   await expect(recentSymptom).toContainText('mild dizziness');
+    > 790 |   expect(await computedTextTransformFor(recentSymptom, 'mild dizziness')).toBe('none');
+          |                                                                           ^
+      791 |   expect(await recentSymptom.innerText()).toContain('mild dizziness');
+      792 |
+      793 |   // Today: the journal card note preserves its exact case.
+        at /home/z/my-project/audit-relaunch/wo05-target/tests/e2e/app.spec.ts:790:75
+
+    Error Context: test-results/app-user-notes-and-custom--f4a7c-ghts-and-Log-WO-05A-AUD-01--desktop-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/app-user-notes-and-custom--f4a7c-ghts-and-Log-WO-05A-AUD-01--desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/app-user-notes-and-custom--f4a7c-ghts-and-Log-WO-05A-AUD-01--desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [desktop-chromium] › tests/e2e/app.spec.ts:769:1 › user notes and custom symptoms keep their original letter case across Today, Calendar, Insights and Log (WO-05A AUD-01) 
+note: footer above recorded the grep pipe status; playwright process exit code was 1 (verified via PIPESTATUS in the audit session)
+exit_code=1

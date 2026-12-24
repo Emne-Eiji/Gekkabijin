@@ -1,0 +1,88 @@
+
+> gekkabijin@0.1.0 test:e2e
+> playwright test
+
+[WebServer] (node:1550) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:1588) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:1619) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 66 tests using 1 worker
+
+(node:1636) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [desktop-chromium] › tests/e2e/app.spec.ts:162:1 › navigates all five primary sections with section-only URLs (1.6s)
+  ✓   2 [desktop-chromium] › tests/e2e/app.spec.ts:174:1 › first launch shows the journal boundary notice once and starts empty (1.2s)
+  ✓   3 [desktop-chromium] › tests/e2e/app.spec.ts:195:1 › daily log saves a persisted record, asks the start question and survives reload (1.9s)
+  ✓   4 [desktop-chromium] › tests/e2e/app.spec.ts:228:1 › calendar selects dates, navigates months and opens the log for a day (918ms)
+  ✓   5 [desktop-chromium] › tests/e2e/app.spec.ts:243:1 › Today, Calendar, Insights and Settings show the required disclosures beside forecasts (1.4s)
+  ✓   6 [desktop-chromium] › tests/e2e/app.spec.ts:275:1 › settings saves preferences, exports, previews an import, traps dialog focus and deletes all data (2.8s)
+  ✓   7 [desktop-chromium] › tests/e2e/app.spec.ts:343:1 › merge import is default, surfaces conflicts, is idempotent and applies an explicit override (5.1s)
+  ✓   8 [desktop-chromium] › tests/e2e/app.spec.ts:421:1 › replace import requires explicit destructive confirmation and replaces the whole journal (4.0s)
+  ✓   9 [desktop-chromium] › tests/e2e/app.spec.ts:485:1 › rejected import records block apply and leave the journal unchanged (1.4s)
+  ✓  10 [desktop-chromium] › tests/e2e/app.spec.ts:510:1 › blocked database deletion waits, then succeeds automatically after closing the other connection (1.9s)
+  ✓  11 [desktop-chromium] › tests/e2e/app.spec.ts:553:1 › failed database deletion is reported and the Try again action succeeds (1.9s)
+  ✓  12 [desktop-chromium] › tests/e2e/app.spec.ts:593:1 › import rejects a file above the 10 MB limit before parsing and changes nothing (IR-02) (2.5s)
+  ✓  13 [desktop-chromium] › tests/e2e/app.spec.ts:613:1 › same-date recovery requires explicit confirmation before writing (IR-06) (1.5s)
+  ✓  14 [desktop-chromium] › tests/e2e/app.spec.ts:654:1 › earlier recovery date saves without same-date confirmation (IR-06 regression) (1.1s)
+  ✓  15 [desktop-chromium] › tests/e2e/app.spec.ts:672:1 › newly quarantined record appears in Settings during the current session (IR-05) (2.2s)
+  ✓  16 [desktop-chromium] › tests/e2e/app.spec.ts:721:1 › does not request external application assets or personal-data endpoints (863ms)
+  ✓  17 [desktop-chromium] › tests/e2e/app.spec.ts:737:1 › practical accessibility smoke checks on primary sections (4.3s)
+  ✓  18 [desktop-chromium] › tests/e2e/app.spec.ts:746:1 › no horizontal overflow at 320px width on the primary sections (743ms)
+  ✓  19 [desktop-chromium] › tests/e2e/app.spec.ts:756:1 › follow-up reminders and journal notes keep their original letter case (WO-05 G-05) (871ms)
+  ✓  20 [desktop-chromium] › tests/e2e/app.spec.ts:769:1 › user notes and custom symptoms keep their original letter case across Today, Calendar, Insights and Log (WO-05A AUD-01) (1.5s)
+  ✓  21 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:73:1 › clean log navigation, reverted edits and successful save do not trigger the draft guard (1.6s)
+  ✓  22 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:102:1 › dirty Log section navigation asks first; Keep editing preserves the draft and Discard continues once (1.3s)
+  ✓  23 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:149:1 › dirty Log Close asks first and both Keep editing and Discard draft and continue work (1.4s)
+  ✓  24 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:171:1 › dirty Log date change asks first for previous and next day, and both choices work (2.4s)
+  ✓  25 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:213:1 › Escape and backdrop cancel the draft dialog, preserve the draft, trap and restore focus and inert the page (1.4s)
+  ✓  26 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:256:1 › failed save and failed delete keep the draft and dirty state, then navigation still asks (1.8s)
+  ✓  27 [desktop-chromium] › tests/e2e/draft-guard.spec.ts:313:1 › successful delete clears the draft and following navigation does not ask (1.7s)
+  ✓  28 [desktop-chromium] › tests/e2e/offline.spec.ts:13:1 › app shell loads offline after one online visit, keeps local records and returns online (1.5s)
+  ✓  29 [desktop-chromium] › tests/e2e/offline.spec.ts:75:1 › production build registers the service worker and declares the manifest (408ms)
+  ✓  30 [desktop-chromium] › tests/e2e/security-headers.spec.ts:98:1 › production build works under the shipped CSP and security headers with no external requests (2.0s)
+  ✓  31 [desktop-chromium] › tests/e2e/update.spec.ts:73:1 › service-worker update waits for user choice and a failed update keeps the old worker (3.2s)
+  ✓  32 [desktop-chromium] › tests/e2e/update.spec.ts:144:1 › update never reloads over an unsaved daily-log draft without an explicit choice (2.6s)
+  ✓  33 [desktop-chromium] › tests/e2e/update.spec.ts:196:1 › update confirmation and the in-app navigation confirmation cannot race or bypass draft protection (2.8s)
+(node:2319) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  34 [mobile-chromium] › tests/e2e/app.spec.ts:162:1 › navigates all five primary sections with section-only URLs (963ms)
+  ✓  35 [mobile-chromium] › tests/e2e/app.spec.ts:174:1 › first launch shows the journal boundary notice once and starts empty (1.2s)
+  ✓  36 [mobile-chromium] › tests/e2e/app.spec.ts:195:1 › daily log saves a persisted record, asks the start question and survives reload (1.9s)
+  ✓  37 [mobile-chromium] › tests/e2e/app.spec.ts:228:1 › calendar selects dates, navigates months and opens the log for a day (865ms)
+  ✓  38 [mobile-chromium] › tests/e2e/app.spec.ts:243:1 › Today, Calendar, Insights and Settings show the required disclosures beside forecasts (1.1s)
+  ✓  39 [mobile-chromium] › tests/e2e/app.spec.ts:275:1 › settings saves preferences, exports, previews an import, traps dialog focus and deletes all data (2.7s)
+  ✓  40 [mobile-chromium] › tests/e2e/app.spec.ts:343:1 › merge import is default, surfaces conflicts, is idempotent and applies an explicit override (10.3s)
+  ✓  41 [mobile-chromium] › tests/e2e/app.spec.ts:421:1 › replace import requires explicit destructive confirmation and replaces the whole journal (6.3s)
+  ✓  42 [mobile-chromium] › tests/e2e/app.spec.ts:485:1 › rejected import records block apply and leave the journal unchanged (1.1s)
+  ✓  43 [mobile-chromium] › tests/e2e/app.spec.ts:510:1 › blocked database deletion waits, then succeeds automatically after closing the other connection (1.5s)
+  ✓  44 [mobile-chromium] › tests/e2e/app.spec.ts:553:1 › failed database deletion is reported and the Try again action succeeds (1.6s)
+  ✓  45 [mobile-chromium] › tests/e2e/app.spec.ts:593:1 › import rejects a file above the 10 MB limit before parsing and changes nothing (IR-02) (2.1s)
+  ✓  46 [mobile-chromium] › tests/e2e/app.spec.ts:613:1 › same-date recovery requires explicit confirmation before writing (IR-06) (1.4s)
+  ✓  47 [mobile-chromium] › tests/e2e/app.spec.ts:654:1 › earlier recovery date saves without same-date confirmation (IR-06 regression) (1.0s)
+  ✓  48 [mobile-chromium] › tests/e2e/app.spec.ts:672:1 › newly quarantined record appears in Settings during the current session (IR-05) (2.5s)
+  ✓  49 [mobile-chromium] › tests/e2e/app.spec.ts:721:1 › does not request external application assets or personal-data endpoints (804ms)
+  ✓  50 [mobile-chromium] › tests/e2e/app.spec.ts:737:1 › practical accessibility smoke checks on primary sections (3.7s)
+  ✓  51 [mobile-chromium] › tests/e2e/app.spec.ts:746:1 › no horizontal overflow at 320px width on the primary sections (725ms)
+  ✓  52 [mobile-chromium] › tests/e2e/app.spec.ts:756:1 › follow-up reminders and journal notes keep their original letter case (WO-05 G-05) (864ms)
+  ✓  53 [mobile-chromium] › tests/e2e/app.spec.ts:769:1 › user notes and custom symptoms keep their original letter case across Today, Calendar, Insights and Log (WO-05A AUD-01) (1.2s)
+  ✓  54 [mobile-chromium] › tests/e2e/draft-guard.spec.ts:73:1 › clean log navigation, reverted edits and successful save do not trigger the draft guard (1.4s)
+  ✓  55 [mobile-chromium] › tests/e2e/draft-guard.spec.ts:102:1 › dirty Log section navigation asks first; Keep editing preserves the draft and Discard continues once (1.2s)
+  ✓  56 [mobile-chromium] › tests/e2e/draft-guard.spec.ts:149:1 › dirty Log Close asks first and both Keep editing and Discard draft and continue work (1.8s)
+  ✓  57 [mobile-chromium] › tests/e2e/draft-guard.spec.ts:171:1 › dirty Log date change asks first for previous and next day, and both choices work (4.0s)
+  ✓  58 [mobile-chromium] › tests/e2e/draft-guard.spec.ts:213:1 › Escape and backdrop cancel the draft dialog, preserve the draft, trap and restore focus and inert the page (1.2s)
+  ✓  59 [mobile-chromium] › tests/e2e/draft-guard.spec.ts:256:1 › failed save and failed delete keep the draft and dirty state, then navigation still asks (1.7s)
+  ✓  60 [mobile-chromium] › tests/e2e/draft-guard.spec.ts:313:1 › successful delete clears the draft and following navigation does not ask (1.3s)
+  ✓  61 [mobile-chromium] › tests/e2e/offline.spec.ts:13:1 › app shell loads offline after one online visit, keeps local records and returns online (1.2s)
+  ✓  62 [mobile-chromium] › tests/e2e/offline.spec.ts:75:1 › production build registers the service worker and declares the manifest (418ms)
+  ✓  63 [mobile-chromium] › tests/e2e/security-headers.spec.ts:98:1 › production build works under the shipped CSP and security headers with no external requests (1.6s)
+  ✓  64 [mobile-chromium] › tests/e2e/update.spec.ts:73:1 › service-worker update waits for user choice and a failed update keeps the old worker (3.2s)
+  ✓  65 [mobile-chromium] › tests/e2e/update.spec.ts:144:1 › update never reloads over an unsaved daily-log draft without an explicit choice (2.4s)
+  ✓  66 [mobile-chromium] › tests/e2e/update.spec.ts:196:1 › update confirmation and the in-app navigation confirmation cannot race or bypass draft protection (3.8s)
+
+  66 passed (2.4m)
+command: env CI=1 npm run test:e2e
+exit_code: 0
+duration_s: 143
