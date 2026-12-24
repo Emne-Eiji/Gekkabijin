@@ -42,6 +42,21 @@ function draftDialog(page: Page) {
   return page.getByRole('dialog');
 }
 
+async function settleFrames(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
+async function requestInternalNavWhilePending(page: Page, label: 'Today' | 'Calendar' | 'Log' | 'Insights' | 'Settings') {
+  const width = page.viewportSize()?.width ?? 1440;
+  const nav = width < 900 ? page.locator('.mobile-nav') : page.locator('.sidebar__nav');
+  await nav.getByText(label, { exact: true }).evaluate((el) => (el as HTMLElement).click());
+}
+
 async function seedJournal(page: Page, records: readonly Record<string, unknown>[]) {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
@@ -328,4 +343,190 @@ test('successful delete clears the draft and following navigation does not ask',
   await clickNav(page, 'Today');
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   await expect(draftDialog(page)).toHaveCount(0);
+});
+
+test('browser Back with a dirty Log draft: Keep editing keeps the draft and clears the pending intent', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await navTo(page, 'Calendar');
+  await navTo(page, 'Log');
+  await notes(page).fill('unsaved browser Back keep draft');
+
+  // Back from the dirty Log entry opens the confirmation and restores #log.
+  await page.goBack();
+  const dialog = draftDialog(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(/unsaved draft/i);
+  await expect(page).toHaveURL(/#log$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(notes(page)).toHaveValue('unsaved browser Back keep draft');
+
+  // A second Back while the dialog is pending keeps the dialog and the draft.
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/#log$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(notes(page)).toHaveValue('unsaved browser Back keep draft');
+
+  // An internal request while pending cannot replace the history intent.
+  await requestInternalNavWhilePending(page, 'Insights');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(/unsaved draft/i);
+
+  await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(draftDialog(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(notes(page)).toHaveValue('unsaved browser Back keep draft');
+  await expect(page).toHaveURL(/#log$/);
+
+  // No stale transition executes after cancellation.
+  await settleFrames(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(page).toHaveURL(/#log$/);
+  await expect(draftDialog(page)).toHaveCount(0);
+
+  // A later user navigation request asks again.
+  await clickNav(page, 'Calendar');
+  await expect(draftDialog(page)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await draftDialog(page).getByRole('button', { name: 'Keep editing' }).click();
+  await expect(draftDialog(page)).toHaveCount(0);
+  await expect(notes(page)).toHaveValue('unsaved browser Back keep draft');
+});
+
+test('browser Back with a dirty Log draft: Discard reaches the requested section once and drops the draft', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await navTo(page, 'Calendar');
+  await navTo(page, 'Log');
+  await notes(page).fill('unsaved browser Back discard draft');
+
+  await page.goBack();
+  const dialog = draftDialog(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(/unsaved draft/i);
+  await expect(page).toHaveURL(/#log$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(notes(page)).toHaveValue('unsaved browser Back discard draft');
+
+  // A second history event and an internal request while pending cannot replace the first intent.
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await requestInternalNavWhilePending(page, 'Insights');
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Discard draft and continue' }).click();
+  await expect(draftDialog(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
+  await expect(page).toHaveURL(/#calendar$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toHaveCount(0);
+
+  // No second or delayed transition occurs.
+  await settleFrames(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
+  await expect(page).toHaveURL(/#calendar$/);
+  await expect(draftDialog(page)).toHaveCount(0);
+
+  // The discarded draft is not carried over: opening Log is clean and empty.
+  await navTo(page, 'Log');
+  await expect(draftDialog(page)).toHaveCount(0);
+  await expect(notes(page)).toHaveValue('');
+  await expect(page).toHaveURL(/#log$/);
+});
+
+test('browser Forward with a dirty Log draft: Keep editing keeps the draft and cancels the forward intent', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await navTo(page, 'Log');
+  await navTo(page, 'Today');
+
+  // Return to the clean Log entry, then dirty it.
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(page).toHaveURL(/#log$/);
+  await expect(draftDialog(page)).toHaveCount(0);
+  await notes(page).fill('unsaved browser Forward keep draft');
+
+  // Forward from the dirty Log entry opens the confirmation and restores #log.
+  await page.goForward();
+  const dialog = draftDialog(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(/unsaved draft/i);
+  await expect(page).toHaveURL(/#log$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(notes(page)).toHaveValue('unsaved browser Forward keep draft');
+
+  // A repeated history event while the dialog is pending keeps the dialog and the draft.
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/#log$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(notes(page)).toHaveValue('unsaved browser Forward keep draft');
+
+  await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(draftDialog(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(notes(page)).toHaveValue('unsaved browser Forward keep draft');
+  await expect(page).toHaveURL(/#log$/);
+
+  // No stale forward transition executes after cancellation.
+  await settleFrames(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(page).toHaveURL(/#log$/);
+  await expect(draftDialog(page)).toHaveCount(0);
+
+  // A later user navigation request asks again.
+  await clickNav(page, 'Insights');
+  await expect(draftDialog(page)).toBeVisible();
+  await draftDialog(page).getByRole('button', { name: 'Keep editing' }).click();
+  await expect(draftDialog(page)).toHaveCount(0);
+  await expect(notes(page)).toHaveValue('unsaved browser Forward keep draft');
+});
+
+test('browser Forward with a dirty Log draft: Discard reaches the requested section once and drops the draft', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await navTo(page, 'Log');
+  await navTo(page, 'Calendar');
+
+  // Return to the clean Log entry, then dirty it.
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(page).toHaveURL(/#log$/);
+  await expect(draftDialog(page)).toHaveCount(0);
+  await notes(page).fill('unsaved browser Forward discard draft');
+
+  await page.goForward();
+  const dialog = draftDialog(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(/unsaved draft/i);
+  await expect(page).toHaveURL(/#log$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(notes(page)).toHaveValue('unsaved browser Forward discard draft');
+
+  // An internal request while pending cannot replace the forward intent.
+  await requestInternalNavWhilePending(page, 'Insights');
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Discard draft and continue' }).click();
+  await expect(draftDialog(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
+  await expect(page).toHaveURL(/#calendar$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toHaveCount(0);
+
+  // No stale transition remains pending.
+  await settleFrames(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
+  await expect(page).toHaveURL(/#calendar$/);
+  await expect(draftDialog(page)).toHaveCount(0);
+
+  // The discarded draft is not carried over.
+  await navTo(page, 'Log');
+  await expect(draftDialog(page)).toHaveCount(0);
+  await expect(notes(page)).toHaveValue('');
+  await expect(page).toHaveURL(/#log$/);
 });
