@@ -523,3 +523,21 @@ evidence lives in stage reports under `docs/reports/`.
 - **Status:** delivered on `progress` for independent review; not owner-accepted;
   archive branch `review-archive/wo-05a-review`; nothing pushed to `progress`,
   merged to `main`, released or deployed; LR-01 to LR-05 remain open.
+
+## 2026-12-25 — WO-05B owner acceptance and WO-05C documentation reconciliation
+
+- **Owner decision (2026-12-25):** WO-05B accepted; LR-01 Firefox and LR-02
+  WebKit CLOSED — VERIFIED (Playwright engine coverage, not physical iOS
+  Safari); LR-03 real-device testing and LR-04 manual screen-reader testing
+  PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER (not tested); LR-05 production
+  headers and HSTS DEFERRED — DEPLOYMENT-ACCEPTANCE GATE. Recorded in
+  `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` and `docs/LAUNCH-READINESS.md`.
+- **WO-05C (documentation only, 2026-12-25):** living documents reconciled with
+  the accepted WO-05B state; verification history for WO-04 to WO-05B added to
+  `docs/TEST-PLAN.md`; unsaved Log draft limitation retained; no application,
+  test, configuration or migration change. Report:
+  `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`.
+- **Future direction recorded (not approved):** Log draft durability across
+  refresh, tab closure and crash is a recommendation in
+  `docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`; no work order is
+  issued.

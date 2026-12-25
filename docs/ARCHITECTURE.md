@@ -3,7 +3,7 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/ARCHITECTURE.md
 **Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C) — specification only; no implementation is authorized by this document
-**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); implemented under WO-02 (Stage B, pure domain engine), WO-03 (Stages C–F functionality) and WO-03A (O-01 import apply implemented with merge default, honest deletion outcomes, permanent medical boundary and required disclosures, dialog accessibility; O-06 marker artwork accepted 2026-12-22; D-18 revised 2026-12-22 with medication functionality removed; O-07 implemented and verified 2026-12-22) on `progress`
+**Status:** Stage A audit corrections, observation-lifecycle rules and boundary-confirmation rules applied (WO-01A, WO-01B, WO-01C); accepted by the product owner with Stage A (WO-01D, 2026-12-01); implemented under WO-02 (Stage B, pure domain engine), WO-03 (Stages C–F functionality) and WO-03A (O-01 import apply implemented with merge default, honest deletion outcomes, permanent medical boundary and required disclosures, dialog accessibility; O-06 marker artwork accepted 2026-12-22; D-18 revised 2026-12-22 with medication functionality removed; O-07 implemented and verified 2026-12-22) on `progress`; WO-05 Stage G audit, WO-05A corrections and WO-05B cross-browser verification and launch-readiness dispositions (owner-accepted 2026-12-25, see `docs/LAUNCH-READINESS.md`) are recorded in the reports under `docs/reports/`
 **Precedence:** The work orders govern. Where earlier reports or proposals conflict with the approved decisions, the decisions (`docs/DECISIONS.md`) win.
 
 ---
@@ -16,8 +16,9 @@ the rules that keep the product local-first and private, and the disposition of 
 existing module (preserve / extend / replace / retire).
 
 Nothing in this document authorizes code changes. Implementation begins only under a
-future work order; Stage A has been accepted (WO-01D, 2026-12-01), and no
-implementation work order has been issued.
+work order; Stage A has been accepted (WO-01D, 2026-12-01) and later stages were
+implemented and verified under WO-02 to WO-05B, recorded in the reports under
+`docs/reports/`.
 
 ## 2. Product context
 
@@ -115,7 +116,7 @@ re-run after them and the fresh results are recorded in
 | `src/lib/dateUtils.ts` | Date-only helpers | **Extend** — validating `LocalDate` module; existing local-midnight approach preserved |
 | `src/styles/tokens.css` | Design tokens (light + dark) | **Preserve** byte-for-byte |
 | `src/styles/global.css`, `src/styles/components.css` | Global and component styles | **Preserve**; only the D-06 compact-calendar correction may touch them |
-| `public/manifest.webmanifest`, `public/icons/` | PWA metadata and icons | **Preserve**; service worker is future work |
+| `public/manifest.webmanifest`, `public/icons/` | PWA metadata and icons | **Preserve**; the app-shell service worker is implemented in `public/sw.js` (WO-03; `docs/STORAGE-AND-OFFLINE.md` §5) |
 | `licenses/` | Font licence texts | **Preserve** |
 | `scripts/` | Icon generation, screenshots, a11y summary | **Preserve**; `scripts/verify-spec-examples.mjs` and `scripts/verify-docs.mjs` added in Stage A and extended in WO-01A (schema and eligibility checks), WO-01B (lifecycle states, pairing rule, reminder derivation, medication field, twenty lifecycle examples) and WO-01C (boundary-precision schema, question derivation and interaction state, conflict rules, Examples O–P, the eight interaction situations, twenty-four boundary-confirmation examples) |
 | `tests/e2e/app.spec.ts` | Six e2e cases | **Extend** in later stages per `docs/TEST-PLAN.md` |
@@ -212,22 +213,30 @@ Rules:
   with right edge at 342 px in a 320 px viewport) is corrected in the affected
   compact layout only. Primary interactive targets aim for 44×44 CSS pixels. No
   horizontal page overflow. No redesign of the calendar or visual system.
-- Known accessibility defects scheduled for targeted correction: calendar reflow at
-  320 px; "View calendar" touch target under 44 px; verbose live region on the
-  calendar detail panel; dialog background not inert and dialog ids not unique.
+- Accessibility defects from the baseline interface have been corrected and are
+  covered by automated checks (calendar reflow at 320 px, "View calendar" touch
+  target, live-region verbosity, dialog background inert and unique dialog ids;
+  WO-03/WO-03A, WO-05). Manual screen-reader testing has not been performed
+  (LR-04; preview-stage residual risk accepted by the owner on 2026-12-25:
+  `docs/reports/WO-05B-OWNER-ACCEPTANCE.md`).
 - Accessibility target: WCAG 2.2 AA. Decorative accent colours (gold, sakura) must
   never be used for text.
 
-## 8. PWA and offline (planned, later stage)
+## 8. PWA and offline (implemented, WO-03 / WO-05 / WO-05B)
 
-- PWA-first product; manifest and icons already exist. A service worker with an
-  app-shell precache strategy, versioned cache names, safe activation and an
-  update flow that never discards an unsaved draft is future authorized work.
+- PWA-first product; manifest and icons exist. The app-shell service worker is
+  implemented (`public/sw.js`): app-shell precache, content-hash versioned cache
+  names, safe activation and an update flow that never discards an unsaved
+  daily-log draft without an explicit choice (see `docs/STORAGE-AND-OFFLINE.md`
+  §5–§6). The E2E suite runs in Chromium, Firefox and WebKit projects; WO-05B
+  corrected a WebKit first-install update-banner defect with a regression test.
 - No personal records in Cache Storage; IndexedDB remains the authoritative store.
 - Offline first launch requires one prior online load; this limitation is stated
   honestly in the product, not hidden.
 - No claims of universal offline or install behaviour without a tested
-  browser/platform matrix.
+  browser/platform matrix. Physical iOS Safari and real-device behaviour are
+  not verified (LR-03, preview-stage residual risk accepted by the owner on
+  2026-12-25; `docs/LAUNCH-READINESS.md`).
 
 ## 9. Asset and dependency policy
 

@@ -126,8 +126,8 @@ The interface is organised into five sections:
 |---|---|
 | **Working on `progress`** | The five sections (Today, Calendar, Log, Insights, Settings) run on the pure domain engine and a local IndexedDB store (schema v2): records, boundary questions, reminders, estimates, validated **merge-by-default import** with conflict choices and explicit replacement confirmation, atomic apply, export, a tracked full-deletion lifecycle (deleting, waiting for an open connection, deleted, failed with retry), the owner-accepted calendar markers, an app-shell service worker for offline use with a waiting-update banner, restrictive security headers and Content Security Policy configured in `public/_headers`, and update protection for an unsaved daily-log draft |
 | **Decisions in force** | O-01 is resolved: merge is the default import mode; replacement is an explicit destructive action with confirmation. **O-06** is resolved (2026-12-22): the owner accepts the existing calendar marker artwork and wording; mechanical verification passed. **O-07** is resolved (2026-12-22): exact dates remain eligible, approximate dates are retained as approximate and never anchor intervals, cycle day, forecasts or durations until explicitly corrected to an exact date. **D-18** is revised (2026-12-22): Gekkabijin is explicitly non-medical and has no medication functionality; a legacy stored value is read-only. **D-26** records the permanent medical boundary (`docs/MEDICAL-BOUNDARY.md`) |
-| **Verified** | Typecheck, unit tests (430 tests), production build, Playwright e2e on desktop and mobile Chromium (import merge/conflict/idempotence/override/replace, rejected records blocking apply, blocked deletion waiting and automatic recovery, failure retry, service-worker update flow, dirty-draft protection for updates and in-app navigation/Close/date changes, letter-case preservation for user notes and custom symptoms, offline reload, disclosures, accessibility checks, no external requests, 320 px overflow), both specification checkers, and the WO-05/WO-05A Stage G audit (35 axe states with zero violations including calendar date detail in both themes, 94 responsive checks with zero horizontal overflow at nine widths in light and dark including the update dialog at 320 px in both themes, no external requests, no personal data in URLs or Cache Storage, production build working under the shipped CSP and security headers applied locally) |
-| **Not done** | Independent review of the WO-05A closure package and the `progress` diff, owner acceptance, deployment, Firefox/WebKit verification, real-device testing and manual screen-reader testing. An unsaved in-memory Log draft can still be lost on browser refresh, tab closure, crash or process termination; no automatic draft recovery exists |
+| **Verified** | Typecheck, unit tests (430 tests), production build, Playwright e2e in Chromium, Firefox and WebKit (desktop and mobile projects for each engine; 38 tests × 6 projects = 228 passed, as reported in `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md`: import merge/conflict/idempotence/override/replace, rejected records blocking apply, blocked deletion waiting and automatic recovery, failure retry, service-worker update flow including the WebKit first-install regression test, dirty-draft protection for updates and in-app navigation/Close/date changes, letter-case preservation for user notes and custom symptoms, offline reload, disclosures, accessibility checks, no external requests, 320 px overflow), both specification checkers, and the WO-05/WO-05A Stage G audit (35 axe states with zero violations including calendar date detail in both themes, 94 responsive checks with zero horizontal overflow at nine widths in light and dark including the update dialog at 320 px in both themes, no external requests, no personal data in URLs or Cache Storage, production build working under the shipped CSP and security headers applied locally) |
+| **Not done** | Deployment and production-origin security-header verification (LR-05: deferred deployment-acceptance gate; no production origin exists or was tested); physical-device testing (LR-03) and manual screen-reader testing (LR-04) were not performed and remain required before broader public release, and manual screen-reader testing also remains required before any WCAG 2.2 AA conformity claim (preview-stage residual risk accepted by the owner on 2026-12-25). An unsaved in-memory Log draft can still be lost on browser refresh, tab closure, crash or process termination; no automatic draft recovery exists |
 
 Nothing is claimed that was not run: see
 [`docs/reports/WO-05-STAGE-G-REPORT.md`](docs/reports/WO-05-STAGE-G-REPORT.md)
@@ -135,7 +135,15 @@ and
 [`docs/reports/WO-05-EVIDENCE-INDEX.md`](docs/reports/WO-05-EVIDENCE-INDEX.md)
 for the Stage G audit, exact commands and evidence, and
 [`docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md`](docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md)
-for the WO-05A closure of the independent audit findings, and
+for the WO-05A closure of the independent audit findings,
+[`docs/reports/WO-05A-OWNER-ACCEPTANCE.md`](docs/reports/WO-05A-OWNER-ACCEPTANCE.md)
+for the WO-05A owner acceptance,
+[`docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md`](docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md)
+for the WO-05B cross-browser verification and launch-readiness evaluation,
+[`docs/LAUNCH-READINESS.md`](docs/LAUNCH-READINESS.md) for the LR-01 to LR-05
+register and
+[`docs/reports/WO-05B-OWNER-ACCEPTANCE.md`](docs/reports/WO-05B-OWNER-ACCEPTANCE.md)
+for the WO-05B owner acceptance, and
 [`docs/reports/WO-03A-COMPLETION-REPORT.md`](docs/reports/WO-03A-COMPLETION-REPORT.md)
 and
 [`docs/reports/WO-03A-B-COMPLETION-REPORT.md`](docs/reports/WO-03A-B-COMPLETION-REPORT.md)
@@ -162,8 +170,8 @@ environment used Node 24.
 # Install the exact locked dependency set
 npm ci
 
-# Playwright's Chromium binary is required for the e2e suite (once, ~126 MiB)
-npx playwright install chromium
+# Playwright browser binaries are required for the e2e suite (once; Chromium is ~126 MiB)
+npx playwright install chromium firefox webkit
 ```
 
 **Everyday commands:**
@@ -175,7 +183,7 @@ npm run typecheck:tests      # type check of the unit-test suite
 npm run build                # production build (tsc -b && vite build)
 npm run test:unit            # Vitest unit suite (pure domain engine)
 npm run test:unit:watch      # Vitest in watch mode
-npm run test:e2e             # Playwright suite (desktop + mobile Chromium)
+npm run test:e2e             # Playwright suite (Chromium, Firefox and WebKit; desktop and mobile projects)
 npm run screenshots          # capture WO-03A verification screenshots from the preview server (127.0.0.1:4173)
 npm run audit:stage-g        # WO-05 Stage G audit against dist/ with the shipped headers (run `npm run build` first)
 
@@ -326,16 +334,21 @@ entry points:
 ### Accessibility
 
 **Target:** WCAG 2.2 AA. This is a target, not a verified result. The Stage G
-audit ran axe on 31 states of the production build (five sections at desktop
-and mobile widths in light and dark themes, dialogs, empty and
-insufficient-data states, storage error, import rejection, update banner and
-dirty-draft update dialog) and found zero violations. Keyboard and focus
-behaviour of dialogs and primary controls is covered by automated tests.
-Manual screen-reader testing, real-device verification and a full manual
-accessibility audit have not been performed. **Browser
+audit and its WO-05A extension ran axe on 35 states of the production build
+(five sections at desktop and mobile widths in light and dark themes, dialogs,
+empty and insufficient-data states, storage error, import rejection, update
+banner, dirty-draft update dialog and calendar date detail in both themes) and
+found zero violations. Keyboard and focus behaviour of dialogs and primary
+controls is covered by automated tests. Manual screen-reader testing,
+real-device verification and a full manual accessibility audit have not been
+performed; the owner accepted the preview-stage residual risk for these on
+2026-12-25, and manual screen-reader testing is still required before broader
+public release or any WCAG 2.2 AA conformity claim
+(`docs/reports/WO-05B-OWNER-ACCEPTANCE.md`). **Browser
 policy:** the last two major versions of Chromium, Firefox and Safari, plus
-current iOS Safari and Android Chrome; verified results so far cover Chromium
-(desktop and emulated mobile) only.
+current iOS Safari and Android Chrome; automated browser-engine results cover
+Chromium, Firefox and WebKit (desktop and mobile Playwright projects). Playwright
+WebKit is engine coverage, not physical iOS Safari verification.
 
 ## Roadmap and contributing
 
@@ -347,10 +360,17 @@ verification and fresh screenshots), WO-03A-B (IndexedDB deletion lifecycle
 correction and verification), WO-03C-F (accepted and closed by the owner on
 2026-12-22), the D-18 / O-06 / O-07 closure (accepted by the owner) and WO-05
 Stage G production audit, hardening and release-readiness evidence
-(2026-12-22) and WO-05A independent audit finding closure (2026-12-23), all on
-`progress` and not merged to `main`. Launch-readiness
-items LR-01 to LR-05 (Firefox, WebKit, real devices, manual screen readers,
-deployment) remain open.
+(2026-12-22), WO-05A independent audit finding closure (2026-12-23; accepted
+by the owner on 2026-12-25) and WO-05A.1 browser-history draft-guard
+regression coverage (2026-12-24), all on `progress` and not merged to `main`.
+WO-05B (2026-12-25) added Firefox and WebKit verification (six Playwright
+projects) and corrected a WebKit first-install update-banner defect; the owner
+accepted WO-05B on 2026-12-25: LR-01 Firefox and LR-02 WebKit are closed as
+verified (browser-engine coverage, not physical iOS Safari), LR-03 real-device
+testing and LR-04 manual screen-reader testing are preview-stage residual risk
+accepted by the owner and were not tested, and LR-05 production headers is a
+deferred deployment-acceptance gate. See
+[`docs/LAUNCH-READINESS.md`](docs/LAUNCH-READINESS.md).
 Each stage begins only with an explicit work order. Longer-term ideas are recorded as *not approved*
 directions in
 [`docs/future-plan/`](docs/future-plan/).

@@ -4,7 +4,8 @@
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
 WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
-workspace boundary correction, WO-03C, WO-04, WO-05, WO-05A and WO-05B
+workspace boundary correction, WO-03C, WO-04, WO-05, WO-05A and WO-05B, and
+WO-05C
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -88,7 +89,13 @@ then the documents below as needed.
   verified (browser-engine coverage), LR-03 and LR-04 are accepted
   preview-stage residual risk (not tested), and LR-05 remains a
   deployment-acceptance gate. See [LAUNCH-READINESS.md](LAUNCH-READINESS.md).
-  Nothing is merged to `main`. See [README.md § Current status](../README.md),
+  **WO-05C** (2026-12-25, documentation only) reconciled the living
+  documentation with this accepted state and added a verification-history
+  section to [TEST-PLAN.md](TEST-PLAN.md). The unsaved in-memory Log draft
+  limitation remains: the in-app transition guard covers supported in-app
+  navigation and browser-history transitions only; no automatic draft
+  persistence or recovery exists. Nothing is merged to `main`. See
+  [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
 - Stage A (with the WO-01A, WO-01B and WO-01C corrections and extensions, and
@@ -155,3 +162,9 @@ specifications govern.
 | [reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md](reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md) | The WO-05B report: Firefox and WebKit full-suite verification, the WebKit compatibility correction, real-device and screen-reader limitations, HSTS deployment gate, verification matrix and dispositions for LR-01 to LR-05 |
 | [reports/WO-05B-OWNER-ACCEPTANCE.md](reports/WO-05B-OWNER-ACCEPTANCE.md) | Owner acceptance of WO-05B (2026-12-25): LR-01 and LR-02 closed as verified, LR-03 and LR-04 preview-stage residual risk accepted by the owner (not tested), LR-05 deferred deployment-acceptance gate |
 | [reports/WO-05B-OWNER-ACCEPTANCE-PUBLICATION-REPORT.md](reports/WO-05B-OWNER-ACCEPTANCE-PUBLICATION-REPORT.md) | Publication report for the WO-05B owner acceptance record: files, commits, verification results and publication state |
+| [reports/WO-04-D18-O06-O07-CLOSURE-REPORT.md](reports/WO-04-D18-O06-O07-CLOSURE-REPORT.md) | The WO-04 closure report: D-18 non-medical identity and medication removal, O-06 acceptance, O-07 approximate-date policy, repository description and verification results |
+| [reports/WO-04-AUDIT-CORRECTION-ADDENDUM.md](reports/WO-04-AUDIT-CORRECTION-ADDENDUM.md) | WO-04 correction addendum: documentation correction for WO04-LOW-01 and WO04-LOW-02; the corrected tree was not independently audited |
+| [reports/WO-05A-INDEPENDENT-AUDIT-REPORT.md](reports/WO-05A-INDEPENDENT-AUDIT-REPORT.md) | Independent audit report of the WO-05 target: PASS WITH FINDINGS; findings AUD-01 to AUD-05 and informational finding IA-01 |
+| [reports/WO-05A-AUDIT-EVIDENCE-PUBLICATION-REPORT.md](reports/WO-05A-AUDIT-EVIDENCE-PUBLICATION-REPORT.md) | Publication report for the WO-05A audit evidence |
+| [reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md](reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md) | Post-WO-05B assessment: verified state, living-document drift, known unsaved Log draft limitation and the recommendation for WO-06 (a recommendation only, not an owner decision) |
+| [reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md](reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md) | WO-05C completion report: living-document reconciliation after WO-05B, files changed, corrected statements, commands and publication state |

@@ -2,8 +2,8 @@
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/TEST-PLAN.md
-**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C, corrected by WO-01C-A) — specification; implemented stages record their fresh verification results in §2f, §10 and §11
-**Status:** Stage A audit corrections, observation-lifecycle rules, boundary-confirmation rules and the BC-19 conflict-state correction applied (WO-01A, WO-01B, WO-01C, WO-01C-A); accepted by the product owner with Stage A (WO-01D, 2026-12-01); Stages B–G implemented under WO-02, WO-03 and WO-03A on `progress`; implementation status of the case matrix is recorded in §6, §7, §10 and the stage reports
+**Stage:** A (WO-01, corrected by WO-01A and WO-01B, extended by WO-01C, corrected by WO-01C-A) — specification; implemented stages record their fresh verification results in §2f, §10, §11, §12 and §13
+**Status:** Stage A audit corrections, observation-lifecycle rules, boundary-confirmation rules and the BC-19 conflict-state correction applied (WO-01A, WO-01B, WO-01C, WO-01C-A); accepted by the product owner with Stage A (WO-01D, 2026-12-01); Stages B–G implemented under WO-02, WO-03 and WO-03A on `progress`; later verification work (WO-04, WO-05, WO-05A, WO-05A.1, WO-05B) is recorded in §13; implementation status of the case matrix is recorded in §6, §7, §10 and the stage reports
 
 ---
 
@@ -394,9 +394,13 @@ Viewports: 320, 390, 820 (tablet), 1280–1440 (desktop).
   WP0.1/WP0.3** (2026-12-01, the O-05 engineering-readiness package):
   Vitest 3.2.7 wired with `test:unit` / `typecheck:tests` scripts and an
   `engines.node >= 22.0.0` declaration; 335 unit tests pass.
-- No project against the production build; no visual-regression comparison; no
-  real-device testing; no screen-reader pass; flakiness unmeasured. (These
-  remain open; they belong to the interface and release-audit stages.)
+- Production-build coverage exists (`tests/e2e/security-headers.spec.ts` and
+  `tests/e2e/offline.spec.ts` against the production preview); no
+  visual-regression comparison; no real-device testing (LR-03, preview-stage
+  residual risk accepted by the owner on 2026-12-25); no manual screen-reader
+  pass (LR-04, same acceptance); flakiness unmeasured. Automated browser-engine
+  coverage exists for Chromium, Firefox and WebKit (desktop and mobile
+  projects); Playwright WebKit is not physical iOS Safari verification.
 
 These are recommendations for the next work order, not silent changes.
 
@@ -529,3 +533,27 @@ WO-03C coverage details are in `docs/reports/WO-03C-REMEDIATION-REPORT.md`.
   outstanding), Firefox/WebKit, real-device and screen-reader testing. The
   deletion error transitions remain simulation-only, as recorded in the audit
   (IR-OBS-02).
+
+## 13. Verification history after WO-03C (WO-04, WO-05, WO-05A, WO-05A.1, WO-05B)
+
+This section is a concise index of the verification work recorded after §12.
+Each row reports the results recorded in the linked work-order report. The
+results in this section were **reported by those work orders**; they were not
+re-run for WO-05C (documentation only). Historical records in §2 to §12 keep
+their original dates and counts. These runs were local; no GitHub CI workflow
+evidence exists for them.
+
+| Work order | Date | Commands and reported results | Report |
+|---|---|---|---|
+| WO-04 | 2026-12-22 | Typecheck (0), test typecheck (0), `npm run test:unit` (22 files, 430 tests passed), `npm run build` (0), `CI=1 npm run test:e2e` (42 passed, desktop and mobile Chromium), `node scripts/verify-spec-examples.mjs` (1111 / 1111 checks passed), `node scripts/verify-docs.mjs` (all checks passed). Independent audit verdict PASS WITH LOW FINDINGS; WO04-LOW-01 and WO04-LOW-02 were resolved by a documentation correction (the corrected tree was not independently audited). | `docs/reports/WO-04-D18-O06-O07-CLOSURE-REPORT.md`, `docs/reports/WO-04-AUDIT-CORRECTION-ADDENDUM.md` |
+| WO-05 | 2026-12-22 | Typecheck (0), test typecheck (0), `npm run test:unit` (22 files, 430 tests passed), `npm run build` (0), `CI=1 npm run test:e2e` (48 passed, desktop and mobile Chromium), `node scripts/verify-spec-examples.mjs` (1111 checks passed), `node scripts/verify-docs.mjs` (all checks passed), `node scripts/audit-wo05.mjs` (network: 0 external requests, 0 personal-data URLs; axe: 31 states, 0 violations; responsive: 92 checks, 0 overflow, 2/2 dialogs fit at 320 px; cache: 0 personal-data entries). Independent audit returned PASS WITH FINDINGS (AUD-01 to AUD-05). | `docs/reports/WO-05-STAGE-G-REPORT.md`, `docs/reports/WO-05-EVIDENCE-INDEX.md` |
+| WO-05A | 2026-12-23 | Typecheck (0), test typecheck (0), `npm run test:unit` (22 files, 430 tests passed), `npm run build` (0), `CI=1 npm run test:e2e` (66 passed, desktop and mobile Chromium), `node scripts/verify-spec-examples.mjs` (1111 checks passed), `node scripts/verify-docs.mjs` (all checks passed), `npm run audit:stage-g` (axe: 35 states, 0 violations; responsive: 94 checks, 0 overflow, 4/4 dialogs fit at 320 px; update dialog at 320 px 2/2). AUD-01, AUD-02 and AUD-04 corrected; AUD-03 no change; AUD-05 handled as LR-05. Not tested in WO-05A: loss of an unsaved Log draft on refresh, tab closure, crash or process termination; Firefox and WebKit; real devices; manual screen readers. | `docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md`, `docs/reports/WO-05A-INDEPENDENT-AUDIT-REPORT.md` |
+| WO-05A.1 | 2026-12-24 | `npx playwright test tests/e2e/draft-guard.spec.ts` (22 passed in desktop and mobile Chromium: 7 existing + 4 new tests × 2 projects, exit 0); `npm run test:unit` (430 passed, 22 files); `CI=1 npm run test:e2e` (74 passed: 37 desktop + 37 mobile Chromium); `node scripts/verify-spec-examples.mjs` (1111 checks passed); `node scripts/verify-docs.mjs` (all checks passed). Baseline sensitivity check: the four new tests failed without the browser-history guard (8 failed). No application code changed. | `docs/reports/WO-05A1-COMPLETION-REPORT.md` |
+| WO-05B | 2026-12-25 | Typecheck (0), test typecheck (0), `npm run test:unit` (22 files, 430 tests passed), `CI=1 npm run test:e2e` (228 passed, 0 failed: 38 tests × 6 projects in Chromium, Firefox and WebKit, desktop and mobile projects), Firefox projects (76 passed, 0 failed), WebKit projects (76 passed, 0 failed after fixing the first-install update-banner defect), `npx playwright test tests/e2e/update.spec.ts` across six projects (24 passed), `node scripts/verify-spec-examples.mjs` (1111 checks passed), `node scripts/verify-docs.mjs` (36 required documents, 31 asset files, 21 living documents), `npm run build` (0), `npm run audit:stage-g` (0). Physical-device testing (LR-03) and manual screen-reader testing (LR-04) were not performed; no production origin exists or was tested (LR-05). | `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md`, `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` |
+
+### 13.1 Counts, sources and reported versus reproduced
+
+- **Test count from source inventory:** at WO-05B the committed suite has 22 unit-test files (430 tests) and 38 E2E tests in five files (`tests/e2e/app.spec.ts` 20, `tests/e2e/draft-guard.spec.ts` 11, `tests/e2e/update.spec.ts` 4, `tests/e2e/offline.spec.ts` 2, `tests/e2e/security-headers.spec.ts` 1).
+- **Reported by the work orders (not reproduced in WO-05C):** every execution count in §13 is taken from the linked work-order report. WO-05C is documentation-only and did not run the application test suites.
+- **Changes in counts are not corrections of earlier records:** the WO-03A and WO-03C records in §10 and §12 ran the suite in desktop and mobile Chromium only. Later counts changed because the suite and the project list changed: WO-04 (42 = 21 tests × 2 Chromium projects), WO-05 (48 = 24 × 2), WO-05A (66 = 33 × 2), WO-05A.1 (74 = 37 × 2) and WO-05B (228 = 38 × 6 projects).
+- **Owners of the remaining limitations:** physical-device testing (LR-03) and manual screen-reader testing (LR-04) were not performed and are preview-stage residual risk accepted by the owner on 2026-12-25; production security-header verification (LR-05) is a deferred deployment-acceptance gate. See `docs/LAUNCH-READINESS.md` and `docs/reports/WO-05B-OWNER-ACCEPTANCE.md`.

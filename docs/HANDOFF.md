@@ -65,6 +65,9 @@ verified (browser-engine coverage), LR-03 and LR-04 are preview-stage residual
 risk accepted by the owner (not tested; still required before broader public
 release), and LR-05 remains a deployment-acceptance gate. See
 [LAUNCH-READINESS.md](LAUNCH-READINESS.md).
+**WO-05C (2026-12-25)** reconciled the living documentation with this accepted
+state (documentation only;
+`docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`).
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -222,7 +225,7 @@ Gekkabijin tasks and successor sessions.
 
 ```bash
 npm ci                      # lockfile is the contract (Node >= 22; verified on v24)
-npx playwright install chromium   # once, ~126 MiB
+npx playwright install chromium firefox webkit   # once; Chromium is ~126 MiB
 npm run typecheck           # tsc -b (application sources)
 npm run typecheck:tests     # tsc -p tsconfig.test.json (unit-test sources)
 npm run test:unit           # Vitest unit suite (domain engine, storage, transfer, calendar states)
@@ -280,6 +283,8 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md` | WO-05B report: Firefox/WebKit full-suite results, WebKit compatibility correction, device/screen-reader limitations, HSTS gate and verification matrix |
 | `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` | Owner acceptance of WO-05B (2026-12-25): LR-01 and LR-02 closed as verified, LR-03 and LR-04 preview-stage residual risk accepted (not tested), LR-05 deferred deployment-acceptance gate |
 | `docs/reports/WO-05B-OWNER-ACCEPTANCE-PUBLICATION-REPORT.md` | Publication report for the WO-05B owner acceptance record: files, commits, verification commands and publication state |
+| `docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md` | Post-WO-05B assessment: state, drift and recommendation for WO-06 (recommendation only) |
+| `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md` | WO-05C report: living-document reconciliation after WO-05B |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
@@ -413,5 +418,10 @@ testing are **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** (not tested;
 still required before broader public release); LR-05 deployment and production
 security-header verification is **DEFERRED — DEPLOYMENT-ACCEPTANCE GATE** that
 reopens when a production origin is selected and deployment preparation is
-authorized (D-11 hosting direction). Future stages begin only with an explicit
-work order. Nothing is merged to `main` until the owner accepts the delivery.
+authorized (D-11 hosting direction). The post-WO-05B assessment
+(`docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`) recommends WO-06 Log
+draft durability (unsaved draft loss on refresh, tab closure and crash) as the
+next substantive work order; this is a recommendation only, no WO-06 work order
+is issued and no such work is authorized. Future stages begin only with an
+explicit work order. Nothing is merged to `main` until the owner accepts the
+delivery.

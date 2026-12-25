@@ -3,11 +3,13 @@
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** docs/STORAGE-AND-OFFLINE.md
 **Status:** Implemented under WO-03 (Stages C–F) and completed under WO-03A
-(2026-12-19) on `progress`. Import apply follows the approved O-01 rule
-(merge by default, replacement only after explicit destructive confirmation).
-Calendar marker artwork and wording are accepted and implemented under O-06
-(owner decision, 2026-12-22): the existing markers, labels, legend and
-calendar integration are reused.
+(2026-12-19) on `progress`; security headers and the dirty-draft update
+confirmation were added under WO-05 (2026-12-22), and the WebKit first-install
+update-banner defect was corrected under WO-05B (2026-12-25). Import apply
+follows the approved O-01 rule (merge by default, replacement only after
+explicit destructive confirmation). Calendar marker artwork and wording are
+accepted and implemented under O-06 (owner decision, 2026-12-22): the existing
+markers, labels, legend and calendar integration are reused.
 
 This document describes how the implemented application keeps data on the
 device, how backup files are shaped, and how offline operation works. It does
@@ -254,7 +256,8 @@ claims complete deletion when the underlying operation did not succeed.
   serves the built output. They are verified locally against a static server
   that applies `dist/_headers`; they are not active on any deployed origin
   until a separate deployment work order verifies the actual HTTP response
-  (LR-05 remains open).
+  (LR-05 is **DEFERRED — DEPLOYMENT-ACCEPTANCE GATE**, owner decision
+  2026-12-25; see `docs/LAUNCH-READINESS.md`).
 
 ## 7. What is not present
 
