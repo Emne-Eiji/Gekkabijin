@@ -34,18 +34,24 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdate {
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
     const track = (registration: ServiceWorkerRegistration) => {
-      if (registration.waiting && navigator.serviceWorker.controller) {
-        waitingRef.current = registration.waiting;
+      // Only a worker that waits behind a different active worker is an update.
+      // WebKit exposes the first-installing worker as both waiting and
+      // controller before it activates, when no active worker exists yet
+      // (WO-05B, LR-02); that is the initial install, not an update.
+      const markWaitingUpdate = (worker: ServiceWorker | null | undefined) => {
+        if (!worker) return;
+        if (!navigator.serviceWorker.controller) return;
+        if (registration.waiting !== worker) return;
+        if (!registration.active || registration.active === worker) return;
+        waitingRef.current = worker;
         setUpdateReady(true);
-      }
+      };
+      markWaitingUpdate(registration.waiting);
       registration.addEventListener('updatefound', () => {
         const installing = registration.installing;
         if (!installing) return;
         installing.addEventListener('statechange', () => {
-          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-            waitingRef.current = installing;
-            setUpdateReady(true);
-          }
+          if (installing.state === 'installed') markWaitingUpdate(installing);
         });
       });
     };

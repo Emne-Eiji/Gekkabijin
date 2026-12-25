@@ -70,6 +70,44 @@ async function startStaticServer(): Promise<{ server: Server; url: string; setMu
   };
 }
 
+// WO-05B (LR-02): WebKit exposes the initial service worker as waiting and as
+// controller before it activates, when no active worker exists yet. The first
+// install must never be presented as an available update.
+test('first service-worker install does not show the update banner', async ({ page }) => {
+  const app = await startStaticServer();
+  try {
+    await page.goto(`${app.url}/`);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await expect
+      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15_000 })
+      .toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          return registration?.active?.state ?? null;
+        }),
+      )
+      .toBe('activated');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect(page.getByText('A new version of Gekkabijin is ready.')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Update now' })).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          return Boolean(registration?.waiting);
+        }),
+      )
+      .toBe(false);
+  } finally {
+    await new Promise<void>((resolve) => app.server.close(() => resolve()));
+  }
+});
+
 test('service-worker update waits for user choice and a failed update keeps the old worker', async ({ page, context }) => {
   const app = await startStaticServer();
   try {
