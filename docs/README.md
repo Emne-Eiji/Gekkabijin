@@ -82,9 +82,12 @@ then the documents below as needed.
   WebKit (desktop and mobile projects); WebKit exposed a first-install
   service-worker banner defect that was corrected with a regression test;
   real-device and manual screen-reader testing are unavailable in this
-  environment and are recommended for owner-accepted residual risk;
-  production-header verification is a deployment gate. See
-  [LAUNCH-READINESS.md](LAUNCH-READINESS.md). WO-05B awaits owner review.
+  environment; production-header verification is a deployment gate. **The
+  product owner accepted WO-05B on 2026-12-25**
+  (`docs/reports/WO-05B-OWNER-ACCEPTANCE.md`): LR-01 and LR-02 are closed as
+  verified (browser-engine coverage), LR-03 and LR-04 are accepted
+  preview-stage residual risk (not tested), and LR-05 remains a
+  deployment-acceptance gate. See [LAUNCH-READINESS.md](LAUNCH-READINESS.md).
   Nothing is merged to `main`. See [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
@@ -150,3 +153,4 @@ specifications govern.
 | [reports/WO-05A-OWNER-ACCEPTANCE.md](reports/WO-05A-OWNER-ACCEPTANCE.md) | Owner acceptance of WO-05A (2026-12-25): WO-05A accepted, IA-01 closed through WO-05A.1 browser-history regression coverage, IA-02 to IA-04 informational, LR-01 to LR-05 handled under WO-05B |
 | [reports/WO-05A1-COMPLETION-REPORT.md](reports/WO-05A1-COMPLETION-REPORT.md) | The WO-05A.1 report: committed browser Back/Forward draft-guard regression tests, baseline sensitivity check, verification matrix |
 | [reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md](reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md) | The WO-05B report: Firefox and WebKit full-suite verification, the WebKit compatibility correction, real-device and screen-reader limitations, HSTS deployment gate, verification matrix and dispositions for LR-01 to LR-05 |
+| [reports/WO-05B-OWNER-ACCEPTANCE.md](reports/WO-05B-OWNER-ACCEPTANCE.md) | Owner acceptance of WO-05B (2026-12-25): LR-01 and LR-02 closed as verified, LR-03 and LR-04 preview-stage residual risk accepted by the owner (not tested), LR-05 deferred deployment-acceptance gate |

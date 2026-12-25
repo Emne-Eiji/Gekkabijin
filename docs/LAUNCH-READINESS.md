@@ -18,19 +18,21 @@ decision. The product owner is the sole acceptance authority.
 | **DEFERRED WITH A SPECIFIC TRIGGER** | The item is not applicable to the current phase and returns to active consideration automatically when the documented trigger occurs. |
 | **OPEN BLOCKER** | An actual defect, failed verification, or unresolved safety or security concern prevents closure. |
 
-The evaluations below were performed on 2026-12-25 under WO-05B. WO-05B is
-ready for owner review; the WO-05B dispositions themselves await the owner's
-formal approval.
+The evaluations below were performed on 2026-12-25 under WO-05B. The product
+owner formally accepted WO-05B on 2026-12-25 and approved all five dispositions
+below; the owner decision is recorded in
+`docs/reports/WO-05B-OWNER-ACCEPTANCE.md`. The original WO-05B recommendations
+and evidence are retained.
 
 ## Summary
 
 | ID | Item | Current disposition | Owner decision needed | Blocks preview stage? | Blocks deployment or release? |
 |---|---|---|---|---|---|
-| LR-01 | Firefox compatibility | **VERIFIED CLOSED** | Owner review of WO-05B evidence | No | No (subject to owner review) |
-| LR-02 | WebKit compatibility | **VERIFIED CLOSED** (engine verification, not physical iOS Safari) | Owner review of WO-05B evidence | No | No (subject to owner review) |
-| LR-03 | Real-device testing | **RECOMMENDED: OWNER-ACCEPTED RESIDUAL RISK** — not yet granted | Approve the residual-risk limitation for the preview stage, or keep open | No, once accepted | Yes, until tested or accepted for the release scope |
-| LR-04 | Manual screen-reader testing | **RECOMMENDED: OWNER-ACCEPTED RESIDUAL RISK** — not yet granted | Approve the residual-risk limitation for the preview stage, or keep open | No, once accepted | Yes, until tested or accepted for the release scope |
-| LR-05 | Deployment and production security headers | **DEFERRED WITH A SPECIFIC TRIGGER (DEPLOYMENT GATE)** | None now; owner authorizes deployment preparation later | No | Yes, at deployment acceptance |
+| LR-01 | Firefox compatibility | **CLOSED — VERIFIED** | None (owner accepted WO-05B, 2026-12-25) | No | No (subject to reopening triggers) |
+| LR-02 | WebKit compatibility | **CLOSED — VERIFIED** (engine verification, not physical iOS Safari) | None (owner accepted WO-05B, 2026-12-25) | No | No (subject to reopening triggers) |
+| LR-03 | Real-device testing | **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** (2026-12-25) | None for preview stage; physical-device testing still required before broader public release | No, residual risk accepted for preview stage | Yes, until tested for a broader release scope |
+| LR-04 | Manual screen-reader testing | **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** (2026-12-25) | None for preview stage; manual screen-reader testing still required before broader public release or any WCAG 2.2 AA claim | No, residual risk accepted for preview stage | Yes, until tested for a broader release scope or WCAG claim |
+| LR-05 | Deployment and production security headers | **DEFERRED — DEPLOYMENT-ACCEPTANCE GATE** | None now; owner authorizes deployment preparation later | No | Yes, at deployment acceptance |
 
 ## Test environment (2026-12-25)
 
@@ -103,13 +105,15 @@ six projects share the machine without overloading WebKit; `retries` remains 0.
   (`docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md`); project
   configuration in `playwright.config.ts`; raw local run logs in the ignored
   `.tmp/` folder during the run (not committed).
-- **Current disposition:** **VERIFIED CLOSED** (implementation evidence;
-  subject to owner review under WO-05B).
+- **Current disposition:** **CLOSED — VERIFIED** (owner accepted WO-05B on
+  2026-12-25; original WO-05B recommendation was VERIFIED CLOSED, subject to
+  owner review).
 - **Residual risk:** Playwright Firefox is a desktop engine on Windows; macOS
   and Linux Firefox and physical mobile Firefox are not covered by this run.
   Automated coverage does not replace manual screen-reader testing (LR-04) or
   physical-device testing (LR-03).
-- **Owner decision required:** Approve the WO-05B disposition at review.
+- **Owner decision required:** None — the owner closed LR-01 as **CLOSED —
+  VERIFIED** on 2026-12-25 (WO-05B owner acceptance).
 - **Exact reopening trigger:** A reproduced Firefox-specific defect, a change to
   a browser API used by the application, or a request to support a new Firefox
   platform or version range.
@@ -165,8 +169,10 @@ six projects share the machine without overloading WebKit; `retries` remains 0.
   broken-update worker test and the new first-install regression test).
 - **Evidence location:** WO-05B completion report; `playwright.config.ts`;
   `src/app/useServiceWorkerUpdate.ts`; `tests/e2e/update.spec.ts`.
-- **Current disposition:** **VERIFIED CLOSED** (engine verification; subject
-  to owner review under WO-05B).
+- **Current disposition:** **CLOSED — VERIFIED** (Playwright WebKit engine
+  verification, not physical iOS Safari; owner accepted WO-05B on 2026-12-25;
+  original WO-05B recommendation was VERIFIED CLOSED, subject to owner
+  review).
 - **Residual risk:** Playwright WebKit is browser-engine verification on
   Windows, **not** a physical iOS Safari test. WebKit headless automation on
   this host is sensitive to parallel browser load: during WO-05B runs, an
@@ -178,7 +184,9 @@ six projects share the machine without overloading WebKit; `retries` remains 0.
   (safe areas, installability, touch, iOS storage eviction, Safari
   version-specific behaviour) remains under LR-03. Manual VoiceOver testing
   remains under LR-04.
-- **Owner decision required:** Approve the WO-05B disposition at review.
+- **Owner decision required:** None — the owner closed LR-02 as **CLOSED —
+  VERIFIED** on 2026-12-25 (WO-05B owner acceptance). This is engine
+  verification only, not physical iOS Safari.
 - **Exact reopening trigger:** A reproduced WebKit or Safari defect, a change to
   a browser API used by the application, or a request to support a new Safari
   or WebKit version range.
@@ -235,17 +243,20 @@ six projects share the machine without overloading WebKit; `retries` remains 0.
 - **Pass/fail outcome:** Not performed (environment unavailable).
 - **Evidence location:** This register; WO-05B completion report (environment
   checks).
-- **Current disposition:** **Recommended: OWNER-ACCEPTED RESIDUAL RISK** for
-  the current preview stage. Not yet granted; the item remains open until the
-  owner explicitly accepts the limitation.
+- **Current disposition:** **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER**
+  (2026-12-25). The owner accepted the documented residual risk for the
+  preview stage only. Physical-device testing was not performed and this item
+  is not tested or verified; it remains required before broader public release.
+  The original WO-05B recommendation was OWNER-ACCEPTED RESIDUAL RISK.
 - **Residual risk:** Physical-device issues (touch targets, safe areas,
   virtual-keyboard overlap, iOS Safari storage eviction, installability,
   file handling, performance on low-end hardware) remain unverified. The
   application is local-only, non-medical and currently a preview, so the
   recommended view is that the preview stage may proceed with this risk
   accepted while real-device testing precedes a broader public release.
-- **Owner decision required:** Yes — accept the residual risk for the current
-  preview stage, or keep the item open and schedule physical-device testing.
+- **Owner decision required:** Recorded — the owner accepted the residual risk
+  for the preview stage only on 2026-12-25. Physical-device testing remains
+  required before broader public release; the checklist above stays in force.
 - **Exact reopening trigger:** Any broader public release or general
   availability; selection of a deployment origin for release; any
   device-specific defect report; or availability of a physical test device.
@@ -302,9 +313,12 @@ six projects share the machine without overloading WebKit; `retries` remains 0.
 - **Pass/fail outcome:** Not performed (environment unavailable).
 - **Evidence location:** This register; WO-05B completion report (environment
   checks).
-- **Current disposition:** **Recommended: OWNER-ACCEPTED RESIDUAL RISK** for
-  the current preview stage. Not yet granted; the item remains open until the
-  owner explicitly accepts the limitation.
+- **Current disposition:** **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER**
+  (2026-12-25). The owner accepted the documented residual risk for the
+  preview stage only. Manual screen-reader testing was not performed and this
+  item is not tested or verified; it remains required before broader public
+  release or any WCAG 2.2 AA conformity claim. The original WO-05B
+  recommendation was OWNER-ACCEPTED RESIDUAL RISK.
 - **Residual risk:** Screen-reader users may encounter unannounced state
   changes, verbose or ambiguous dialog announcements, or focus-order
   confusion that automated axe checks cannot detect. The application uses
@@ -313,9 +327,10 @@ six projects share the machine without overloading WebKit; `retries` remains 0.
   The recommended view is that the preview stage may proceed with this risk
   accepted, while manual screen-reader testing precedes a broader public
   release and any accessibility-conformance claim.
-- **Owner decision required:** Yes — accept the residual risk for the current
-  preview stage, or keep the item open and arrange manual screen-reader
-  testing.
+- **Owner decision required:** Recorded — the owner accepted the residual risk
+  for the preview stage only on 2026-12-25. Manual screen-reader testing
+  remains required before broader public release or any WCAG 2.2 AA conformity
+  claim; the checklist above stays in force.
 - **Exact reopening trigger:** Any broader public release or general
   availability; any accessibility or screen-reader defect report; any claim
   of WCAG 2.2 AA conformity; or availability of NVDA/Firefox or
@@ -421,8 +436,10 @@ six projects share the machine without overloading WebKit; `retries` remains 0.
 - **Evidence location:** This register; WO-05B completion report;
   `public/_headers`; `tests/e2e/security-headers.spec.ts`;
   `scripts/audit-wo05.mjs`; `scripts/verify-docs.mjs`.
-- **Current disposition:** **DEFERRED WITH A SPECIFIC TRIGGER — DEPLOYMENT
-  GATE.** Not an open blocker for the current preview stage.
+- **Current disposition:** **DEFERRED — DEPLOYMENT-ACCEPTANCE GATE** (owner
+  accepted WO-05B on 2026-12-25; no production origin selected or verified).
+  Not an open blocker for the current preview stage. No deployment, DNS,
+  hosting or HSTS change is authorized.
 - **Residual risk:** Until deployed responses are inspected, it is unverified
   whether the chosen hosting provider actually serves every header, how
   HTTPS/redirects behave, and whether any subdomain conflicts with
@@ -441,15 +458,21 @@ six projects share the machine without overloading WebKit; `retries` remains 0.
 
 ## Owner decision summary
 
-| Decision | Item | Status |
+Owner decision recorded 2026-12-25 in
+`docs/reports/WO-05B-OWNER-ACCEPTANCE.md`. The owner formally accepted WO-05B
+and approved all five dispositions.
+
+| Decision | Item | Status (2026-12-25) |
 |---|---|---|
-| Approve WO-05B evidence and closure of LR-01 and LR-02 | LR-01, LR-02 | Awaiting owner review |
-| Accept real-device testing residual risk for the preview stage | LR-03 | Recommended; not granted |
-| Accept manual screen-reader testing residual risk for the preview stage | LR-04 | Recommended; not granted |
-| Authorize deployment preparation and confirm the production domain and HSTS includeSubDomains scope | LR-05 | Deferred to deployment gate |
+| Accept WO-05B evidence and close LR-01 and LR-02 | LR-01, LR-02 | **CLOSED — VERIFIED** |
+| Accept real-device testing residual risk for the preview stage | LR-03 | **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** (not tested; required before broader public release) |
+| Accept manual screen-reader testing residual risk for the preview stage | LR-04 | **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** (not tested; required before broader public release or any WCAG 2.2 AA claim) |
+| Authorize deployment preparation and confirm the production domain and HSTS includeSubDomains scope | LR-05 | **DEFERRED — DEPLOYMENT-ACCEPTANCE GATE** |
 
 ## Related documents
 
+- `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` — owner acceptance record for
+  WO-05B and the five launch-readiness dispositions (2026-12-25).
 - `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md` — WO-05B
   disposition report and full verification results.
 - `docs/reports/WO-05A-OWNER-ACCEPTANCE.md` — owner acceptance of WO-05A and

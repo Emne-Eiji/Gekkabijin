@@ -57,10 +57,14 @@ IA-02, IA-03 and IA-04 remain informational findings
 WebKit (desktop and mobile projects); Firefox passed the full suite with no
 defect; WebKit passed after correcting a first-install service-worker update
 banner defect with a regression test; real-device and manual screen-reader
-testing are unavailable in this environment and are recommended for
-owner-accepted residual risk; production security-header verification remains
-a deployment gate (HSTS includeSubDomains scope decision recorded). See
-[LAUNCH-READINESS.md](LAUNCH-READINESS.md). WO-05B awaits owner review.
+testing are unavailable in this environment; production security-header
+verification remains a deployment gate (HSTS includeSubDomains scope decision
+recorded). **The product owner accepted WO-05B on 2026-12-25**
+(`docs/reports/WO-05B-OWNER-ACCEPTANCE.md`): LR-01 and LR-02 are closed as
+verified (browser-engine coverage), LR-03 and LR-04 are preview-stage residual
+risk accepted by the owner (not tested; still required before broader public
+release), and LR-05 remains a deployment-acceptance gate. See
+[LAUNCH-READINESS.md](LAUNCH-READINESS.md).
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -274,6 +278,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/reports/WO-05A-OWNER-ACCEPTANCE.md` | Owner acceptance of WO-05A (2026-12-25): WO-05A accepted, IA-01 closed through WO-05A.1, IA-02 to IA-04 informational, LR-01 to LR-05 handled under WO-05B |
 | `docs/LAUNCH-READINESS.md` | The living register for LR-01 to LR-05: evidence, dispositions, residual risks, owner decisions, reopening triggers and the deployment-time header verification procedure |
 | `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md` | WO-05B report: Firefox/WebKit full-suite results, WebKit compatibility correction, device/screen-reader limitations, HSTS gate and verification matrix |
+| `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` | Owner acceptance of WO-05B (2026-12-25): LR-01 and LR-02 closed as verified, LR-03 and LR-04 preview-stage residual risk accepted (not tested), LR-05 deferred deployment-acceptance gate |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
@@ -381,27 +386,31 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
   closure, browser crash and process termination can still discard an unsaved
   in-memory draft, and no automatic draft recovery exists.
 - Launch-readiness items LR-01 to LR-05 are tracked in
-  [LAUNCH-READINESS.md](LAUNCH-READINESS.md) (WO-05B, 2026-12-25): LR-01
-  Firefox and LR-02 WebKit are verified closed by full-suite runs (WebKit
-  engine verification only, not physical iOS Safari); LR-03 real-device
-  testing and LR-04 manual screen-reader testing are unavailable in this
-  environment and are recommended for owner-accepted residual risk for the
-  preview stage; LR-05 production security-header verification is deferred to
-  a deployment gate. Automated accessibility checks do not establish complete
-  WCAG 2.2 AA conformity. The production headers are configured and verified
-  locally only. WO-05 verification screenshots are in `docs/screenshots/wo05/`;
-  the older baseline and WO-03A screenshots are retained as historical evidence.
+  [LAUNCH-READINESS.md](LAUNCH-READINESS.md) (WO-05B, 2026-12-25; owner
+  acceptance recorded in `docs/reports/WO-05B-OWNER-ACCEPTANCE.md`): LR-01
+  Firefox and LR-02 WebKit are **CLOSED — VERIFIED** by full-suite runs
+  (WebKit engine verification only, not physical iOS Safari); LR-03
+  real-device testing and LR-04 manual screen-reader testing were not
+  performed and are **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** for the
+  preview stage only (still required before broader public release); LR-05
+  production security-header verification is **DEFERRED —
+  DEPLOYMENT-ACCEPTANCE GATE**. Automated accessibility checks do not establish
+  complete WCAG 2.2 AA conformity. The production headers are configured and
+  verified locally only. WO-05 verification screenshots are in
+  `docs/screenshots/wo05/`; the older baseline and WO-03A screenshots are
+  retained as historical evidence.
 
 ## 8. Recommended next stage (requires a new work order)
 
-WO-05 Stage G, WO-05A and WO-05B are delivered on `progress` and await the
-owner's review of their evidence and dispositions. The product owner accepted
-WO-05A on 2026-12-25; WO-05B has evaluated the five launch-readiness items in
+WO-05 Stage G, WO-05A and WO-05B are delivered on `progress`. The product owner
+accepted WO-05A on 2026-12-25 and accepted WO-05B (with all five
+launch-readiness dispositions) on 2026-12-25
+(`docs/reports/WO-05B-OWNER-ACCEPTANCE.md`); see
 [LAUNCH-READINESS.md](LAUNCH-READINESS.md): LR-01 Firefox and LR-02 WebKit are
-verified closed; LR-03 real-device testing and LR-04 manual screen-reader
-testing need the owner's decision on the recommended residual-risk
-disposition; LR-05 deployment and production security-header verification is a
-deployment gate that reopens when a production origin is selected and
-deployment preparation is authorized (D-11 hosting direction). Future stages
-begin only with an explicit work order. Nothing is merged to `main` until the
-owner accepts the delivery.
+**CLOSED — VERIFIED**; LR-03 real-device testing and LR-04 manual screen-reader
+testing are **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** (not tested;
+still required before broader public release); LR-05 deployment and production
+security-header verification is **DEFERRED — DEPLOYMENT-ACCEPTANCE GATE** that
+reopens when a production origin is selected and deployment preparation is
+authorized (D-11 hosting direction). Future stages begin only with an explicit
+work order. Nothing is merged to `main` until the owner accepts the delivery.
