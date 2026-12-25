@@ -48,8 +48,19 @@ browser history (Keep editing / Discard draft and continue) alongside the
 existing service-worker update confirmation; extended automated accessibility
 coverage with four calendar date-detail states (35 states total) and added
 320 px update-confirmation dialog checks in light and dark (94 responsive
-checks total). LR-01 to LR-05 remain open. Owner review and independent review
-of WO-05A are pending.
+checks total). **The product owner accepted WO-05A on 2026-12-25** and closed
+IA-01 through the committed WO-05A.1 browser-history regression coverage;
+IA-02, IA-03 and IA-04 remain informational findings
+(`docs/reports/WO-05A-OWNER-ACCEPTANCE.md`).
+**WO-05B (2026-12-25) evaluated launch-readiness items LR-01 to LR-05 on
+`progress`:** the full committed E2E suite now runs in Chromium, Firefox and
+WebKit (desktop and mobile projects); Firefox passed the full suite with no
+defect; WebKit passed after correcting a first-install service-worker update
+banner defect with a regression test; real-device and manual screen-reader
+testing are unavailable in this environment and are recommended for
+owner-accepted residual risk; production security-header verification remains
+a deployment gate (HSTS includeSubDomains scope decision recorded). See
+[LAUNCH-READINESS.md](LAUNCH-READINESS.md). WO-05B awaits owner review.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -260,6 +271,9 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/reports/WO-05-STAGE-G-REPORT.md` | WO-05 Stage G production audit report: findings, audit results, verification matrix, limitations |
 | `docs/reports/WO-05-EVIDENCE-INDEX.md` | WO-05 evidence artifacts, reproduction steps and review package contents |
 | `docs/reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md` | WO-05A corrective report: independent audit findings AUD-01, AUD-02 and AUD-04 closed, tests, verification matrix, archive provenance and remaining limitations |
+| `docs/reports/WO-05A-OWNER-ACCEPTANCE.md` | Owner acceptance of WO-05A (2026-12-25): WO-05A accepted, IA-01 closed through WO-05A.1, IA-02 to IA-04 informational, LR-01 to LR-05 handled under WO-05B |
+| `docs/LAUNCH-READINESS.md` | The living register for LR-01 to LR-05: evidence, dispositions, residual risks, owner decisions, reopening triggers and the deployment-time header verification procedure |
+| `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md` | WO-05B report: Firefox/WebKit full-suite results, WebKit compatibility correction, device/screen-reader limitations, HSTS gate and verification matrix |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
@@ -366,22 +380,28 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
   both themes). The draft guard covers in-app transitions only: refresh, tab
   closure, browser crash and process termination can still discard an unsaved
   in-memory draft, and no automatic draft recovery exists.
-- Remaining limitations: automated accessibility checks do not establish
-  complete WCAG 2.2 AA conformity; manual screen-reader testing, real-device
-  testing, Firefox/WebKit verification and deployment verification remain
-  open as LR-01 to LR-05. The production headers are configured and verified
+- Launch-readiness items LR-01 to LR-05 are tracked in
+  [LAUNCH-READINESS.md](LAUNCH-READINESS.md) (WO-05B, 2026-12-25): LR-01
+  Firefox and LR-02 WebKit are verified closed by full-suite runs (WebKit
+  engine verification only, not physical iOS Safari); LR-03 real-device
+  testing and LR-04 manual screen-reader testing are unavailable in this
+  environment and are recommended for owner-accepted residual risk for the
+  preview stage; LR-05 production security-header verification is deferred to
+  a deployment gate. Automated accessibility checks do not establish complete
+  WCAG 2.2 AA conformity. The production headers are configured and verified
   locally only. WO-05 verification screenshots are in `docs/screenshots/wo05/`;
   the older baseline and WO-03A screenshots are retained as historical evidence.
 
 ## 8. Recommended next stage (requires a new work order)
 
-WO-05 Stage G (privacy, security, accessibility, responsive, visual,
-data-lifecycle, offline and performance audit with evidence and hardening) is
-delivered on `progress` and awaits the owner's review. The next planned step
-is independent review of the Stage G evidence package; it has not been
-performed by the implementation side and begins only with an explicit review
-work order. The five launch-readiness items remain open and separate:
-LR-01 Firefox compatibility, LR-02 WebKit compatibility, LR-03 real-device
-testing, LR-04 manual screen-reader testing, LR-05 deployment and production
-verification (D-11 hosting direction). Each begins only with an explicit work
-order. Nothing is merged to `main` until the owner accepts the delivery.
+WO-05 Stage G, WO-05A and WO-05B are delivered on `progress` and await the
+owner's review of their evidence and dispositions. The product owner accepted
+WO-05A on 2026-12-25; WO-05B has evaluated the five launch-readiness items in
+[LAUNCH-READINESS.md](LAUNCH-READINESS.md): LR-01 Firefox and LR-02 WebKit are
+verified closed; LR-03 real-device testing and LR-04 manual screen-reader
+testing need the owner's decision on the recommended residual-risk
+disposition; LR-05 deployment and production security-header verification is a
+deployment gate that reopens when a production origin is selected and
+deployment preparation is authorized (D-11 hosting direction). Future stages
+begin only with an explicit work order. Nothing is merged to `main` until the
+owner accepts the delivery.

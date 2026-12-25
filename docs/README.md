@@ -4,7 +4,7 @@
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
 WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
-workspace boundary correction, WO-03C, WO-04, WO-05 and WO-05A
+workspace boundary correction, WO-03C, WO-04, WO-05, WO-05A and WO-05B
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -45,6 +45,12 @@ then the documents below as needed.
 | [TEST-PLAN.md](TEST-PLAN.md) | The honesty rule for test reporting, verified baseline results, and the full planned case matrix (domain, calculation, lifecycle/reminder/guidance, boundary-confirmation, date/time, UI/a11y, privacy/PWA) |
 | [LIFECYCLE-EXAMPLES.md](LIFECYCLE-EXAMPLES.md) | The twenty validated lifecycle examples (LC-01…LC-20) and the twenty-four boundary-confirmation examples (BC-01…BC-24) with full record sets, derivations, eligibility statements, interaction answers, user-visible behaviour and reminder applicability — all mirrored and asserted in `scripts/verify-spec-examples.mjs` |
 
+## Launch readiness
+
+| Document | Content |
+|---|---|
+| [LAUNCH-READINESS.md](LAUNCH-READINESS.md) | The single living register for launch-readiness items LR-01 to LR-05: Firefox compatibility, WebKit compatibility, real-device testing, manual screen-reader testing, and deployment and production security-header verification; evidence-based dispositions, residual risks, owner decisions and reopening triggers |
+
 ## Current project status
 
 - The application in `src/` is the **implemented local-first journal on
@@ -67,9 +73,18 @@ then the documents below as needed.
   package. **WO-05A** (2026-12-23) closed the independent audit's actionable
   findings on `progress`: remaining user-text letter-case paths, the in-app
   unsaved Log draft guard (navigation, Close, date changes, browser history)
-  and additional axe/responsive evidence (35 states, 94 checks). Owner review
-  and independent review of WO-05A are pending; launch-readiness
-  items LR-01 to LR-05 remain open.
+  and additional axe/responsive evidence (35 states, 94 checks). The product
+  owner **accepted WO-05A on 2026-12-25** and closed IA-01 through the
+  committed WO-05A.1 browser-history regression coverage
+  (`docs/reports/WO-05A-OWNER-ACCEPTANCE.md`); IA-02, IA-03 and IA-04 remain
+  informational findings. **WO-05B** (2026-12-25) evaluated launch-readiness
+  items LR-01 to LR-05: the full E2E suite now runs in Chromium, Firefox and
+  WebKit (desktop and mobile projects); WebKit exposed a first-install
+  service-worker banner defect that was corrected with a regression test;
+  real-device and manual screen-reader testing are unavailable in this
+  environment and are recommended for owner-accepted residual risk;
+  production-header verification is a deployment gate. See
+  [LAUNCH-READINESS.md](LAUNCH-READINESS.md). WO-05B awaits owner review.
   Nothing is merged to `main`. See [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
@@ -132,3 +147,6 @@ specifications govern.
 | [reports/WO-05-STAGE-G-REPORT.md](reports/WO-05-STAGE-G-REPORT.md) | The WO-05 Stage G report: starting state, findings with corrections and regression tests, audit results G-01 to G-09, verification matrix, limitations and open launch-readiness items |
 | [reports/WO-05-EVIDENCE-INDEX.md](reports/WO-05-EVIDENCE-INDEX.md) | The WO-05 evidence index: artifacts, reproduction steps, review archive contents and cleanliness statement; updated with the WO-05A audit additions |
 | [reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md](reports/WO-05A-AUDIT-FINDING-CLOSURE-REPORT.md) | The WO-05A closure report: independent audit findings AUD-01, AUD-02 and AUD-04 corrected, regression tests, verification matrix, provenance and archive reconstruction |
+| [reports/WO-05A-OWNER-ACCEPTANCE.md](reports/WO-05A-OWNER-ACCEPTANCE.md) | Owner acceptance of WO-05A (2026-12-25): WO-05A accepted, IA-01 closed through WO-05A.1 browser-history regression coverage, IA-02 to IA-04 informational, LR-01 to LR-05 handled under WO-05B |
+| [reports/WO-05A1-COMPLETION-REPORT.md](reports/WO-05A1-COMPLETION-REPORT.md) | The WO-05A.1 report: committed browser Back/Forward draft-guard regression tests, baseline sensitivity check, verification matrix |
+| [reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md](reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md) | The WO-05B report: Firefox and WebKit full-suite verification, the WebKit compatibility correction, real-device and screen-reader limitations, HSTS deployment gate, verification matrix and dispositions for LR-01 to LR-05 |
