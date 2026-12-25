@@ -279,6 +279,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/LAUNCH-READINESS.md` | The living register for LR-01 to LR-05: evidence, dispositions, residual risks, owner decisions, reopening triggers and the deployment-time header verification procedure |
 | `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md` | WO-05B report: Firefox/WebKit full-suite results, WebKit compatibility correction, device/screen-reader limitations, HSTS gate and verification matrix |
 | `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` | Owner acceptance of WO-05B (2026-12-25): LR-01 and LR-02 closed as verified, LR-03 and LR-04 preview-stage residual risk accepted (not tested), LR-05 deferred deployment-acceptance gate |
+| `docs/reports/WO-05B-OWNER-ACCEPTANCE-PUBLICATION-REPORT.md` | Publication report for the WO-05B owner acceptance record: files, commits, verification commands and publication state |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |

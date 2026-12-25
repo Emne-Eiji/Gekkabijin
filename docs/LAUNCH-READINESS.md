@@ -473,6 +473,8 @@ and approved all five dispositions.
 
 - `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` — owner acceptance record for
   WO-05B and the five launch-readiness dispositions (2026-12-25).
+- `docs/reports/WO-05B-OWNER-ACCEPTANCE-PUBLICATION-REPORT.md` — publication
+  report for the owner acceptance record.
 - `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md` — WO-05B
   disposition report and full verification results.
 - `docs/reports/WO-05A-OWNER-ACCEPTANCE.md` — owner acceptance of WO-05A and
