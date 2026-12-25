@@ -1,16 +1,19 @@
-# WO-06D — Log Draft Durability Design and Architecture Decision
+# WO-06D — Log Draft Durability Design and Architecture Decision (Revision R1)
 
 **Project:** Gekkabijin (月下美人) — A private cycle journal
 **Document:** `docs/reports/WO-06D-LOG-DRAFT-DURABILITY-DESIGN.md`
+**Revision:** R1 (independent-review correction)
 **Date:** 2026-12-25
 **Branch:** `progress`
-**Baseline:** `2e7a33359b4874ec8411f6eaf73fd0546b512cfe`
+**Original WO-06D baseline:** `2e7a33359b4874ec8411f6eaf73fd0546b512cfe`; original design published at `b8b7d7db3f15aaed89a049c7bbd60f9582bc17a8`
+**R1 baseline:** `b8b7d7db3f15aaed89a049c7bbd60f9582bc17a8` (parent of this revision)
+**`main` (unchanged):** `f798030b98231e469da8209d4882f5f701f78a28`
 **Task type:** Design and architecture assessment only. **Implementation authorization: NOT GRANTED.** WO-06 has not been started.
-**Status of this document:** design proposal for owner decision. It is not an approval, and it does not change any accepted product decision.
+**Status of this document:** design proposal for owner decision. It is not an approval, and it does not change any accepted product decision. It revises the design; it does not revise history.
 
 This report uses five labels for every statement:
 
-- **Verified:** observed directly in the repository at the baseline commit, or by a command run in this task.
+- **Verified:** observed directly in the repository at the stated baseline commit, or by a command run in this task.
 - **Documented:** stated in an existing committed specification or report; not re-tested here.
 - **Proposed:** part of the future WO-06 design. Not implemented.
 - **Assumption:** a working premise that the owner or the implementation must confirm.
@@ -20,26 +23,41 @@ The product owner is the sole acceptance authority. A recommendation in this rep
 
 ---
 
+## Revision history
+
+| Revision | Date | Commit | Summary |
+|---|---|---|---|
+| WO-06D original | 2026-12-25 | `b8b7d7d` (parent `2e7a333`) | First design and architecture assessment for durable unsaved Log drafts. Proposed one `drafts` store (schema v3), debounced autosave, atomic `saveRecordAndClearDraft`, recovery prompts and optimistic concurrency. Published on `progress`. |
+| **R1** | 2026-12-25 | *this revision* (parent `b8b7d7d`) | Independent-review correction. Replaces the defective revision check with an exact capability protocol (epoch + per-date revision + owner token + cleared tombstones). Makes Save verify the exact draft revision, ownership and epoch in the same transaction. Makes draft deletion conditional. Adds a coordinated editor persistence lifecycle (timer cancellation, serialized queue, drain before finalize, session generation, generation/epoch fencing) that prevents pending autosaves from recreating drafts. Adds a second metadata store for the database epoch. Rewrites multi-tab scenarios, recovery/adoption, tests, stages, risks, owner decisions and final recommendation for internal consistency. |
+
+R1 resolves the independent-review findings recorded in §23. The original proposal is preserved in Git history at `b8b7d7d`; its concurrency semantics are superseded by this revision and must not be implemented.
+
+---
+
 ## 1. Executive summary
 
 Gekkabijin keeps the Log editor draft only in React component state (`src/features/log/LogScreen.tsx` lines 82–83, **verified**). The draft guard added under WO-05A protects in-app transitions and browser history only. An unsaved Log draft is lost on refresh, tab closure, browser crash, process termination or power loss (`docs/STORAGE-AND-OFFLINE.md` §7, **documented**).
 
 This report designs the smallest robust change that removes that loss path without changing the domain model, without writing a record without explicit user action, and without adding any network activity or dependency.
 
-**Recommended architecture (proposed):**
+**Recommended architecture (proposed, R1):**
 
-1. Add **one new object store, `drafts`, in the existing `gekkabijin` IndexedDB database** through an additive schema migration to **version 3** (`src/storage/schema.ts`). One row per date, keyed by `date`. No indexes are needed.
-2. Each row stores the full editor `RecordDraft`, a **base snapshot** of the saved record the draft was started from, a **monotonic `revision`**, a per-editor-session **`clientId`**, and a **draft format version**.
-3. The draft is written **during normal editing**, with a short debounce, through a new repository method. It is not written on unload.
-4. A successful Save uses one new repository method, `saveRecordAndClearDraft`, that writes the record and deletes the draft **in one IndexedDB transaction** over `records` and `drafts`. A failed Save leaves the draft untouched.
-5. Record deletion, import replacement and full deletion clear drafts **in the same transaction** as the record change.
-6. A `beforeunload` prompt is added only while the draft is dirty. It is a last-resort warning, **not** a durability mechanism.
-7. Recovery is **explicit and per date**. A startup recovery dialog lists stored drafts. Opening Log for a date with a stored draft always shows the same explicit choice. A restored draft loads into the editor as **unsaved**, never into the authoritative `DayRecord` and never into cycle calculations until the user saves it.
-8. Multi-tab safety uses **optimistic concurrency** (revision check for drafts, base check for record save). Timestamps are metadata only and never resolve conflicts.
+1. Add **two new object stores in the existing `gekkabijin` IndexedDB database** through one additive schema migration to **version 3** (`src/storage/schema.ts`):
+   - `drafts` (key `date`): one slot per date. A slot is either an **active draft row** (holds `RecordDraft`, base snapshot, monotonic `revision`, random `ownerToken`, `ownerSessionId`) or a **cleared tombstone row** (holds only `date`, `state: 'cleared'`, `revision`, `clearedAt`; no draft content). No indexes.
+   - `draftMeta` (key `key`): one row `key: 'meta'` holding a random **database epoch** string. The epoch is generated in migration 3 and regenerated by every bulk invalidation (replace all, import replace, full deletion clear). It fences stale writers for dates that have no row.
+2. Every draft write is a **compare-and-swap** inside one readwrite transaction. A write commits only if all hold: the caller's epoch equals the stored epoch; the persisted per-date revision equals the caller's expected revision; and, when the persisted slot is active, the caller's `ownerToken` equals the stored `ownerToken` (and the caller's token is non-null). Writer identity alone never authorises a write.
+3. **Ownership** is a random per-adoption capability token, not an identity. Creating a draft issues a new token at revision 1 (or at tombstone revision + 1). Updating keeps the token and bumps the revision. Adoption (from recovery or explicit takeover) bumps the revision and replaces the token, which immediately invalidates the previous owner's token and revision. No timestamp decides anything.
+4. **Clearing a draft never deletes the slot.** Save, discard, clean reversion, record deletion and overwrite replace the active row with a cleared tombstone at `revision + 1`. A stale writer that never committed its first write is rejected because the slot revision changed from its expected value (for example expected 0, now 1) or the slot is no longer active.
+5. **Bulk invalidation** (replace all, import replace, full deletion clear) clears draft slots and **regenerates the database epoch** in the same transaction. Every open editor session holds the old epoch, so every later draft write, discard or Save from that session fails with `DRAFT_CONFLICT` regardless of date or revision. A deleted and recreated database gets a new epoch from migration 3.
+6. **Save is one transaction over `records`, `drafts` and `draftMeta`** (`saveRecordAndClearDraft`). It verifies the epoch, the authoritative record state and record base signature (`RECORD_CONFLICT` on change), and the exact draft fence (expected revision, state, owner token → `DRAFT_CONFLICT` on mismatch). It writes the record and, only if that exact fence matched, writes the date's tombstone at `revision + 1`. A stale Save cannot overwrite a newer draft and cannot delete it. An explicit **Overwrite with my draft** uses `overwriteRecordAndClearDraft`, which re-reads the current record and requires its content signature to equal the signature the user was shown, and also verifies the full draft fence. Overwrite is a checked compare-and-swap, not a bypass.
+7. **Draft deletion is conditional** (`discardDraft`): epoch, active state, exact revision and exact owner token must all match; otherwise `DRAFT_CONFLICT` and the row stays untouched. Recovery-list discard first adopts, then conditionally discards. Invalid rows use a separate conditional discard bound to the observed invalid fingerprint. No ordinary operation deletes a row by date alone.
+8. **Autosave during editing** (trailing debounce, 500 ms default) runs through a single per-editor session controller: one serialized promise queue, one pending timer, a session generation, and a `finalizing` state. Save, discard, clean-reversion cleanup, date changes and update-confirm all follow one finalize sequence: block new edits, cancel the timer, drain the in-flight operation, then execute one conditional operation with the latest committed fence. Results from an older session generation are ignored by the UI. Persistent fencing, not the timer, is what makes late or cross-tab writes fail.
+9. **Recovery is explicit, per date, eligible only when a valid active draft exists.** Startup lists active drafts; opening a date with an active draft shows a recovery prompt (or a conflict variant when the saved record changed). **Restore** adopts ownership transactionally and loads the draft as unsaved; **Discard** adopts and conditionally clears; **Not now** leaves the row untouched and shows the date read-only. Recovery never writes a `DayRecord`.
+10. **Record deletion, import replace and full deletion include drafts in the same transaction.** Full deletion clears `drafts` and writes a fresh epoch; the Settings dialog and `draftsCleared` report drafts honestly. Export and import formats are unchanged; drafts are excluded from both.
 
-**Trade-off that the owner must accept:** IndexedDB cannot create a new object store without a version change. After a version 3 database exists, a build that still expects version 2 cannot open it (`VersionError` → `STORAGE_VERSION_TOO_NEW`). The design recommends one database because only one database gives atomic Save-and-clear-draft. The cost is a documented downgrade limit. A separate database avoids the version bump but loses Save/draft atomicity.
+**Trade-offs the owner must accept:** IndexedDB needs a version change to add stores, so a v3 database cannot be opened by a v2 build (`VersionError` → `STORAGE_VERSION_TOO_NEW`). Cleared tombstones and one meta row remain per edited date after save/discard until full deletion; they hold the date, a revision and a random epoch only, never draft content. Clearing a draft retains a tombstone slot instead of removing it. A separate database avoids the version bump but loses Save/draft atomicity.
 
-**Readiness:** the design is **READY FOR OWNER DECISIONS**. No blocking technical unknown was found. The required owner decisions are consolidated in §21.
+**Readiness:** **READY FOR OWNER DECISIONS.** No blocking technical unknown was found. The required owner decisions are consolidated in §24.
 
 ---
 
@@ -51,17 +69,17 @@ This report designs the smallest robust change that removes that loss path witho
 |---|---|
 | Repository | `https://github.com/Emne-Eiji/Gekkabijin` |
 | Working branch | `progress` |
-| Baseline commit (`progress`, local and `origin/progress`) | `2e7a33359b4874ec8411f6eaf73fd0546b512cfe` |
+| Baseline commit for R1 (`progress`, local and `origin/progress`) | `b8b7d7db3f15aaed89a049c7bbd60f9582bc17a8` |
+| Baseline parent | `2e7a33359b4874ec8411f6eaf73fd0546b512cfe` |
 | `main` (local and `origin/main`) | `f798030b98231e469da8209d4882f5f701f78a28` |
-| Working tree | Clean (`## progress...origin/progress`, no changes) |
-| Baseline parent | `834fac5a8422c91481d1c6615f57d8d77125fb83` |
-| Last commit | `2e7a333 docs: reconcile living documentation with post-WO-05B state (WO-05C)` |
+| Working tree at task start | Clean |
+| Last commit at task start | `b8b7d7d docs: add WO-06D Log draft durability design and architecture assessment` |
 
-The expected historical baseline matches the live state. No fetch, reset or checkout was needed; `git ls-remote origin` reported the same two SHAs. `main` was not modified.
+The live state matched the expected starting state. No reset, rebase, checkout or history rewrite was used. `main` was not modified.
 
-Existing accepted context (**documented**): WO-05C closed; post-WO-05B assessment (`docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`) recommends WO-06 Log draft durability as the next substantive work order; LR-01 and LR-02 closed — verified; LR-03 and LR-04 accepted preview-stage residual risk; LR-05 deferred deployment-acceptance gate; no WO-06 implementation work order was issued before this design task.
+Existing accepted context (**documented**): WO-05C closed; post-WO-05B assessment (`docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`) recommends WO-06 Log draft durability as the next substantive work order; LR-01 and LR-02 closed — verified; LR-03 and LR-04 accepted preview-stage residual risk; LR-05 deferred deployment-acceptance gate; no WO-06 implementation work order was issued.
 
-**Scope confirmation for this task (verified at the end of the task):** only this report file was added. No source, test, fixture, dependency or configuration file was changed. No prototype code was written.
+**Scope confirmation for this task (verified at the end of the task):** only this report file changed. No source, test, fixture, dependency or configuration file was changed. No prototype code was written. No application test suite was run.
 
 ---
 
@@ -78,14 +96,14 @@ Existing accepted context (**documented**): WO-05C closed; post-WO-05B assessmen
 | `draft`, `savedDraft` (lines 82–83) | Both are `useState<RecordDraft>` initialised from `draftFromRecord(existing, logDate)`. **This is the only copy of an unsaved draft.** |
 | Reset effect (lines 90–99) | On `logDate` change, resets `draft`, `savedDraft`, error, status, question and calls `setDraftDirty(false)`. |
 | `draftDirty` (line 103) | `draftSignature(draft) !== draftSignature(savedDraft)`. |
-| Dirty reporting effect (lines 104–106) | Calls `setDraftDirty(draftDirty)` to mirror the boolean into `AppState`. |
+| Dirty reporting effect (lines 104–106) | Mirrors the boolean into `AppState` through `setDraftDirty`. |
 | Cleanup effect (line 107) | On unmount, calls `setDraftDirty(false)`. |
 | `patch` (line 109) | Builds the next draft, sets state and dirty flag, clears error and status. |
 | `handleSave` (line 117) | Rejects empty content (`draftHasContent`), validates through `validateDayRecord(recordFromDraft(draft), { today: todayISO })`, then calls `saveRecord(validated.value, existing ? 'update' : 'create')`. On success: sets `savedDraft` from the returned record, recomputes dirty, derives boundary question. On failure: shows the error and returns; **the draft stays in memory**. |
 | `handleDelete` (line 151) | Calls `deleteRecord(logDate)`. On success: resets to `blankDraft`, clears dirty and question. On failure: shows the error; draft stays. |
 | `existing` | `records.find((record) => record.date === logDate)` from the in-memory records snapshot. |
 
-`src/data/recordDraft.ts` holds the pure conversions and rules: `blankDraft`, `draftFromRecord`, `draftHasContent`, `recordFromDraft`, `toggleBoundary`. `RecordDraft` is defined in `src/data/types.ts` and is explicitly a presentation shape that is "never stored".
+`src/data/recordDraft.ts` holds the pure conversions and rules: `blankDraft`, `draftFromRecord`, `draftHasContent`, `recordFromDraft`, `toggleBoundary`. `RecordDraft` is defined in `src/data/types.ts` and is explicitly a presentation shape that is "never stored" — WO-06 changes that boundary only by storing the same shape in the new `drafts` store, never inside a `DayRecord` or the `records` store.
 
 ### 3.2 Application state and in-app guard (verified)
 
@@ -109,11 +127,11 @@ Existing accepted context (**documented**): WO-05C closed; post-WO-05B assessmen
 
 ### 3.3 Dialog primitive (verified)
 
-`src/components/ui/Dialog.tsx` is the shared modal dialog: portal to `document.body`, `role="dialog"`, `aria-modal="true"`, labelled by the title, optional description, focus moves to the panel, all other body children are made `inert`, Tab is trapped, Escape and backdrop close, body scroll is locked, and focus is restored to the previously focused element on close. WO-06D assumes every recovery and conflict prompt reuses this component (**proposed**).
+`src/components/ui/Dialog.tsx` is the shared modal dialog: portal to `document.body`, `role="dialog"`, `aria-modal="true"`, labelled by the title, optional description, focus moves to the panel, all other body children are made `inert`, Tab is trapped, Escape and backdrop close, body scroll is locked, and focus is restored to the previously focused element on close. WO-06 assumes every recovery and conflict prompt reuses this component (**proposed**). No source limitation was found that requires a new dialog primitive.
 
 ### 3.4 Recovery and startup (verified)
 
-On startup the app opens the repository, loads records and preferences, and derives the cycle view. There is no step that looks for unsaved drafts. `sectionFromLocation()` reads `#section` from the URL hash; if the hash is `#log`, `App` renders `LogScreen` for today. A draft persisted in an earlier session would therefore not be noticed unless a new startup read and prompt exist (**proposed**).
+On startup the app opens the repository, loads records and preferences, and derives the cycle view. There is no step that looks for unsaved drafts. `sectionFromLocation()` reads `#section` from the URL hash; if the hash is `#log`, `App` renders `LogScreen` for today. A persisted draft in an earlier session would not be noticed unless a new startup read and prompt exist (**proposed**).
 
 ---
 
@@ -141,15 +159,16 @@ On startup the app opens the repository, loads records and preferences, and deri
 | ID | Failure point | Consequence | Addressed by |
 |---|---|---|---|
 | F-01 | Draft exists only in `useState` | Any page unload loses it | Durable draft store (§7) |
-| F-02 | No write during editing | A crash before any save loses everything | Debounced autosave during editing (§7.5) |
-| F-03 | No startup read of drafts | Nothing to recover even if stored | Startup recovery flow (§10) |
-| F-04 | Successful Save and draft cleanup are separate actions | A crash between them leaves a stale draft that could re-prompt after a save | Atomic `saveRecordAndClearDraft` (§11) |
-| F-05 | Record deletion does not consider a stored draft | A stale draft could restore deleted information | Same-transaction draft clear on delete (§11) |
-| F-06 | Full deletion clears only `records` and `preferences` | Drafts would remain in the application database | Draft store included in the clear transaction (§11) |
-| F-07 | Import replace does not consider drafts | A stored draft could conflict with a replaced journal | Clear all drafts on replace; keep and flag on merge (§11) |
-| F-08 | `saveRecord` decides `create` or `update` from a local snapshot; `update` overwrites without a base check | Two tabs can silently overwrite each other's record | Base check with explicit conflict outcome (§9) |
-| F-09 | A second tab's saves are invisible until reload | Editor can be stale; save can silently win | Base check plus conflict dialog; optional BroadcastChannel note (§9) |
-| F-10 | Dirty flag is cleared when Log unmounts | Stale in-memory state assumptions | Replaced by persisted-draft lifecycle (§11) |
+| F-02 | No write during editing | A crash before any save loses everything | Debounced autosave during editing (§14) |
+| F-03 | No startup read of drafts | Nothing to recover even if stored | Startup recovery flow (§12) |
+| F-04 | Successful Save and draft cleanup are separate actions | A crash between them leaves a stale draft; a pending autosave can recreate it | Atomic `saveRecordAndClearDraft` plus fence/tombstone (§9, §10, §14) |
+| F-05 | Record deletion does not consider a stored draft | A stale draft could restore deleted information | Same-transaction tombstone on delete (§10) |
+| F-06 | Full deletion clears only `records` and `preferences` | Drafts would remain in the application database | Draft stores and epoch included in the clear transaction (§10) |
+| F-07 | Import replace does not consider drafts | A stored draft could conflict with a replaced journal; a stale writer could recreate it | Clear drafts and regenerate epoch on replace; keep and flag on merge (§10, §11) |
+| F-08 | `saveRecord` decides `create` or `update` from a local snapshot; `update` overwrites without a base check | Two tabs can silently overwrite each other's record | Base signature CAS inside the save transaction (§9) |
+| F-09 | A second tab's saves are invisible until reload | Editor can be stale; save can silently win | Base check plus conflict dialog; optional BroadcastChannel note (§11) |
+| F-10 | Dirty flag is cleared when Log unmounts | Stale in-memory state assumptions | Replaced by persisted-draft lifecycle and session generation (§14) |
+| F-11 | A 500 ms debounce creates race windows around Save, Discard and transitions | A pending timer can recreate a cleared draft | Serialized finalize protocol plus persistent revision/epoch fencing (§10, §14) |
 
 ---
 
@@ -181,16 +200,18 @@ Relevant behaviour (**verified**):
 - `applyImport` writes `records` and optional `preferences` in one transaction over `[RECORDS_STORE, PREFERENCES_STORE]`; `replace` clears records first.
 - `runDeletion` clears `records` and `preferences` in one transaction, closes the connection, then calls `factory.deleteDatabase(name)`. `DeletionStatus` and `DeleteOutcome` currently report only `recordsCleared` and `preferencesCleared` (plus `databaseDeletion`).
 - `open()` refuses while deletion is `deleting` or `blocked`. `onupgradeneeded` runs the migration steps and aborts the upgrade transaction on error (`STORAGE_MIGRATION_FAILED`). A database with a newer version than the build is never opened (`STORAGE_VERSION_TOO_NEW`).
+- Every open connection closes itself on `versionchange` (`opened.onversionchange = () => { opened.close(); ... }`); `requireOpen` then fails with `STORAGE_UNAVAILABLE`.
 - Stored records that fail validation on read are quarantined: reported, left in place, excluded from trusted reads (`getQuarantined`, `subscribeQuarantine`).
-- `updatedAt` is documented as "used for ordering and multi-tab last-write resolution" (`src/domain/types.ts`), but no multi-tab check exists in the implementation: `putRecord(..., 'update')` overwrites unconditionally (**verified**).
+- `updatedAt` is documented as "used for ordering and multi-tab last-write resolution" (`src/domain/types.ts`), but no multi-tab check exists in the implementation: `putRecord(..., 'update')` overwrites unconditionally (**verified**). R1 keeps timestamps as metadata only.
 
 ### 5.3 Migration constraints for the design
 
-1. Only additive changes are safe for existing data: a new object store does not touch `records` or `preferences`.
+1. Only additive changes are safe for existing data: new object stores do not touch `records` or `preferences`.
 2. The upgrade transaction is all-or-nothing. A failure keeps version 2 and the existing data (**verified** by the open/migration logic).
-3. Migration 3 must be synchronous in its schema work (`db.createObjectStore` in `onupgradeneeded`), with no data rewriting. It needs no request callbacks.
-4. A version 3 database cannot be opened by a build whose `SCHEMA_VERSION` is 2; IndexedDB reports `VersionError`, which the existing code maps to `STORAGE_VERSION_TOO_NEW`. This is a **downgrade limit** (see §13 and §20).
-5. `getAll()` on `drafts` returns all draft rows in key order; the expected row count is small (one per date the user edited without saving).
+3. Migration 3 must be synchronous in its schema work (`db.createObjectStore` in `onupgradeneeded`), with no data rewriting. It seeds one meta row through the upgrade transaction's request callbacks, like migration 2 does for preferences; a request error aborts the upgrade.
+4. A version 3 database cannot be opened by a build whose `SCHEMA_VERSION` is 2; IndexedDB reports `VersionError`, which the existing code maps to `STORAGE_VERSION_TOO_NEW`. This is a **downgrade limit** (see §18 and §22).
+5. `getAll()` on `drafts` returns active and cleared rows in key order; the expected row count is small (at most one slot per date the user has edited).
+6. IndexedDB serializes overlapping readwrite transactions that share a store. Reading the epoch, the record and the draft slot inside the same transaction and then writing is therefore a safe compare-and-swap against other tabs.
 
 ---
 
@@ -198,502 +219,883 @@ Relevant behaviour (**verified**):
 
 Evaluated against the actual architecture (IndexedDB repository, atomic writes, full deletion by `deleteDatabase`, no backend, offline PWA).
 
-| Criterion | A. Separate `drafts` store in the existing database (**recommended**) | B. Draft data inside the `records` store or in `DayRecord` | C. `localStorage` | D. `sessionStorage` | E. Cache Storage / OPFS |
+| Criterion | A. Two new stores (`drafts`, `draftMeta`) in the existing database (**recommended**) | B. Draft data inside `records` or `DayRecord` | C. `localStorage` | D. `sessionStorage` | E. Cache Storage / OPFS |
 |---|---|---|---|---|---|
-| Durability | Same as IndexedDB records; committed transactions survive refresh, tab close, crash, process end in normal conditions | Same | Synchronous; survives refresh and tab close; subject to the same site-data clearing | **Lost on tab close** | Durable, but the service worker and audit treat Cache Storage as app-shell only; OPFS is a filesystem API with no schema, no transactions shared with IndexedDB |
+| Durability | Same as records; committed transactions survive refresh, tab close, crash and process end in normal conditions | Same | Synchronous; survives refresh and tab close; same site-data clearing | **Lost on tab close** | Durable, but the service worker audit treats Cache Storage as app-shell only; OPFS has no schema and no shared transaction |
 | Offline | Yes | Yes | Yes | Yes | Yes |
-| Limits and failure modes | Same quota as records; `QuotaExceededError` → typed error; private windows may clear all site data at session end | Same | About 5 MB per origin, string only, can throw `QuotaExceededError`; writes block the main thread | Same | Cache eviction; the WO-05 audit asserts no personal data in caches |
-| Atomicity with record write | **Yes — one transaction over `records` and `drafts`** | Yes, if embedded | **No** — two storage engines cannot share a transaction; a crash between record save and draft delete leaves a stale draft | No | **No** |
-| Migration complexity | One additive schema step (version 3); existing data untouched | Requires changing `DayRecord`, `validateDayRecord`, the export/import format and every calculation input; a draft would look like a record | None | None | None |
-| Multi-tab | Transactions serialize; revision check in one transaction works | Same | Race-prone read-modify-write with no transaction; `storage` events only | Per-tab only | Possible but complex |
-| Full deletion | Cleared in the same clear transaction; database deletion removes it | Same | Must add a separate `removeItem` call; no atomicity with database deletion | Per-tab | Must add cache cleanup |
-| Privacy | Same local IndexedDB threat model as records; no network; not encrypted (same as records) | Same, but drafts would leak into exports and calculations unless every path excludes them | Plain text in devtools; separate storage area not covered by existing deletion code | Plain text; transient | Violates the documented "records never enter Cache Storage" rule |
-| Recovery reliability | High: reads at startup through `loadDrafts`; structural validation; corrupt rows reported | High, but high risk of treating a draft as a record | Medium: parsing and validation must be duplicated; no transactional consistency | Low: nothing to recover after tab close | Medium; wrong layer |
-| Compatibility with architecture | Fits the `Repository` boundary and `StorageResult` pattern | **Contradicts** the documented rule that a draft is not a record and `RecordDraft` is "never stored" | Adds a second storage engine and a second deletion path | Does not meet the requirement | Contradicts the WO-05 privacy assertions |
+| Limits and failure modes | Same quota as records; `QuotaExceededError` → typed error; private windows may clear site data at session end | Same | About 5 MB per origin, strings only, blocks the main thread | Same | Cache eviction; the WO-05 audit asserts no personal data in caches |
+| Atomicity with record write | **Yes — one transaction over `records`, `drafts` and `draftMeta`** | Yes, if embedded | **No** — two storage engines cannot share a transaction | No | **No** |
+| Conditional CAS and fencing | **Yes** — read-check-write inside one serialized readwrite transaction; epoch, revision and token | Would work but contaminates the record model | Read-modify-write races across tabs; no transaction | Per-tab only | Wrong layer; no shared transaction |
+| Migration complexity | One additive step (version 3), two new stores, one seeded meta row | Changes `DayRecord`, validation, export/import and every calculation input | None | None | None |
+| Multi-tab | Transactions serialize; exact revision/ownership/epoch checks work | Same | Race-prone; `storage` events only | Per-tab only | Complex |
+| Full deletion | Cleared in the same clear transaction; epoch regenerated; database deletion removes everything | Same | Separate `removeItem`; no atomicity with database deletion | Per-tab | Separate cache cleanup |
+| Privacy | Same local IndexedDB threat model as records; no network; not encrypted; tombstones hold date and revision only | Drafts would leak into exports and calculations unless every path excludes them | Plain text in devtools; separate storage area outside existing deletion code | Plain text; transient | Violates the documented "records never enter Cache Storage" rule |
+| Recovery reliability | High: `loadDrafts` at startup, structural validation, corrupt rows reported | High risk of treating a draft as a record | Medium; duplicated parsing and validation | Low | Medium; wrong layer |
+| Compatibility with architecture | Fits the `Repository` boundary and `StorageResult` pattern | **Contradicts** D-04 and `docs/DOMAIN-MODEL.md` §6: a draft is not a record and `RecordDraft` is "never stored" | Adds a second storage engine and deletion path | Does not meet the requirement | Contradicts the WO-05 privacy assertions |
 
-**Decision (proposed): option A.** It is the only option that gives atomic Save-plus-clear, same-transaction deletion integration, one storage engine, one privacy model and one validation boundary. It preserves `DayRecord`, `RecordDraft`, validation, calculations and the export format unchanged.
+**Decision (proposed): option A.** It is the only option that gives atomic Save-plus-clear, same-transaction deletion integration, exact transactional compare-and-swap, bulk epoch fencing, one storage engine, one privacy model and one validation boundary. It preserves `DayRecord`, validation, calculations and export format unchanged.
 
-Rejected options: B (drafts are not records, D-04 and `docs/DOMAIN-MODEL.md` §6), C (cannot share a transaction with the record write; separate deletion path; blocking synchronous writes), D (does not survive tab closure), E (wrong layer, contradicts the cache-content rule).
+Rejected options: B (drafts are not records, D-04 and `docs/DOMAIN-MODEL.md` §6), C (cannot share a transaction with the record write; separate deletion path; no cross-tab transaction; blocking writes), D (does not survive tab closure), E (wrong layer; contradicts the cache-content rule).
+
+**Why a second store and not only `drafts`:** a bulk clear (replace all, import replace, full deletion) must invalidate writers for dates that have no row and no known date. A per-date tombstone cannot be written for an unknown date, and deleting the whole `drafts` store removes the tombstones themselves. A single persistent database epoch row solves this for every date. It could be stored as a reserved row in `drafts`, but a dedicated `draftMeta` store keeps the `drafts` key space strictly local dates (one draft slot per date) and keeps structural validation simple. Cost: one extra store and one extra store name in the affected transaction scopes. The metadata row holds one random string and no personal data.
 
 ---
 
-## 7. Recommended storage architecture
+## 7. Revised storage architecture and data model
 
-### 7.1 Database and schema version
+### 7.1 Database and schema version (proposed)
 
 - Database: existing `gekkabijin` (`DATABASE_NAME`).
 - `SCHEMA_VERSION`: `3`.
-- New constants in `src/storage/schema.ts`: `DRAFTS_STORE = 'drafts'`.
-- New migration step `MIGRATIONS.set(3, (db) => { if (!db.objectStoreNames.contains(DRAFTS_STORE)) db.createObjectStore(DRAFTS_STORE, { keyPath: 'date' }); })`. No indexes. Steps 1 and 2 stay byte-identical.
+- New constants in `src/storage/schema.ts`: `DRAFTS_STORE = 'drafts'`, `DRAFT_META_STORE = 'draftMeta'`, `DRAFT_META_KEY = 'meta'`.
+- New migration step 3 (see §18.1): creates `drafts` with `keyPath: 'date'` and `draftMeta` with `keyPath: 'key'`, then seeds `{ key: 'meta', formatVersion: 1, epoch: randomId() }` into `draftMeta`. No indexes. Steps 1 and 2 stay byte-identical.
+- Random identifiers (`epoch`, `ownerToken`, `sessionId`) are generated with `crypto.randomUUID()` in the browser. Repository tests that need determinism inject the existing `clock` pattern or an equivalent `randomId` option into `createIndexedDbRepository` (proposed option, defaulting to `crypto.randomUUID`).
 - All reads and writes go through the repository; the UI never opens a transaction (**existing rule**, kept).
 
-### 7.2 Proposed draft row shape (proposed)
+### 7.2 Proposed row shapes (proposed)
 
 Defined in a new module `src/storage/draftContract.ts` (pure types and validation, no React, no IndexedDB):
 
 ```ts
-/** Format version of the stored draft row. Bump only with a new migration/validator. */
+/** Format version of stored draft and meta rows. Bump only with a new migration/validator. */
 export const DRAFT_FORMAT_VERSION = 1;
+
+export interface DraftMetaRow {
+  readonly key: 'meta';
+  readonly formatVersion: number;
+  /** Random opaque database epoch. Regenerated by bulk invalidation and on a fresh database. */
+  readonly epoch: string;
+}
 
 export interface DraftBaseSnapshot {
   /** Whether a saved record existed on this date when the draft was based on it. */
   readonly recordExists: boolean;
-  /** updatedAt of that saved record, or null when none existed. Metadata only. */
+  /** updatedAt of that saved record, or null. Metadata only; never used to resolve a conflict. */
   readonly recordUpdatedAt: string | null;
-  /** Canonical content signature of the saved record (ignores updatedAt). */
+  /** Canonical content signature of that saved record (ignores updatedAt and list order). */
   readonly recordSignature: string;
 }
 
-export interface DraftRow {
-  /** Key. Local calendar date YYYY-MM-DD (LocalDate). */
-  readonly date: string;
-  /** Structure version of this row. Rows with an unknown value are reported, not trusted. */
+/** An active draft slot. Holds the only draft content for this date. */
+export interface ActiveDraftRow {
+  readonly date: string;            // key, local date YYYY-MM-DD
   readonly formatVersion: number;
-  /** The full editor working shape. Structurally validated, never domain-validated on write. */
-  readonly draft: RecordDraft;
-  /** The saved record the draft was started from. */
+  readonly state: 'active';
+  readonly draft: RecordDraft;      // structurally validated, not domain-validated on write
   readonly base: DraftBaseSnapshot;
-  /** Monotonic per-row revision, starting at 1. Used for optimistic concurrency. */
-  readonly revision: number;
-  /** Random identifier of the editor session that wrote this revision. */
-  readonly clientId: string;
-  /** RFC 3339 UTC instants. Metadata only; never used to resolve a conflict. */
-  readonly createdAt: string;
-  readonly updatedAt: string;
+  readonly revision: number;        // positive integer, monotonic per date
+  readonly ownerToken: string;      // random capability of the current write owner
+  readonly ownerSessionId: string;  // editor session id, diagnostics and UI only
+  readonly createdAt: string;       // RFC 3339 metadata
+  readonly updatedAt: string;       // RFC 3339 metadata
+}
+
+/** A cleared slot (tombstone). Keeps the fencing revision; retains no draft content. */
+export interface ClearedDraftRow {
+  readonly date: string;
+  readonly formatVersion: number;
+  readonly state: 'cleared';
+  readonly revision: number;        // positive integer, greater than any previous revision
+  readonly clearedAt: string;       // RFC 3339 metadata
+}
+
+export type DraftRow = ActiveDraftRow | ClearedDraftRow;
+
+/** The exact persisted draft state a write or clear operation expects for one date. */
+export interface DraftFence {
+  readonly date: string;
+  readonly epoch: string;
+  /** 0 means no slot row exists for this date. Otherwise the slot's persisted revision. */
+  readonly expectedRevision: number;
+  /** Required non-null for an active slot owned by the caller; null otherwise. */
+  readonly ownerToken: string | null;
 }
 ```
 
-Key structure: primary key `date` (string). No secondary indexes: every access is by date or a full `getAll`.
+Key structure: primary key `date` in `drafts`; primary key `key` in `draftMeta` (single row `'meta'`). No secondary indexes: every access is by date or a full `getAll`.
+
+**Why both `ownerSessionId` and `ownerToken`:** the session id identifies an editor session for diagnostics and for the stale-draft notice. It never authorises a write. The owner token is the write-ownership capability: a fresh random value issued at creation or adoption and required on every write or conditional delete. Neither value is an authentication or security boundary. They separate tabs from each other against mistakes and races, not against a hostile script that can already open the same IndexedDB database.
 
 ### 7.3 Structural validation (proposed)
 
-A pure function `normalizeDraftRow(raw: unknown): { ok: true; value: DraftRow } | { ok: false; reason: string }` in `src/storage/draftContract.ts`. It checks:
+A pure function `normalizeDraftRow(raw: unknown): { ok: true; value: DraftRow } | { ok: false; reason: string }` in `src/storage/draftContract.ts` checks:
 
 - `date` parses through the existing `LocalDate` validating constructor (`src/domain/localDate.ts`);
-- `formatVersion === DRAFT_FORMAT_VERSION` (an unknown version is reported as incompatible, not upgraded or dropped);
-- every `RecordDraft` field has a valid type and domain value from `src/domain/types.ts`; `customSymptoms` respects `CONTENT_LIMITS`; notes respect `notesMaxCharacters`;
-- exact and approximate flags of the same boundary are never both true (D-19 shape rule);
-- `revision` is a positive integer, `clientId` is a non-empty string, `base` has the declared shape;
-- `createdAt`/`updatedAt` are strings (no clock comparison).
+- `formatVersion === DRAFT_FORMAT_VERSION` (an unknown version is reported as incompatible, not upgraded, overwritten or dropped);
+- `state` is `'active'` or `'cleared'`;
+- for `active`: every `RecordDraft` field has a valid type and domain value from `src/domain/types.ts`; `customSymptoms` respects `CONTENT_LIMITS`; notes respect `notesMaxCharacters`; exact and approximate flags of the same boundary are never both true (D-19 shape rule); `base` has the declared shape; `ownerToken` and `ownerSessionId` are non-empty strings; `revision` is a positive integer;
+- for `cleared`: `revision` is a positive integer; no draft or base content is trusted even if a raw row carries extra fields;
+- `createdAt`, `updatedAt`, `clearedAt` are strings (no clock comparison).
 
-Drafts are **not** passed to `validateDayRecord` on write. A draft may legitimately be temporarily incomplete (for example no observation yet, or a boundary marked before bleeding). Domain validity is enforced only when the user chooses **Save record** (existing `handleSave` path). A row that fails structural validation is reported as invalid with its date and reason, is never loaded into the editor, and can only be discarded by the user.
+`normalizeDraftMetaRow(raw: unknown)` checks `key === 'meta'`, `formatVersion === DRAFT_FORMAT_VERSION` and a non-empty `epoch` string. A missing or malformed meta row is reported as `STORAGE_CORRUPT` for draft operations; it is never silently replaced by a new epoch inside an ordinary operation (only migration 3 seeds it, and only bulk invalidation regenerates it).
 
-### 7.4 Proposed repository additions (`src/storage/contract.ts`, `src/storage/indexedDbRepository.ts`)
+Drafts are **not** passed to `validateDayRecord` on write. A draft may legitimately be temporarily incomplete (for example no observation yet, or a boundary marked before bleeding). Domain validity is enforced only when the user chooses **Save record** (existing `handleSave` validation). A row that fails structural validation is reported as invalid with its date and a plain-word reason, is never loaded into the editor, and can only be discarded by the user through the conditional invalid-row discard (§10.4).
+
+### 7.4 Structural read views (proposed)
 
 ```ts
-/** Result of reading drafts at startup. Invalid rows are reported, never trusted. */
-export interface DraftLoadResult {
-  readonly drafts: readonly DraftRow[];
-  readonly invalid: readonly { readonly date: string; readonly reason: string }[];
+export interface InvalidDraftInfo {
+  readonly date: string;
+  readonly reason: string;
+  /** Fingerprint of the observed raw row; required to conditionally discard it. */
+  readonly fingerprint: string;
 }
 
-/** Outcome of a draft write. */
-export type DraftWriteOutcome =
-  | { readonly status: 'written'; readonly row: DraftRow }
-  | { readonly status: 'conflict'; readonly current: DraftRow };
+export type DraftSlot =
+  | { readonly state: 'none'; readonly revision: 0 }
+  | { readonly state: 'active'; readonly row: ActiveDraftRow }
+  | { readonly state: 'cleared'; readonly revision: number }
+  | { readonly state: 'invalid'; readonly reason: string; readonly fingerprint: string };
 
-// Added to Repository:
-loadDrafts(): Promise<StorageResult<DraftLoadResult>>;
-/** Optimistic create/update. `expectedRevision` is null for a first write by this session. */
-putDraft(
-  draft: RecordDraft,
-  base: DraftBaseSnapshot,
-  expectedRevision: number | null,
-  clientId: string,
-): Promise<StorageResult<DraftWriteOutcome>>;
-/** Delete one draft. Resolves false when no draft existed. */
-deleteDraft(date: string): Promise<StorageResult<boolean>>;
-/**
- * Save the record and clear its draft in ONE transaction over ['records', 'drafts'].
- * `baseSignature` is the saved-record signature the editor was based on
- * (null = no record existed when editing started).
- */
-saveRecordAndClearDraft(
-  record: DayRecord,
-  mode: 'create' | 'update',
-  baseSignature: string | null,
-): Promise<StorageResult<DayRecord>>;
+/** Returned by loadDrafts() and getDraft(date). */
+export interface DraftRead {
+  readonly epoch: string;
+  /** Active, structurally valid drafts only. Cleared tombstones are not drafts. */
+  readonly drafts: readonly ActiveDraftRow[];
+  readonly invalid: readonly InvalidDraftInfo[];
+}
 ```
 
-New `StorageErrorCode` members: `DRAFT_CONFLICT` (stored draft changed in another window), `RECORD_CONFLICT` (the saved record for this date changed in another window). Existing codes and result shapes are unchanged.
+`getDraft(date)` returns `{ epoch, slot }` for one date. Cleared slots appear only as `{ state: 'cleared', revision }`, which lets a new editor session compute the fence revision for its first write without exposing dead content. `loadDrafts` reads the whole `drafts` store and the meta row in one readonly transaction over `[drafts, draftMeta]`.
 
-### 7.5 Write timing (proposed)
+### 7.5 Proposed repository additions (`src/storage/contract.ts`, `src/storage/indexedDbRepository.ts`)
 
-- Autosave runs **during normal editing**: after the draft becomes dirty, a trailing debounce of **500 ms** (engineering default, adjustable) writes the draft through `putDraft`. No write is scheduled when the draft is clean.
-- When the draft returns to clean (user reverted to the saved values), the stored draft for this date is deleted if this session owns the current revision.
-- A `visibilitychange` handler to `hidden` triggers an immediate best-effort flush of a pending debounced draft. This is a safety improvement only; the guarantee comes from writes during editing, not from lifecycle events.
-- No synchronous storage call and no unload-time write is used as the primary mechanism.
+```ts
+type DraftMutation = { readonly row: ActiveDraftRow; readonly fence: DraftFence };
 
-### 7.6 Transaction boundaries (proposed)
+// Added to Repository:
+/** Read epoch, active drafts and invalid rows at startup. */
+loadDrafts(): Promise<StorageResult<DraftRead>>;
+/** Fresh read of one date's slot and the current epoch (used by recovery and conflict UI). */
+getDraft(date: string): Promise<StorageResult<{ epoch: string; slot: DraftSlot }>>;
+/**
+ * Create or update the draft slot for fence.date with a compare-and-swap.
+ * Creates an active row at expectedRevision + 1 with a new ownerToken when the slot is
+ * absent or cleared (fence.ownerToken must be null). Updates an active row only when
+ * the revision and ownerToken both match. Returns the new active row and its fence.
+ */
+putDraft(input: { fence: DraftFence; draft: RecordDraft; base: DraftBaseSnapshot; sessionId: string }):
+  Promise<StorageResult<DraftMutation>>;
+/**
+ * Transactionally take ownership of the active draft at expectedRevision: bump revision,
+ * issue a new ownerToken for sessionId, keep draft and base unchanged. Fails unless the
+ * slot is active at that exact revision and the epoch matches.
+ */
+adoptDraft(input: { date: string; epoch: string; expectedRevision: number; sessionId: string }):
+  Promise<StorageResult<DraftMutation>>;
+/**
+ * Conditional clear of an active draft. Requires epoch, active state, exact revision and
+ * exact ownerToken. On success writes a cleared tombstone at revision + 1.
+ */
+discardDraft(fence: DraftFence): Promise<StorageResult<{ revision: number }>>;
+/** Conditional clear of a structurally invalid row bound to its observed fingerprint. */
+discardInvalidDraft(input: { date: string; epoch: string; fingerprint: string }):
+  Promise<StorageResult<{ revision: number }>>;
+/**
+ * Save the record and tombstone the exact draft being saved in ONE transaction over
+ * [records, drafts, draftMeta]. Checks epoch, record state, record base signature and
+ * the full draft fence. `baseSignature` is the saved-record content signature the editor
+ * is updating from (null = the editor is creating a new record).
+ */
+saveRecordAndClearDraft(input: {
+  record: DayRecord;
+  mode: 'create' | 'update';
+  baseSignature: string | null;
+  fence: DraftFence;
+}): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>>;
+/**
+ * Explicit conflict resolution: replace the saved record the user was shown and tombstone
+ * the exact draft being saved, in ONE transaction. Re-reads the record and requires its
+ * content signature to equal observedRecordSignature; also verifies the full draft fence.
+ */
+overwriteRecordAndClearDraft(input: {
+  record: DayRecord;
+  observedRecordSignature: string;
+  fence: DraftFence;
+}): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>>;
+```
 
-| Operation | Stores in the transaction | Mode | Rule |
+New `StorageErrorCode` members: `DRAFT_CONFLICT` (the draft slot's epoch, revision, state or ownership no longer matches the caller's fence) and `RECORD_CONFLICT` (the authoritative record's content signature no longer matches the base the editor was updating from). Both errors carry a structured `cause` where useful: `{ date, reason: 'epoch' | 'revision' | 'ownership' | 'state' | 'invalid-changed', currentState: 'none' | 'active' | 'cleared' | 'invalid', currentRevision: number }`. Existing codes and result shapes are unchanged except the additive `draftsCleared` field in the deletion contract (§10.4).
+
+`putRecord` stays in the contract unchanged for existing callers and tests, but the Log save path no longer uses it; `LogScreen`/`AppState` use `saveRecordAndClearDraft` and `overwriteRecordAndClearDraft`.
+
+### 7.6 Shared record signature (proposed)
+
+A pure helper `canonicalDraftSignature(draft: RecordDraft): string` (the existing `LogScreen.draftSignature` logic) moves to `src/data/recordDraft.ts`. `savedRecordSignature(record: DayRecord): string` is defined as `canonicalDraftSignature(draftFromRecord(record, record.date))`, so it ignores `updatedAt` and selection order. `src/storage/indexedDbRepository.ts` imports the pure helper; `LogScreen` and the editor session controller use the same definition. No timestamp takes part in any comparison.
+
+---
+
+## 8. Draft concurrency protocol (formal)
+
+This section is the single normative definition of draft concurrency. Every other section refers to it. All protocol inputs use `DraftFence` (§7.2); all checks run inside one readwrite IndexedDB transaction that lists every store it reads or writes.
+
+### 8.1 State model
+
+For one `date`, the persisted state is exactly one of:
+
+- **Absent:** no slot row. Conceptual revision `0`. Fence: `{ expectedRevision: 0, ownerToken: null }`.
+- **Active(r, T):** active row at revision `r >= 1` with owner token `T`. Fence of the owner: `{ expectedRevision: r, ownerToken: T }`.
+- **Cleared(r):** tombstone at revision `r >= 1`. Fence for a new edit session that has read this slot: `{ expectedRevision: r, ownerToken: null }`.
+
+Persisted epoch `E` is held in `draftMeta`. Every fence also carries `epoch: E`.
+
+**Revision rule:** `revision` is monotonic per date for the lifetime of the database. Every committed transition increments it by exactly 1: creation from absent 0→1, creation from cleared r→r+1, update r→r+1, adoption r→r+1, clear r→r+1. No operation decreases or reuses a revision. A cleared slot keeps the latest revision until full deletion or a bulk clear; a bulk clear removes all slots and changes the database epoch.
+
+### 8.2 Common fence check `checkFence(tx, fence, requirement)`
+
+Inside a readwrite transaction that includes `[drafts, draftMeta]`:
+
+```text
+1. meta = draftMeta.get('meta')
+   if meta is missing or malformed: abort → STORAGE_CORRUPT
+   if meta.epoch !== fence.epoch: fail DRAFT_CONFLICT (reason 'epoch')
+2. raw = drafts.get(fence.date)
+   if raw exists and fails normalizeDraftRow:
+       fail DRAFT_CONFLICT (reason 'invalid-changed')   // an invalid row is never written over
+   persistedRevision = raw ? raw.revision : 0
+   if persistedRevision !== fence.expectedRevision:
+       fail DRAFT_CONFLICT (reason 'revision')
+3. depending on requirement:
+   requirement = 'create-or-update' (putDraft):
+       if raw is absent or cleared:
+           if fence.ownerToken !== null: fail DRAFT_CONFLICT (reason 'ownership')
+       if raw is active:
+           if fence.ownerToken === null or raw.ownerToken !== fence.ownerToken:
+               fail DRAFT_CONFLICT (reason 'ownership')
+   requirement = 'clear' (discardDraft):
+       if raw is absent or cleared:
+           if fence.ownerToken !== null: fail DRAFT_CONFLICT (reason 'ownership')
+           // else: nothing to clear; return no-op success and write nothing
+       if raw is active:
+           if fence.ownerToken === null or raw.ownerToken !== fence.ownerToken:
+               fail DRAFT_CONFLICT (reason 'ownership')
+```
+
+No write occurs before every check passes. A failure aborts the transaction, so the slot is untouched. The write inside the same transaction sees the same persisted values because IndexedDB serializes overlapping readwrite transactions on these stores.
+
+### 8.3 Transitions
+
+| Operation | Precondition | Write | Result |
 |---|---|---|---|
-| `putDraft` | `drafts` | readwrite | Read row; if it exists, `row.clientId !== clientId && row.revision !== expectedRevision` → return `{ status: 'conflict', current }` without writing; else put with `revision = (row?.revision ?? 0) + 1` |
-| `deleteDraft` | `drafts` | readwrite | Delete by date |
-| `saveRecordAndClearDraft` | `records`, `drafts` | readwrite | Validate; check `create`/`update`; when `mode === 'update'`, compare the stored record signature with `baseSignature` — mismatch → abort → `RECORD_CONFLICT`; put record; delete draft; commit |
-| `deleteRecord` | `records`, `drafts` | readwrite | Delete record and any draft for the same date (existing method extended) |
-| `replaceAll` | `records`, `drafts` | readwrite | Clear records and clear all drafts; put records |
-| `applyImport` (`mode: 'replace'`) | `records`, `preferences`, `drafts` | readwrite | Clear records and drafts; write incoming records and preferences |
-| `applyImport` (`mode: 'merge'`) | `records`, `preferences` | readwrite | Unchanged; stored drafts stay and are checked against the saved record at recovery |
-| Full deletion | `records`, `preferences`, `drafts` | readwrite | Clear all three; report `draftsCleared`; then delete database |
+| **Initial create** (`putDraft` on absent) | fence `{epoch: E, expectedRevision: 0, ownerToken: null}`; slot absent | `Active(1, Tnew)`, new random `Tnew`, `sessionId`, draft, base, timestamps | Committed; fence becomes `{expectedRevision: 1, ownerToken: Tnew}` |
+| **Create after clear** (`putDraft` on cleared r) | fence `{epoch: E, expectedRevision: r, ownerToken: null}`; slot is `Cleared(r)` | `Active(r+1, Tnew)` | Committed; new fence |
+| **Ordinary update** (`putDraft` on active r, T) | fence `{epoch: E, expectedRevision: r, ownerToken: T}` matches active revision and token | `Active(r+1, T)` with updated draft/base | Committed; fence revision becomes r+1, token unchanged |
+| **Adoption** (`adoptDraft`) | epoch matches; slot is active at exactly `expectedRevision`; caller does not need the old token | `Active(r+1, Tnew)` with new `ownerToken`, new `ownerSessionId`, draft/base unchanged | Committed; previous owner's token and revision are invalid from this commit |
+| **Conditional clear** (`discardDraft`) | fence matches `Active(r, T)` | `Cleared(r+1)`; draft, base and owner removed | Committed; any writer using r or T fails |
+| **Conditional clear of nothing** (`discardDraft` with a no-owner fence) | fence matches absent (0) or `Cleared(r)` with `ownerToken: null` | None | No-op success; nothing cleared, nothing written; any active row at that revision still fails the state/ownership rule |
+| **Save clear** (inside `saveRecordAndClearDraft`) | fence matches the slot (absent/cleared with token null, or active with token) after record base checks pass | Record written; slot becomes `Cleared(r+1)` (r = expectedRevision) | Committed atomically |
+| **Overwrite clear** (inside `overwriteRecordAndClearDraft`) | observed record signature matches; fence matches as above | Record written; slot becomes `Cleared(r+1)` | Committed atomically |
+| **Record deletion clear** | deliberate operation; no owner token required | Slot becomes `Cleared((r or 0)+1)`; record deleted | Committed atomically |
+| **Bulk clear** | deliberate operation | All slots in `drafts` cleared; epoch replaced with a new random value | Committed atomically; every old fence fails reason `epoch` |
 
-`deleteRecord`, `replaceAll`, `applyImport` and deletion currently list their stores explicitly in `db.transaction([...])`; each list must add `DRAFTS_STORE`.
+**How a session obtains ownership:**
 
-### 7.7 Deletion contract update (proposed)
+- New edit on absent or cleared slot: the session reads the slot (`getDraft` or `loadDrafts`) and holds `{epoch, expectedRevision: slot.revision (0 if absent), ownerToken: null}`. Its first `putDraft` creates the active row and returns the issued token. It is the owner from that commit.
+- Edit on an existing active slot: the editor is blocked by the recovery prompt. **Restore** calls `adoptDraft(date, epoch, observedRevision, sessionId)`. There is no first write with `expectedRevision = null` anywhere in this protocol; the only null-valued field is `ownerToken` when the caller holds no active ownership.
+- Adoption by two sessions at the same revision: both transactions serialize. The first commits `Active(r+1, T1)`; the second reads revision r+1 ≠ r and fails `DRAFT_CONFLICT` reason `revision`. Exactly one winner.
 
-Extend `DeletionStatus` and the `DeleteOutcome` failure/deleted variants with `draftsCleared: boolean`, and include drafts in the Settings deletion dialog wording ("all day records, preferences and any unsaved drafts"). This is a contract extension; existing tests that construct `DeletionStatus` or `DeleteOutcome` literals must add the new field. This is required for an honest deletion report.
+**How an earlier owner becomes unable to write:** adoption changes both the token and the revision. The old owner's next `putDraft`, `discardDraft`, `saveRecordAndClearDraft` or `overwriteRecordAndClearDraft` fails the revision check first and the ownership check as well. Identity (`ownerSessionId`) is never accepted in place of the token.
+
+### 8.4 Revision comparison rule (resolves Finding 1)
+
+A write is accepted only when `persisted.revision === fence.expectedRevision` **and** the ownership requirement holds. Equivalently, for an update to an active slot:
+
+```text
+accept  ⇔  meta.epoch === fence.epoch
+        ∧ raw.state === 'active'
+        ∧ raw.revision === fence.expectedRevision
+        ∧ fence.ownerToken !== null
+        ∧ raw.ownerToken === fence.ownerToken
+```
+
+The original proposal's `row.clientId !== clientId && row.revision !== expectedRevision` is withdrawn. Under that condition a stale writer with the same `clientId` passed whenever either side matched. Under R1 a stale revision from the same writer is always rejected, and a different writer with an obsolete token is always rejected.
+
+### 8.5 Conflict outcomes and recovery from them
+
+| Failure | Error code and reason | Slot effect | UI effect |
+|---|---|---|---|
+| Epoch changed (bulk operation, deleted and recreated database) | `DRAFT_CONFLICT`, `reason: 'epoch'` | Untouched | Editor enters conflict state; autosave stops; **Reload this date** re-reads epoch and slot (§17.4) |
+| Revision changed (another write/adopt/clear/save) | `DRAFT_CONFLICT`, `reason: 'revision'` | Untouched | Same; UI re-reads the slot to say whether a newer draft exists or the draft was saved/discarded |
+| Active slot owned by someone else (same revision impossible after revision check, but checked for safety) | `DRAFT_CONFLICT`, `reason: 'ownership'` | Untouched | Same |
+| Clear with an owner token against a slot that is no longer active (already cleared, or replaced), or an operation whose required state does not match | `DRAFT_CONFLICT`, `reason: 'ownership'` or `'state'` (Save/put use `'revision'`/`'ownership'` as above) | Untouched | UI re-reads the slot: says the draft is no longer stored or changed; never claims success |
+| Invalid row replaced/changed | `DRAFT_CONFLICT`, `reason: 'invalid-changed'` | Untouched | Invalid row re-read; discard prompt refreshed |
+| Storage error (quota, closed connection, abort) | `STORAGE_QUOTA` / `STORAGE_WRITE_FAILED` / `STORAGE_UNAVAILABLE` | Untouched (transaction aborted) | Autosave status error or save/discard error; content kept in memory and dirty |
 
 ---
 
-## 8. Draft identity and data model
+## 9. Record-save protocol
 
-### 8.1 Identity
+### 9.1 Save operation `saveRecordAndClearDraft(input)`
 
-- **Key: the local calendar date (`date`). One draft per date.** A second concurrent draft for the same date is not supported; the editor is single-instance per date, and the WO-06 scope is "do not lose an unsaved draft", not "multiple draft versions".
-- Multiple dates can each hold one draft. Switching dates never deletes another date's draft automatically.
-- A draft is **never** a `DayRecord`, never appears in `records`, `loadAll`, derived views, reminders, cycle calculations, export files or import previews.
-- The date is **not** a concurrency identifier. Concurrency is identified by `revision` + `clientId` for the draft row and by `base.recordSignature` for the saved record.
+Input: valid candidate `record`, `mode: 'create' | 'update'`, `baseSignature: string | null`, `fence: DraftFence` for `record.date`.
 
-### 8.2 Relationship to the saved record
+Pre-transaction: validate `record` with `validateDayRecord(record, { today })` (existing rule; empty content check stays in `LogScreen`); reject invalid with `VALIDATION_FAILED` and no writes. Stamp `updatedAt` only after validation, as `putRecord` does today.
 
-`base` snapshots the saved record the editor was initialised from (the same `draftFromRecord(existing, logDate)` inputs):
+One readwrite transaction over `[records, drafts, draftMeta]`, in this exact order:
 
-- `recordExists`: whether a saved record existed.
-- `recordUpdatedAt`: its `updatedAt`, or `null`.
-- `recordSignature`: a canonical signature of the saved record content, computed by the existing `draftSignature(draftFromRecord(record, date))` logic (a shared helper can move to `src/data/recordDraft.ts` so `LogScreen` and the repository use one definition).
+```text
+1. epoch check: meta exists and meta.epoch === fence.epoch
+   else abort → DRAFT_CONFLICT (epoch)
+2. record base check:
+   stored = records.get(date)
+   if mode === 'create':
+       if stored exists → abort → DUPLICATE_DATE
+       if baseSignature !== null → abort → RECORD_CONFLICT
+   if mode === 'update':
+       if stored is absent → abort → RECORD_NOT_FOUND
+       if baseSignature === null → abort → RECORD_CONFLICT
+       if savedRecordSignature(stored) !== baseSignature → abort → RECORD_CONFLICT
+3. draft fence check (exact, common rule §8.2 requirement 'create-or-update'):
+   raw = drafts.get(date)
+   if raw invalid → abort → DRAFT_CONFLICT (invalid-changed)
+   persistedRevision = raw ? raw.revision : 0
+   if persistedRevision !== fence.expectedRevision → abort → DRAFT_CONFLICT (revision)
+   if raw absent or cleared: if fence.ownerToken !== null → abort → DRAFT_CONFLICT (ownership)
+   if raw active: if fence.ownerToken === null or raw.ownerToken !== fence.ownerToken
+                  → abort → DRAFT_CONFLICT (ownership)
+4. write records.put(stampedRecord)
+5. write drafts.put(ClearedDraftRow {
+     date, formatVersion: DRAFT_FORMAT_VERSION, state: 'cleared',
+     revision: fence.expectedRevision + 1, clearedAt: clock().toISOString()
+   })
+6. commit
+```
 
-`updatedAt` is metadata only. When `saveRecordAndClearDraft` runs `mode: 'update'`, it reads the stored record in the transaction and compares `draftSignature(draftFromRecord(stored, date))` with `baseSignature`. Same content → save proceeds. Different content → `RECORD_CONFLICT`, no write. When `mode: 'create'` and a record now exists → existing `DUPLICATE_DATE`, no write.
+Success returns `{ record: stampedRecord, draftRevision: fence.expectedRevision + 1 }`. The returned `draftRevision` is the persisted revision of the tombstone; a continuing editor session uses it as `expectedRevision` with `ownerToken: null` for a later create (new editing session).
 
-### 8.3 When the saved record changes after the draft was created
+**Every rejected outcome:** the transaction aborts before step 4; the record and the draft slot are unchanged; the in-memory draft stays in the editor; the editor stays dirty; autosave resumes for `RECORD_CONFLICT`/`RECORD_NOT_FOUND`/`DUPLICATE_DATE` (the session still owns its draft row), and stops for `DRAFT_CONFLICT` (the session no longer owns the slot).
 
-At recovery (and at opening Log for that date), the current saved record's signature is compared with `base.recordSignature`:
+**What Save proves:**
 
-| Case | Detected by | Presentation |
+- The authoritative record was not changed in another window since the editor started from it (content signature, not timestamp).
+- The draft being saved is the current draft slot for that date: same epoch, same revision and owned by this session (or, when no row yet existed, the slot was still absent/cleared at the exact revision observed).
+- The row cleared in step 5 is exactly the row validated in step 3. A newer draft written or adopted by another session has a higher revision and a different (or absent) token; Save fails in step 3 and never touches that newer row.
+- The record write and the tombstone are one commit: no crash window leaves a saved record with a live draft, or a cleared draft without the saved record.
+- A pending autosave from a stale writer that runs after this commit carries an older fence and fails in step 3: the slot revision is now `expectedRevision + 1` and its state is `cleared`. It cannot recreate the draft.
+
+### 9.2 Overwrite operation `overwriteRecordAndClearDraft(input)`
+
+Used only by the explicit **Overwrite with my draft** dialog choice after a `RECORD_CONFLICT` (or the explicit **Save over the saved record** choice after `DUPLICATE_DATE`/`RECORD_NOT_FOUND` when the user chose to replace the current saved record).
+
+Input: validated `record`, `observedRecordSignature` (the content signature of the current saved record that was displayed to the user in the dialog), `fence`.
+
+One readwrite transaction over `[records, drafts, draftMeta]`:
+
+```text
+1. epoch check → DRAFT_CONFLICT (epoch)
+2. stored = records.get(date)
+   if stored is absent → abort → RECORD_NOT_FOUND   // UI must offer 'Save as new record' instead
+   if savedRecordSignature(stored) !== observedRecordSignature → abort → RECORD_CONFLICT
+3. draft fence check (same as §9.1 step 3)
+4. records.put(stampedRecord); drafts.put(ClearedDraftRow at fence.expectedRevision + 1)
+5. commit
+```
+
+Overwrite is therefore a compare-and-swap on the record the user actually saw plus the full draft fence. If the record changed again after the dialog opened, the operation fails and the dialog re-reads and shows the newer record; it never silently replaces a third state. It cannot delete or overwrite a newer draft because step 3 still applies. It is not a bypass switch.
+
+### 9.3 Valid Save paths
+
+| Situation | Fence used by Save | Result |
 |---|---|---|
-| Saved record unchanged since draft start | signatures equal, `recordExists` matches | Ordinary recovery prompt (Restore draft / Discard draft) |
-| Saved record changed since draft start (another tab, import merge, earlier session) | signatures differ | **Conflict recovery prompt**: says the saved record changed after the draft was started; choices: **Restore draft (unsaved)**, **Keep saved record and discard draft**, **Not now** |
-| Saved record deleted since draft start | current record absent, `base.recordExists` true | Recovery prompt says there is no saved record for this date now; choices: Restore draft (unsaved) / Discard draft / Not now |
-| No saved record existed at draft start, but one exists now | `base.recordExists` false, current record present | Same as changed: conflict prompt |
+| No draft row committed yet (debounce has not fired) | Fence observed at edit start: absent → `{expectedRevision: 0, ownerToken: null}`; cleared r → `{expectedRevision: r, ownerToken: null}` | Slot still matches → commit tombstone at revision + 1. If another session created/adopted/cleared the slot meanwhile → `DRAFT_CONFLICT`, nothing written |
+| Draft is currently being autosaved | Finalize cancels the timer and drains the in-flight autosave first (§14.3); the fence is the revision returned by that commit (or the unchanged fence if it failed) | Save uses the latest committed fence; if the autosave committed, Save clears that exact revision; if the autosave failed with `DRAFT_CONFLICT`, Save is not called and the conflict UI is shown |
+| Draft recovered from a previous session | Recovery ran `adoptDraft`, so the fence is `{expectedRevision: adoptedRevision, ownerToken: adoptedToken}` | Save clears the exact adopted revision. If another session adopted or cleared since → `DRAFT_CONFLICT` |
+| Draft adopted by a different editor session | Old fence's revision and token are obsolete | `DRAFT_CONFLICT` (revision/ownership); no write; newer draft untouched |
+| Record changed after editing started | Base signature differs | `RECORD_CONFLICT`; record and slot unchanged; dialog offers Review / Overwrite / Cancel |
+| Record disappeared after editing started (`mode` was `update`) | `stored` absent | `RECORD_NOT_FOUND`; record unchanged, slot unchanged; explicit **Save as new record** path: UI re-reads state; if the slot was tombstoned by record deletion, the UI establishes a new editing capability from the tombstone revision (`putDraft` with a fresh draft then Save `create` with `baseSignature: null`, both checked), never a silent create |
+| Record appeared after editing started (`mode` was `create`) | `stored` exists | `DUPLICATE_DATE`; dialog offers Review saved record / Overwrite with my draft (checked by observed signature) / Cancel |
+| Editor is clean (no changes) and Save is pressed | Current fence | Record written only if checks pass; the tombstone replaces the slot and removes any active draft content |
 
-A restored draft is loaded into the editor with `savedDraft` set from the **current** saved record (or `blankDraft`), so the editor is dirty relative to the current record and a later Save is explicit. If the current record appears while saving (`DUPLICATE_DATE`), the draft is kept and the conflict prompt is offered.
+### 9.4 Failed Save keeps recoverable content
 
-### 8.4 Approximate and uncertain dates
-
-The draft stores the four boundary flags exactly as the editor holds them (`startExact`, `startApproximate`, `endExact`, `endApproximate`). Recovery restores them unchanged; no precision state is converted. Approximate flags remain calculation-inert until the user explicitly saves a valid record (existing domain rule, D-19/O-07).
-
----
-
-## 9. Multi-tab concurrency contract
-
-**Current state (verified):** there is no cross-tab notification and no base check. Two tabs each keep their own React state. Each writes through the same IndexedDB database. A second tab's saves are not reflected in the first tab until reload. `putRecord(..., 'update')` overwrites whatever is stored.
-
-**Proposed mechanism:** optimistic concurrency with explicit conflict outcomes, inside existing readwrite transactions. No locks, no leader election, no timestamp-based resolution. IndexedDB serializes overlapping readwrite transactions on the same store, so the read-check-write inside one transaction is safe against interleaving.
-
-### 9.1 Scenario table (proposed behaviour)
-
-| Scenario | Behaviour |
-|---|---|
-| Two tabs edit different dates | Independent rows and records; no interaction. Each tab writes its own `date` key. |
-| Two tabs edit the same date, no saved record existed | Each tab creates its own draft row first (revision 1, own `clientId`). The second tab's next write sees a row owned by another `clientId` at a different revision → `DRAFT_CONFLICT`; it stops autosaving and shows the stale-draft notice (§9.2). Neither draft overwrites the other silently. |
-| Two tabs edit the same date, saved record exists, tab A autosaves first | Tab B's next autosave gets `DRAFT_CONFLICT` and stops writing. Tab A holds the stored draft. |
-| Tab A recovers a stored draft while tab B modifies that draft | Tab A's recovery is read-only until it starts autosaving. Tab B's write bumps `revision`; tab A's first autosave uses `expectedRevision = null` and receives `DRAFT_CONFLICT`. |
-| Tab A saves while tab B has an unsaved in-memory draft | A's `saveRecordAndClearDraft` writes the record and deletes the draft row atomically. B's next autosave creates a new draft row whose `base.recordSignature` is the old saved signature. On B's save, `saveRecordAndClearDraft` sees the changed stored record → `RECORD_CONFLICT`; B's draft stays stored and is shown as a conflict. |
-| Tab A deletes the record while tab B has the draft open | Deletion removes record and draft row in one transaction. B holds its in-memory draft and its next autosave creates a new row with `base.recordExists = true`; when B tries to save, `mode` derived from B's stale `existing` is `update` → `RECORD_NOT_FOUND`; B keeps the draft and is told the record no longer exists (offer **Save as new record** = explicit `create`, or discard). |
-| Tab A recovers a draft after tab B saved the record | Recovery compares the current saved record signature with the stored `base.recordSignature`; mismatch → conflict recovery prompt (§8.3, §10). |
-| Tab A changes the saved record, tab B's editor was opened from the old record | B's Save returns `RECORD_CONFLICT`; B keeps its draft in the editor and in storage; dialog offers **Review saved record** and **Overwrite with my draft**. |
-| Tab B is stale after Tab A changed the record, and B has not started editing | B shows no prompt. B's `savedDraft` and `base` are refreshed when B opens or reloads that date (or when B's recovery prompt runs). |
-
-### 9.2 Stale drafts and conflict presentation
-
-- **Draft-level conflict (`DRAFT_CONFLICT`):** this editor session is not the owner of the stored draft row. Autosave stops (no retry loop). A non-modal status line in Log says the unsaved draft for this date was changed in another window, with one action: **Reload this date's draft** (re-read the stored draft; if the user has local changes, a confirmation says they will be replaced). No silent overwrite in either direction.
-- **Record-level conflict (`RECORD_CONFLICT`):** a modal `Dialog` titled **This day was changed in another window** says the saved record for the date changed after editing started. Choices: **Review saved record** (loads the saved record into the editor view; the draft stays stored and is flagged), **Overwrite with my draft** (repeats the save with the current stored `updatedAt` as the new base; deliberate, one action), **Cancel** (keeps editing). Overwrite never happens as a side effect of another action.
-- **Timestamp rule:** `updatedAt` and `base.recordUpdatedAt` are stored for display and debugging only. No rule compares timestamps to decide a winner. Content signatures and revisions decide.
-
-### 9.3 Cross-tab notification (proposed, optional stage)
-
-A `BroadcastChannel('gekkabijin')` could tell other tabs that records or drafts changed, so stale editors refresh earlier. It adds no network activity. It is **not required** for the guarantees above, and is listed as a separate optional stage (Stage 5 in §16) so it can be deferred without weakening the concurrency contract. **Owner decision** on whether it is in scope for WO-06.
+- In-memory draft and dirty flag always stay after any failed Save.
+- Stored slot stays untouched because the transaction aborts before any write.
+- For `RECORD_CONFLICT`, `RECORD_NOT_FOUND` and `DUPLICATE_DATE`, autosave continues to own the slot and persists the latest edits.
+- For `DRAFT_CONFLICT`, the session cannot write; the editor shows the conflict state, keeps the text in memory, keeps the `beforeunload` warning active and stops retrying. The user can load the latest state or copy the text; nothing is silently lost or overwritten.
+- For storage failures (quota, closed connection), the editor stays dirty and the autosave error status remains until a later commit succeeds.
 
 ---
 
-## 10. Recovery state machine and user flows
+## 10. Draft deletion and lifecycle finalization
 
-### 10.1 Data loaded at startup (proposed)
+### 10.1 Conditional deletion contract
 
-`loadInitialState` (`src/app/initialLoad.ts`) is extended to call `repo.loadDrafts()` after `open()`. `AppState` holds `drafts: readonly DraftRow[]` and `invalidDrafts: readonly { date, reason }[]`. No draft is applied to any screen automatically.
+`discardDraft(fence)` is the only ordinary draft deletion operation. In one readwrite transaction over `[drafts, draftMeta]` it requires the common fence check (§8.2, requirement `clear`): epoch matches; slot exists, is active, has the exact expected revision and has the exact expected owner token. On success it writes `ClearedDraftRow` at `revision + 1` and returns the new revision. On any mismatch it returns `DRAFT_CONFLICT` with a reason and leaves the newer slot untouched. If the slot is already absent or cleared at the same expected revision and the fence has no owner token, it is a no-op success that writes nothing (used when discarding an editor that never committed a draft).
 
-### 10.2 Recovery states (proposed)
+No ordinary UI path calls a delete-by-date operation. The repository exposes no `deleteDraft(date)` without a fence.
+
+### 10.2 All deletion paths
+
+| Path | Who acquires ownership first | Operation | Failure behaviour |
+|---|---|---|---|
+| User explicitly discards a draft in the editor | The editing session already owns the slot (or holds a no-row fence if nothing was committed) | Finalize drain → `discardDraft(currentFence)`; if the slot was never committed (fence `expectedRevision: 0` or cleared r, `ownerToken: null`), a conditional clear transaction checks epoch and revision: slot still absent/cleared at that exact revision → success with nothing to clear; any active row or different revision → `DRAFT_CONFLICT` instead of claiming success | `DRAFT_CONFLICT`: draft stays; dialog says it changed in another window; local edits stay in memory. Storage error: draft stays; transition not performed |
+| User discards during the existing dirty-draft transition guard (**Discard draft and continue**, **Discard draft and update**) | Write owns the slot if any draft was committed | Same finalize-drain and `discardDraft`; the pending transition or `applyUpdate()` runs only after success | Same; on failure the transition or reload does not run |
+| User reverts the editor to clean (saved values) | Editing session owns the slot if a draft was committed | Finalize drain (pending autosave is cancelled; if an in-flight write commits, drain returns its revision) → `discardDraft(currentFence)` | On `DRAFT_CONFLICT`: the other window's newer draft is kept; the editor stays clean and shows the stale-draft notice. On storage error: slot stays; editor stays clean; recovery remains possible |
+| Startup recovery list **Discard draft for {date}** | Yes: `adoptDraft(date, epoch, observedRevision, sessionId)` first, then `discardDraft(newFence)` | Two checked transactions; adoption fences any live owner and proves the row is still the active row that was listed at that revision | Adoption conflict → re-read list/row and show the current state. Discard conflict (another session adopted between the two steps) → re-read and ask again; nothing newer is deleted |
+| Per-date recovery prompt **Discard draft** | Yes: `adoptDraft` then `discardDraft` | Same | Same; prompt stays on failure |
+| Conflict prompt **Keep saved record** (retain the saved record, drop the draft) | Yes: `adoptDraft` then `discardDraft` | Same | Same; the saved record is never changed by either step |
+| Update confirmation **Discard draft and update** | Writing session owns the slot | Finalize drain → `discardDraft`; only then `applyUpdate()` | Failure keeps the draft and does not reload |
+| **Delete record** | Deliberate record operation; no owner token required | `deleteRecord(date)` transaction over `[records, drafts, draftMeta]`: delete record if present; write `ClearedDraftRow` at `(slot?.revision ?? 0) + 1` for the date | Any transaction failure leaves record and slot unchanged. Other dates are untouched |
+| **Import replace** / **replace all** | Deliberate bulk operation | Transaction over affected stores + `drafts` + `draftMeta`: clear records (replace) and clear all draft slots; write incoming records; store a new random epoch | Transaction failure leaves records, drafts and epoch unchanged |
+| **Full application-data deletion** | Deliberate bulk operation | Clear transaction over `[records, preferences, drafts, draftMeta]`: clear all three data stores, write a new random epoch into `draftMeta`, report `draftsCleared`; then close and `deleteDatabase` | Clear failure reports nothing cleared; blocked state reports drafts cleared only after the clear commits; database deletion removes everything including meta |
+| Cleanup following successful Save | Performed inside the Save transaction | Tombstone written atomically with the record (§9.1 step 5); no separate cleanup call | Save failure means no tombstone, no record change |
+| Conditional discard of an invalid row | User observed the invalid row in the recovery UI | `discardInvalidDraft({ date, epoch, fingerprint })`: re-read slot; require it still fails validation and its raw fingerprint equals the observed fingerprint; write `ClearedDraftRow` at `(valid numeric revision in raw ?? 0) + 1` | If the row changed, became valid, or epoch changed → `DRAFT_CONFLICT` reason `invalid-changed`/`epoch`; nothing deleted |
+
+**Bulk deletion versus ordinary deletion:** ordinary deletion is conditional and ownership-checked; bulk deletion (record delete for one date, replace all, import replace, full deletion) is a deliberate user action that overrides individual owners. Each bulk operation still runs in one transaction and leaves persistent fencing: a per-date tombstone at revision + 1 for record deletion, and a new database epoch for replace/full deletion. A stale editor therefore cannot recreate a draft after any of them.
+
+### 10.3 Finalization protocol (all finalizing operations)
+
+The editor session controller (§14) applies one sequence to Save, Discard, clean-reversion cleanup, date/transition discard and update-confirm discard:
+
+```text
+guard: if session.status is 'finalizing' or 'ended': ignore duplicate trigger
+1. session.status = 'finalizing'; disable editor inputs; announce busy state
+2. cancel the pending debounce timer; no new autosave may be scheduled
+3. wait for the in-flight queue tail to settle (drain); capture its outcome
+     - committed autosave → update capability to the returned fence
+     - conflict → do not execute the conditional operation; show conflict UI
+     - storage error → continue to the requested finalize operation using the
+       last committed fence (the operation itself may still succeed or fail)
+4. execute exactly one conditional operation through the queue:
+     - Save → saveRecordAndClearDraft / overwriteRecordAndClearDraft
+     - Discard / clean / transition / update → discardDraft
+5. on success: apply the returned state (saved record or cleared revision),
+   set status = 'ended', increment session generation, then run the pending
+   transition/unmount/update action if any
+   on failure: keep in-memory content and dirty flag; status = 'editing';
+   show error or conflict; do not run the pending transition; no autosave timer
+   is restarted automatically for a conflict, but RECORD_NOT_FOUND /
+   DUPLICATE_DATE / RECORD_CONFLICT may resume autosave because the session
+   still owns the draft row
+```
+
+A timer that is already cancelled cannot fire. An IndexedDB transaction that already started is not cancelled: step 3 waits for its commit or abort, and step 4 uses the updated fence, and step 5's persistent tombstone fences any later duplicate attempt from that transaction.
+
+### 10.4 Invalid-row discard and deletion audit
+
+- Invalid rows never become active, never get an owner token, and are never loaded.
+- Their discard is conditional on the observed invalid fingerprint, so a concurrent replacement of the row is not deleted blindly.
+- `DeletionStatus` and the `DeleteOutcome` failure/deleted variants gain `draftsCleared: boolean`. `draftsCleared` is true only when the clear transaction wrote the fresh epoch and cleared `drafts` (all slots) and any draft content. The Settings deletion dialog wording becomes "all day records, preferences and any unsaved drafts" (**proposed**, owner wording review applies). Existing tests that construct `DeletionStatus` or `DeleteOutcome` literals must add the field (Stage 2).
+
+### 10.5 Records and drafts contract after clearing
+
+- A cleared slot contains no draft text, no notes, no symptoms, no base signature and no owner/session id. It keeps `date`, `state`, `revision`, `formatVersion`, `clearedAt`.
+- `loadDrafts` never lists cleared slots as drafts. `getDraft` reports them only as `{ state: 'cleared', revision }` so a new editing session can build its fence.
+- Reopening Log for a date whose slot is cleared shows the saved record (or blank). Editing again creates a new active row at `revision + 1` with a new token. This is a new draft, not a resurrection: it is created at the revision the session actually observed after the clear.
+
+---
+
+## 11. Multi-tab concurrency scenarios
+
+**Verified current state:** no cross-tab notification and no base check. Two tabs each keep their own React state. Each writes through the same IndexedDB database. A second tab's saves are not reflected in the first tab until reload. `putRecord(..., 'update')` overwrites whatever is stored.
+
+**Proposed mechanism:** the §8 protocol (epoch + revision + owner token + tombstones) with explicit conflict outcomes, inside existing readwrite transactions. No locks, no leader election, no timestamp resolution. IndexedDB serializes overlapping readwrite transactions on shared stores, so each read-check-write is atomic against other tabs.
+
+### 11.1 Scenario table (exact outcomes)
+
+| # | Scenario | Exact outcome |
+|---|---|---|
+| 1 | Two tabs edit different dates | Independent slots and records. Each tab fences only its own date. No interaction. |
+| 2 | Two tabs open the same date before either has persisted a draft | Both read slot absent at epoch E, revision 0. First write commits `Active(1, T_A)`. The second tab's first `putDraft` presents `{E, 0, null}`; persisted revision is 1 → `DRAFT_CONFLICT` (revision). No overwrite. Tab B stops autosaving, keeps its text in memory, shows the draft-conflict status with **Review latest draft**. |
+| 3 | Two tabs edit a date with an existing saved record | Same as 2 for the draft slot. Autosave never changes the record. If both restore/adopt, only one adoption wins; the other gets `DRAFT_CONFLICT`. |
+| 4 | One tab autosaves while another has older in-memory content | The stale tab's next write has an older revision (or obsolete token) → `DRAFT_CONFLICT`. It does not overwrite stored content. Its local text remains in memory until the user chooses **Load latest draft** (with confirmation that local changes are replaced) or keeps it in the window without autosave. |
+| 5 | One tab explicitly adopts a draft while its previous owner remains open | Adoption commits `Active(r+1, T_new)`. The previous owner's next write, discard or Save fails revision and ownership checks → `DRAFT_CONFLICT`. The newer draft is untouched. The previous owner shows the stale-draft notice. If two tabs adopt the same revision, one wins; the other gets `DRAFT_CONFLICT` (revision). |
+| 6 | One tab Saves while another has a pending debounce | A's Save validates its fence, writes the record and, in the same transaction, writes `Cleared(r+1)` for the date. B's timer later fires `putDraft` with its old fence (`expectedRevision` ≤ r): revision mismatch or state check fails → `DRAFT_CONFLICT`. No draft is recreated. B's text stays in memory; B re-reads the slot, sees the record/draft changed and shows the conflict state. |
+| 7 | One tab Discards while another has a pending debounce | A's `discardDraft` writes `Cleared(r+1)`. B's pending write has the old fence → `DRAFT_CONFLICT`. No resurrection. |
+| 8 | One tab deletes the record while another edits it | `deleteRecord` deletes the record and writes `Cleared((slot.revision ?? 0)+1)` in one transaction. B's next autosave fails `DRAFT_CONFLICT`. B keeps its text in memory and is told the record and draft changed. B's Save does not silently create a record: the user must explicitly re-read the state and choose to save the text as a new record through a fresh, checked draft creation and create path (§9.3). |
+| 9 | One tab changes the record while another edits it | B still owns its draft slot, so B's autosave can still commit. B's Save compares the stored record signature with its base signature → mismatch → `RECORD_CONFLICT`; record and draft slot are unchanged. Dialog offers **Review saved record**, **Overwrite with my draft**, **Cancel**. Overwrite re-reads the record and requires the shown signature plus B's full draft fence. |
+| 10 | A tab recovers a draft after another tab already saved or discarded it | The slot is now cleared. Startup list and per-date check ignore cleared slots, so no recovery prompt appears. If a list shown earlier is used, adoption re-reads the slot and fails (`state`/`revision`); the UI says the draft is no longer stored and shows the current saved record (or blank). Nothing is restored. |
+| 11 | Import merge changes the saved-record base while a draft exists | Merge writes selected records in its existing transaction; draft slots and epoch are untouched. The stored draft remains; at next open/recovery the base comparison shows the saved record changed; Save returns `RECORD_CONFLICT`. No silent overwrite. |
+| 12 | Import replace clears drafts while other tabs remain open | Replace transaction clears records and `drafts`, writes incoming records/preferences and stores a new random epoch. Every open editor still holds the old epoch: every autosave, Save, overwrite or discard fails `DRAFT_CONFLICT` (epoch). No draft is recreated. Editors show the conflict state and a **Reload this date** action that re-reads the new epoch and state. |
+| 13 | Full application-data deletion while another editor is open | The deletion clear transaction clears records, preferences and drafts and stores a new random epoch; the connection is closed and `deleteDatabase` runs. Another tab's existing connection is closed by `versionchange`; its writes fail `STORAGE_UNAVAILABLE`. If the database was deleted, reopening creates a fresh database whose migration 3 seeds a new epoch, so the old editor's fence still fails `DRAFT_CONFLICT` (epoch). If database deletion fails or is blocked after the clear, the database remains with empty data stores and a new epoch; old writers fail `DRAFT_CONFLICT` (epoch). In-memory text in another tab is never written back. |
+| 14 | A delayed IndexedDB completion arrives after a date transition or editor remount | The result callback checks the captured session generation and date against the current editor. Mismatch → the callback does not update editor state. If its transaction committed before the transition finalized, the finalize drain saw the commit and the new fence includes it, and the old slot revision was fenced by the transition's conditional operation; if it commits after finalization, its old fence is rejected by the persisted tombstone or epoch. No content leaks into the new date's editor and no draft is resurrected. |
+
+### 11.2 Stale drafts and conflict presentation
+
+- **Draft conflict (`DRAFT_CONFLICT`):** this editor is no longer the owner of the slot at the revision it holds, or the epoch changed. Autosave stops (no retry loop). A persistent non-modal status line in Log says the unsaved draft for this date changed in another window and that the latest edits are in this window only. Action: **Review latest draft** (opens a dialog; see §17.4). If the re-read shows a cleared slot or the record changed, the action becomes **Reload this date** with the record-changed text. No silent overwrite in either direction.
+- **Record conflict (`RECORD_CONFLICT`):** a modal `Dialog` titled **This day was changed in another window** says the saved record changed after editing started. It re-reads the current record before showing the choices; `observedRecordSignature` is that record's content signature. Choices: **Review saved record** (loads the current saved record into the editor view; the draft stays stored and dirty relative to the new record), **Overwrite with my draft** (calls `overwriteRecordAndClearDraft` with the observed signature and the editor's current fence; deliberate, checked), **Cancel** (keeps editing; autosave continues because the draft slot is still owned). Overwrite never happens as a side effect of another action.
+- **Timestamp rule:** `updatedAt`, `createdAt`, `clearedAt` and `base.recordUpdatedAt` are stored for display and debugging only. No rule compares timestamps to decide a winner. Epoch, revisions, ownership tokens and content signatures decide.
+
+### 11.3 Cross-tab notification (proposed, optional stage)
+
+A `BroadcastChannel('gekkabijin')` could tell other tabs that records or drafts changed, so stale editors refresh earlier. It adds no network activity. It is **not required** for the guarantees above, and is listed as a separate optional stage (Stage 5 in §19) so it can be deferred without weakening the concurrency contract. **Owner decision** on whether it is in scope for WO-06.
+
+---
+
+## 12. Recovery and adoption protocol
+
+### 12.1 Data loaded at startup (proposed)
+
+`loadInitialState` (`src/app/initialLoad.ts`) is extended to call `repo.loadDrafts()` after `open()`. `AppState` holds `draftEpoch`, `drafts: readonly ActiveDraftRow[]` (valid active drafts only), and `invalidDrafts: readonly InvalidDraftInfo[]`. No draft is applied to any screen automatically.
+
+### 12.2 Recovery states (proposed)
 
 ```text
                     app starts
                         |
-                loadDrafts() returns
-             no drafts ----+---- drafts exist
-                  |                 |
-             normal app      RECOVERY_OFFERED (startup dialog, lists dates)
-                                    |          |             |
-                              Review(date)   Discard(date)  Not now
-                                    |          |             |
-                                    v          v             v
-                         open Log(date)   deleteDraft   close dialog
-                                    |      then report    (drafts stay;
-                                    |                     no prompt until
-                                    |                     Log is opened
-                                    |                     for that date)
-                                    v
-                     PER_DATE_CHECK (when Log opens a date with a draft)
-                        |                 |                   |
-                 no saved record    saved record        saved record changed
-                        |           matches draft base   since draft base
-                        v                 |                   |
-                 RECOVERY_PROMPT    RECOVERY_PROMPT     CONFLICT_PROMPT
-                        \                 |                 /
-                         Restore / Discard / Not now  (and conflict choices)
-                                    |
-                              Restore
-                                    v
-                    EDITING_RECOVERED (draft loaded in editor, dirty=true,
-                    visible "Recovered unsaved draft" state, no record written)
-                        |              |                 |
+                loadDrafts() returns { epoch, drafts, invalid }
+        no drafts and no invalid ----+---- drafts or invalid exist
+                  |                         |
+             normal app          RECOVERY_OFFERED (startup dialog, lists dates)
+                                            |          |             |
+                                      Review(date)   Discard(date)  Not now
+                                            |          |             |
+                                            v          v             v
+                                open Log(date)   adopt→discard  close dialog
+                                            |      then report   (slots stay;
+                                            |                    no prompt until
+                                            |                    Log opens for
+                                            |                    that date)
+                                            v
+                         PER_DATE_CHECK (fresh getDraft(date) when Log opens)
+                         |              |               |             |
+                 slot none/cleared   active draft,   active draft,   slot invalid
+                         |           base matches   base changed    |
+                         v                 |               |        v
+                  no prompt (new      RECOVERY_      CONFLICT_   INVALID_DRAFT
+                  editing session     PROMPT         PROMPT      (discard only)
+                  starts at that           \             /
+                  revision)          Restore / Discard / Not now
+                                            |
+                                      Restore = adoptDraft (tx)
+                                            |
+                                            v
+                    EDITING_RECOVERED (draft loaded in editor as unsaved,
+                    dirty relative to current saved record, no record written)
+                         |              |                 |
                     explicit Save   Discard          leave (guard applies)
-                        v              v
-                 SAVE (atomic)     deleteDraft then transition
+                         v              v
+                  SAVE (atomic)     finalize discard then transition
 ```
 
-### 10.3 Startup dialog (proposed)
+### 12.3 Startup dialog (proposed)
 
-- Shown after the app is `ready`, only when `drafts.length > 0` (and not while another modal is open; if a dialog is already open, it waits).
+- Shown after the app is `ready`, only when `drafts.length > 0` or `invalid.length > 0` and no other modal is open (if a dialog is already open, it waits).
 - Title: **Unsaved drafts found**. Description: "Gekkabijin found unsaved Log drafts on this device. They are not saved records. Nothing has been changed."
-- A list, newest `updatedAt` first. Each row: the full local date, a short content hint that contains no sensitive values (for example state only "has notes", or simply omit the hint — **recommended: date only**), and two buttons with date-specific accessible names: **Review draft for {full date}**, **Discard draft for {full date}**.
-- Footer: **Not now** (closes; drafts stay). Escape and backdrop act as **Not now**.
-- **Review** opens the Log section for that date (`openLog(date, 'today')` equivalent), where the per-date flow decides between recovery and conflict prompt. Inline discard asks no second confirmation if the row already says **Discard draft for {date}**? — **recommended: second confirmation inside the same dialog** is unnecessary when the action names the exact draft and is not the default action; the destructive button is styled `danger` and focus initially rests on the dialog panel, not on the discard button.
-- Invalid drafts are listed separately with the date and reason and only a **Discard** action. They are never loaded.
+- Active drafts list, newest `updatedAt` first, date only (recommended: no content hint; no sensitive values). Each row has buttons with date-specific accessible names: **Review draft for {full date}**, **Discard draft for {full date}**.
+- Invalid rows are listed separately with the date and plain-word reason and only **Discard unreadable draft for {full date}** (calls `discardInvalidDraft` with the observed fingerprint and current epoch). They are never loaded.
+- Footer: **Not now** (closes; slots stay). Escape and backdrop act as **Not now**.
+- **Review** opens the Log section for that date, where the per-date flow decides between recovery and conflict prompt using a fresh read.
+- **Discard** adopts then conditionally discards (§10.2). On any conflict the dialog re-reads and shows the current state; it never claims success.
 
-### 10.4 Per-date flow when Log opens a date with a stored draft (proposed)
+### 12.4 Per-date flow when Log opens a date (proposed)
 
-1. The editor starts from the saved record or `blankDraft` (never from the draft). Any inline editing is blocked until the user resolves the prompt.
-2. `RECOVERY_PROMPT` (base matches current record, or no record before and none now): title **Recover unsaved draft?** — "You have an unsaved draft for {date}. It is not a saved record and is not used in your cycle information." Choices: **Restore draft**, **Discard draft**, **Not now**.
-3. `CONFLICT_PROMPT` (record changed or appeared): title **Saved record changed** — "The saved record for {date} changed after this draft was started. Choose which one to work with." Choices: **Restore draft (unsaved)** (loads the draft; the saved record is not changed; Save later asks again through normal validation and the base check), **Keep saved record** (deletes the draft), **Not now**.
-4. `Record deleted since draft start`: title **Recover unsaved draft?** — "The saved record for {date} was deleted. An unsaved draft for this date is still on this device." Choices: **Restore draft**, **Discard draft**, **Not now**.
-5. **Not now / Escape / backdrop:** closes the prompt, leaves the editor read-only for draft editing on this date? — **recommended:** the editor is shown with the saved record or blank draft and remains editable; editing creates a new draft that may trigger `DRAFT_CONFLICT` against the stored one, so the prompt is the simple path. To avoid two live drafts for one date, **recommended:** **Not now** shows the saved record read-only with a persistent status line **An unsaved draft is waiting for this date** and a **Review draft** button. This keeps one stored draft per date and makes deferral explicit.
-6. **Restore draft:** sets `draft` to the stored row's draft, `savedDraft` to the current saved record (or `blankDraft`), records the draft's `revision` and `clientId` (new `clientId` for this editor session, adopting the stored revision), marks the editor **Recovered unsaved draft — not saved**, and keeps the draft row in storage until the next autosave, a save, or a discard. No record is created or changed. Derived cycle views do not change.
-7. **Discard draft:** awaits `deleteDraft(date)`; on failure shows an error and keeps the prompt (no false claim); on success shows the saved record or blank draft and clears the prompt.
+1. Fresh read through `getDraft(date)`. The editor starts from the saved record or `blankDraft` (never from the draft). Editing is blocked until the user resolves a prompt.
+2. **No prompt:** slot is absent or cleared. The editor is editable with the existing fence contract: `expectedRevision` = 0 for absent or the cleared revision, `ownerToken: null`. The first `putDraft` creates the active row (or the first Save writes the record and tombstone).
+3. **RECOVERY_PROMPT** (active draft, base matches current record): title **Recover unsaved draft?** — "You have an unsaved draft for {date}. It is not a saved record and is not used in your cycle information." Choices: **Restore draft**, **Discard draft**, **Not now**.
+4. **CONFLICT_PROMPT** (active draft, saved record changed/appeared/disappeared since `row.base`): title **Saved record changed** — "The saved record for {date} changed after this draft was started. Choose which one to work with." Choices: **Restore draft (unsaved)** (adopts and loads the draft; the saved record is not changed), **Keep saved record** (adopts and conditionally discards the draft), **Not now**.
+5. **INVALID_DRAFT**: status says the stored draft for this date is unreadable, with the reason and only a **Discard unreadable draft** action. It is never loaded.
+6. **Not now / Escape / backdrop:** no ownership is acquired; the row is untouched. The editor shows the saved record or blank draft in a read-only state for that date with a persistent status line **An unsaved draft is waiting for this date** and a **Review draft** button. This keeps one stored draft per date and makes deferral explicit.
+7. **Restore draft:** calls `adoptDraft({ date, epoch, expectedRevision: row.revision, sessionId })`.
+   - Success: the session fence becomes the returned `{expectedRevision: r+1, ownerToken: T_new}`; the previous owner (if any) is fenced; the editor loads `row.draft` as unsaved; `savedDraft` is the current saved record (or `blankDraft`); status says **Recovered unsaved draft — not saved**; no record is created or changed; derived cycle views do not change.
+   - Conflict (revision or epoch changed): re-read `getDraft(date)`. If the slot is now cleared/absent, show **This draft is no longer stored** with the current saved record; if active at a new revision, show the prompt again with the updated draft stated; never adopt silently.
+8. **Discard draft:** adopts then conditionally discards (§10.2). On success shows the saved record or blank draft. On failure keeps the prompt and shows the error; no false success.
 
-### 10.5 After browser restart or unexpected crash (proposed)
+### 12.5 Recovery edge cases
 
-The same startup flow runs. A draft written before the crash is present if its transaction committed. The debounce window means the last few hundred milliseconds of typing before a hard crash may not be in storage; this is stated in the documentation and cannot be eliminated.
-
-### 10.6 Invalid, corrupt or incompatible draft rows (proposed)
-
-- Row fails `normalizeDraftRow` or has an unknown `formatVersion`: reported in `invalidDrafts` with date and reason; listed in the startup dialog and in a Log status when that date is opened; only **Discard** is offered. Never loaded, never repaired, never silently deleted.
-- If a stored draft disappears between `loadDrafts()` and opening Log (another tab saved it): open Log treats the date as having no draft. If its row changed, the per-date check re-reads the current row by date through `getDraft(date)` (add this small repository read) before showing the prompt, so the prompt always reflects the latest row.
-
-### 10.7 Storage quota or IndexedDB failure (proposed)
-
-- **Startup `loadDrafts` failure:** the app still shows records (existing error handling for records/preferences is unchanged); draft recovery is unavailable and a status line says drafts could not be read from this device. If the whole database cannot open, the existing storage-error screen applies.
-- **Autosave failure (`STORAGE_QUOTA` or `STORAGE_WRITE_FAILED`):** editing continues in memory; dirty state stays true; `beforeunload` stays active; a visible `role="status"` line in Log says **This draft is not yet stored on this device.** with the typed message. The next successful autosave clears it. A failed write never clears the stored row from a previous successful autosave.
-- **Save failure:** the existing behaviour is kept: error shown, draft stays in memory, stored draft stays.
-- **Discard/delete failure:** error shown; the draft stays; the pending transition is not completed (consistent with failed save/delete in WO-05A).
+| Edge | Behaviour |
+|---|---|
+| Draft opened from a different tab | Each tab adopts separately. Only the latest adoption holds the token; the prior tab's next write/discard fails `DRAFT_CONFLICT`. |
+| Another session changes the draft between list display and adoption | `adoptDraft` expected revision mismatches → `DRAFT_CONFLICT`; UI re-reads and presents the current row. |
+| The draft changes between adoption and first edit | Another adoption cleared/bumped the revision; this session's token is obsolete; first autosave/Save/discard fails `DRAFT_CONFLICT`; no silent overwrite. |
+| The draft becomes invalid or disappears during recovery | Every step re-reads inside its transaction; disappear = cleared/absent → prompt closes with the current record; invalid → only `discardInvalidDraft` is offered. |
+| User chooses **Not now** | No ownership; slot untouched; date read-only with **Review draft** until resolved. |
+| User discards from the startup list | Adoption plus conditional discard as §10.2; conflict re-reads; newer drafts are never deleted. |
+| Recovery from a saved record bound to an older base | Restored draft is dirty relative to the current saved record; Save uses the current record's signature as `baseSignature`; if the record changes again before Save → `RECORD_CONFLICT`. |
+| Recovery never saves | Only `adoptDraft`/`discardDraft` run during recovery; neither writes `records`. |
 
 ---
 
-## 11. Save, discard, delete and full-deletion semantics
+## 13. Save, discard, delete and bulk-operation semantics
 
-| Action | Record effect | Draft effect | Atomicity / failure rule |
+| Action | Record effect | Draft effect | Atomicity and failure rule |
 |---|---|---|---|
-| Explicit **Save record** succeeds | Written or updated through `saveRecordAndClearDraft`; `updatedAt` stamped by repository | Draft row for the date deleted in the **same transaction** | One transaction over `records` + `drafts`: either both happen or neither. No separate cleanup step, no crash window that leaves a stale draft after a save |
-| Save fails (empty content, validation) | None | Unchanged (memory and stored row kept) | Existing `handleSave` validation return; nothing written |
-| Save fails (storage error, quota, `RECORD_CONFLICT`, `DUPLICATE_DATE`, `RECORD_NOT_FOUND`) | None | In-memory draft kept; stored draft kept; dirty state kept | The transaction aborts, so the draft row is untouched. **A failed save never destroys the only recoverable copy** |
-| Explicit **Discard draft and continue** (dialog) | None; the originally requested transition runs after cleanup | `deleteDraft(date)` awaited | If deletion fails: error shown, editor stays, draft stays, transition not performed |
-| Explicit **Discard draft** (recovery prompt or startup list) | None | `deleteDraft(date)` | Same failure rule; prompt stays open on failure |
-| Draft returns to clean values (user reverts edits) | None | Own draft row deleted (if this session owns the current revision) | If deletion fails, the row stays; on next Log open it is compared with the saved record, matches the base, and the recovery prompt can offer it (never auto-applied) |
-| Date change (previous/next day, calendar openLog) with dirty draft | Guard opens existing confirmation | **Keep editing** keeps draft; **Discard** deletes this date's draft then changes date | Persisted draft for other dates is not touched |
-| In-app navigation with dirty draft | Guard confirmation | Same | A draft returned to storage is still present if the user closes via **Keep editing** |
-| Browser Back/Forward with dirty draft | Existing `onPop` + confirmation | Same | Unchanged from WO-05A/WO-05A.1 |
-| Update banner **Update now**, clean draft | Reload to new version | Stored drafts survive the upgrade and are offered at next startup | Version 3 schema is unchanged by the reload |
-| Update banner **Update now**, dirty draft | Existing confirmation | **Keep editing** keeps; **Discard draft and update** deletes the draft row, awaits it, then calls `applyUpdate()` | If deletion fails, updater is not triggered; error shown |
-| **Delete record** succeeds | Record deleted | Any draft for the date deleted **in the same transaction** (`deleteRecord` extended) | Prevents a stale draft from restoring deleted information |
-| **Delete record** fails | None | Memory and stored draft kept | Existing failure behaviour |
-| **Full deletion** succeeds / blocked / failed | Existing lifecycle | `drafts` store cleared in the same clear transaction; `draftsCleared` reported | If the clear transaction fails, nothing is cleared and failure is reported; database deletion removes the database including drafts. Blocked state waits as today |
-| **Import replace** succeeds | Records replaced | All drafts cleared in the same transaction | A draft based on an old journal cannot resurface against a replaced one |
-| **Import replace** fails | Nothing changed | Drafts unchanged | Transaction abort |
-| **Import merge** (additions, explicit overrides) | Selected records written | Drafts kept; a draft whose base record changed is flagged by the base comparison at recovery/save | Never silently overwritten |
-| **Export** | Existing format v1 unchanged | **Drafts excluded** | Export stays records + preferences only; export is not changed |
+| Explicit **Save record** succeeds | Written or updated through `saveRecordAndClearDraft`; `updatedAt` stamped by repository | Slot for the date becomes `Cleared(r+1)` in the **same transaction**; record written | One transaction over `records`, `drafts`, `draftMeta`: both or neither. No crash window with a live draft after save |
+| Save fails (empty content, validation) | None | Unchanged (memory and slot kept) | Existing `handleSave` validation return; nothing written |
+| Save fails (storage, quota, `RECORD_CONFLICT`, `DRAFT_CONFLICT`, `DUPLICATE_DATE`, `RECORD_NOT_FOUND`) | None | In-memory draft kept; stored slot kept; dirty state kept | Transaction aborts before any write. A failed save never destroys the only recoverable copy. `DRAFT_CONFLICT` stops autosave and shows the conflict state |
+| Explicit **Discard draft and continue** (dialog) | None; the originally requested transition runs after cleanup | Finalize drain, then `discardDraft(fence)` awaited | If deletion fails or conflicts: error shown, editor stays, slot stays, transition not performed |
+| Explicit **Discard draft** (recovery prompt or startup list) | None | `adoptDraft` then `discardDraft` | Same failure rule; prompt stays open on failure; newer rows untouched |
+| Draft returns to clean values (user reverts edits) | None | Finalize drain, then `discardDraft` if this session owns the slot; if slot is still absent at the held revision, nothing to clear | On conflict the other window's newer draft is kept and the editor shows the stale-draft notice; on storage error the slot stays |
+| Date change (previous/next day, calendar `openLog`) with dirty draft | Guard opens existing confirmation | **Keep editing** keeps slot; **Discard** finalizes discard then changes date | Persisted slots for other dates are not touched. A clean date change with an in-flight write waits for the session finalize/cleanup |
+| In-app navigation with dirty draft | Guard confirmation | Same | A draft returned to storage is still present if the user chooses **Keep editing** |
+| Browser Back/Forward with dirty draft | Existing `onPop` + confirmation | Same | Unchanged guard semantics from WO-05A/WO-05A.1 |
+| Update banner **Update now**, clean draft | Reload to new version | Stored slots and epoch survive the upgrade and are offered at next startup | Version 3 schema unchanged by reload |
+| Update banner **Update now**, dirty draft | Existing confirmation | **Keep editing** keeps; **Discard draft and update** runs finalize discard, then calls `applyUpdate()` | If deletion fails or conflicts, the updater is not triggered; error shown |
+| **Delete record** succeeds | Record deleted | Slot for the date becomes `Cleared((r or 0)+1)` in the **same transaction**; other dates untouched | Prevents a stale draft from restoring deleted information |
+| **Delete record** fails | None | Memory and stored slot kept | Existing failure behaviour |
+| **Full deletion** succeeds / blocked / failed | Existing lifecycle | `drafts` cleared and new epoch written in the clear transaction; `draftsCleared` reported | If the clear transaction fails, nothing is cleared and failure is reported; database deletion removes everything. A blocked state waits as today; `draftsCleared` becomes true only after the clear commits |
+| **Import replace** succeeds | Records replaced | All slots cleared and new epoch written in the same transaction | A draft based on an old journal cannot resurface against a replaced one; old editors fail epoch check |
+| **Import replace** fails | Nothing changed | Slots and epoch unchanged | Transaction abort |
+| **Import merge** (additions, explicit overrides) | Selected records written | Slots and epoch kept; a draft whose base record changed is flagged by the base comparison at recovery and Save | Never silently overwritten |
+| **Replace all** | Full record replacement | All slots cleared and new epoch in the same transaction | Same as import replace |
+| **Export** | Existing format v1 unchanged | **Drafts excluded**; cleared slots and meta are internal storage only | Export stays records + preferences only |
 | **Import** | Existing format v1 unchanged | Drafts are **not** read from import files | A backup file cannot inject drafts |
-| Application upgrade / migration | Existing data preserved | Drafts preserved across v2 → v3 and future upgrades | Unknown future draft `formatVersion` is reported, not deleted |
+| Application upgrade / migration | Existing data preserved | Active draft slots and epoch preserved across v2 → v3 and future upgrades | Unknown future draft `formatVersion` is reported, not deleted |
 
-**Failure window removed:** because Save and draft deletion share one transaction, there is no state where the record is saved but the old draft remains recoverable. If the transaction aborts (quota, conflict, crash), neither the record nor the draft changes.
+**Failure window removed:** because Save and the tombstone share one transaction, there is no state where the record is saved and the old draft remains recoverable. If the transaction aborts (quota, conflict, crash), neither the record nor the slot changes. A stale writer cannot recreate the cleared slot because its fence no longer matches.
 
 ---
 
-## 12. Browser lifecycle guarantees and limitations
+## 14. Editor persistence lifecycle
 
-Which scenarios the proposed design protects, and which remain outside any application guarantee:
+### 14.1 Session controller (proposed)
+
+A new framework-agnostic module `src/app/logDraftSession.ts` owns persistence for one open Log editor session. `LogScreen` calls it; it holds no React state. Suggested shape:
+
+```ts
+export interface LogDraftSession {
+  readonly sessionId: string;        // random UUID per editor session
+  readonly date: string;
+  generation: number;                // in-memory; incremented on end/date change/remount
+  epoch: string;
+  fence: DraftFence;                 // current persisted expectation (revision + token or null)
+  status: 'ready' | 'editing' | 'finalizing' | 'ended';
+  timer: ReturnType<typeof setTimeout> | null;
+  queue: Promise<void>;              // single serialized tail
+  lastError: StorageError | null;
+  conflict: DraftConflictDetail | null;
+}
+```
+
+`status: 'ready'` is the open editor with no committed draft yet (fence holds the observed absent/cleared revision and `ownerToken: null`), or after recovery adoption (`ownerToken` set). One controller exists per mounted Log editor; a date change or remount creates a new controller after the old one is finalized or fenced.
+
+### 14.2 Autosave scheduling (proposed)
+
+- `patch()` (existing function, line 109) updates React state and calls `session.schedule()`. `schedule()` does nothing when `status` is `finalizing` or `ended`, or when the draft is clean with no committed draft.
+- Dirty draft: start (or restart) one trailing **500 ms** timer (engineering default, configurable for tests) that enqueues `flushAutosave()` on the session queue. No second timer exists. Timer callbacks capture the session generation.
+- `flushAutosave()`: runs on the queue. If generation is not current or `status` is `ended`, return. If the draft is clean: if this session holds an active slot, call `discardDraft(fence)`; else return. Otherwise call `putDraft({ fence, draft, base, sessionId })`.
+  - Committed → `fence = returned fence`; clear `lastError` and `conflict`; status `editing`. Success is silent (no screen-reader announcement).
+  - `DRAFT_CONFLICT` → set `conflict`; status `editing` but autosave is suspended (no timer, no retry); keep dirty and `beforeunload`. UI shows conflict state (§17.4).
+  - Storage error (`STORAGE_QUOTA`, `STORAGE_WRITE_FAILED`, `STORAGE_UNAVAILABLE`) → set `lastError`; keep dirty; no automatic tight retry; the next edit or an explicit retry enqueues another attempt. Previous committed slot is untouched.
+- `visibilitychange` to `hidden`: if dirty and not finalizing and no timer pending in-flight? Enqueue a flush immediately and clear the timer (best-effort; the platform may not wait). This is a safety improvement only; the guarantee comes from writes during editing.
+- `beforeunload`: registered only while dirty and not clean; standard `preventDefault()` + empty `returnValue`, no custom text, no data. It is a last-resort warning, not a durability mechanism.
+
+### 14.3 Finalize operations (proposed)
+
+One internal `finalize(kind: 'save' | 'discard', options)` implements §10.3. Concrete entry points:
+
+- **Save record:** `finalize('save')`; on success the editor adopts the returned `draftRevision` (new fence with `ownerToken: null`) for any further edits, applies existing post-save UI (`savedDraft`, boundary question, status `Saved on this device.`), increments generation. New edits after success start a fresh active draft segment at `revision + 1`.
+- **Discard** (explicit discard, transition guard confirmed, update confirm, clean-reversion cleanup): `finalize('discard')`; on success applies the pending transition/reload or resets the editor.
+- **Overwrite with my draft:** same as save but calls `overwriteRecordAndClearDraft` with the observed signature; entered only from the conflict dialog.
+
+While `finalizing`: editor inputs and action buttons are disabled; the status region says **Saving…** or **Discarding…** and the editor region carries `aria-busy="true"`. `patch()` ignores changes or the disabled inputs prevent them, so no new edit can be lost during the drain.
+
+On finalize failure: status returns to `editing`; inputs re-enabled; error/conflict shown; the pending transition does not run; the dirty draft stays in memory and in storage (if it was stored). A cancelled transition (user chose **Keep editing** before finalize started) never enters finalize; scheduling and timers continue normally.
+
+### 14.4 Editor generation and stale completions
+
+- `generation` changes on date change, editor remount, or after finalization. Every asynchronous callback captures `(sessionId, generation, date)` at enqueue time and compares before touching React state; a mismatch is ignored. This prevents an old date's completion from updating a newly mounted editor.
+- Persistent fencing is the second, decisive barrier: even if a stale callback still calls the repository, its fence is old and the transaction rejects it. A React flag or a promise queue in one tab is never the only protection.
+- Date change with a clean editor while an autosave is in flight: the controller waits for the queue tail (or fences it by finalizing its own draft if one exists) before resetting the editor; the old date's slot is never written with the new date's fence (fences carry `date` and transactions verify `fence.date`).
+- Browser closes during a pending finalize: no application code can wait for completion. If the transaction committed, it is complete (record saved or draft cleared); if not, it aborted and the previous state remains; uncommitted debounce edits are lost. §15 states this limit.
+
+### 14.5 React integration (proposed)
+
+- `LogScreen` creates the session on mount/date and disposes it on unmount; `setDraftDirty` stays the shell's dirty signal. The session is stored in a ref, not state; only its observable status (autosave error, conflict, busy, recovered marker) is mirrored to component state through generation-checked setters.
+- `AppState` gains `draftEpoch`, `drafts`, `invalidDrafts`, `loadDrafts` wiring, `saveRecordAndClearDraft`/`overwriteRecordAndClearDraft` wrappers, and a hook to notify the active Log session after record delete, import and full deletion so it cancels timers and re-reads. Conflict detection still depends on the repository checks, not on this hook firing.
+
+---
+
+## 15. Browser lifecycle guarantees and limitations
+
+Which scenarios the design protects, and which remain outside any application guarantee. **The last committed draft guarantee:** the most recent draft transaction that committed to IndexedDB is recoverable. A transaction in flight is not guaranteed to commit. Edits inside the debounce window or not yet included in a started transaction are not guaranteed to survive a crash, process kill or power loss. No stronger claim is made.
 
 | Scenario | Protected? | Mechanism and honest limit |
 |---|---|---|
-| Refresh (F5, reload button) | **Yes, mostly** | A committed autosave survives. Edits in the last debounce window (about 500 ms) before the reload may be lost. The `beforeunload` prompt warns if the draft is dirty. `pagehide`/`visibilitychange` flush is best effort |
-| Tab closure | **Yes, mostly** | Same as refresh. The `beforeunload` prompt appears where the browser allows it |
-| Browser crash | **Yes, mostly** | IndexedDB transactions committed before the crash persist under normal browser conditions. Unflushed debounce edits are lost. No application code runs during a crash |
+| Refresh (F5, reload button) | **Yes, mostly** | A committed autosave survives. Edits in the last debounce window (about 500 ms) before the reload may be lost. The `beforeunload` prompt warns if the draft is dirty. `pagehide`/`visibilitychange` flush is best effort; it neither cancels nor forces an in-flight transaction |
+| Tab closure | **Yes, mostly** | Same as refresh. The `beforeunload` prompt appears where the browser allows it. A finalize drain in progress may or may not commit |
+| Browser crash | **Yes, mostly** | IndexedDB transactions committed before the crash persist under normal browser conditions. Unflushed debounce edits and in-flight uncommitted transactions are lost. No application code runs during a crash |
 | Process termination (task manager, OS kill) | **Yes, mostly** | Same as crash. No unload event runs |
 | Operating-system shutdown | **Partly** | The last committed transaction survives if the browser finished it and the OS flushed storage. Uncommitted writes and the debounce window can be lost |
 | Power loss | **Partly** | Same as OS shutdown. IndexedDB durability depends on the browser and the filesystem |
-| Device storage pressure / browser eviction | **Not guaranteed** | Browsers may evict site data under pressure unless storage is persistent. No `navigator.storage.persist()` request is proposed by default (see §21). Clearing site data deletes records, preferences and drafts together |
+| Device storage pressure / browser eviction | **Not guaranteed** | Browsers may evict site data under pressure unless storage is persistent. No `navigator.storage.persist()` request is proposed by default (see §24). Clearing site data deletes records, preferences, drafts and metadata together |
 | Private / restricted browsing window | **Not guaranteed** | Site data is typically deleted when the private session ends; no application change alters this |
 | Browser profile deletion / storage corruption | **No** | Outside application control; documented in the privacy text as for records |
 
-**`beforeunload` accuracy:** the design registers `beforeunload` only while `draftDirty` is true, using the standard `event.preventDefault()` + `event.returnValue = ''` pattern with **no custom text and no data**. This is a last-resort prompt, not a save path. Browser behaviour differs: it requires prior user interaction in some engines, mobile browsers often ignore or suppress it, and it never runs on a crash or process kill. The application does not depend on it for durability. Asynchronous writes during `pagehide`/`unload` are **not** used as the primary durability mechanism; the design persists during editing.
+**`beforeunload` accuracy:** the design registers `beforeunload` only while `draftDirty` is true, using the standard `event.preventDefault()` + `event.returnValue = ''` pattern with **no custom text and no data**. This is a last-resort prompt, not a save path. Browser behaviour differs: it requires prior user interaction in some engines, mobile browsers often ignore or suppress it, and it never runs on a crash or process kill. The application does not depend on it for durability. Asynchronous writes during `pagehide` or `unload` are **not** used as the primary durability mechanism; the design persists during editing.
 
 **No claim is made** that any browser guarantees survival under all conditions. This table is the boundary that WO-06 documentation must restate.
 
 ---
 
-## 13. Privacy and security assessment
+## 16. Privacy and security assessment
 
-- **Local-only:** drafts live only in the `gekkabijin` IndexedDB database on the device. No network call, no telemetry, no remote copy. The CSP (`connect-src 'self'`) is unchanged.
+- **Local-only:** drafts, tombstones and the epoch live only in the `gekkabijin` IndexedDB database on the device. No network call, no telemetry, no remote copy. The CSP (`connect-src 'self'`) is unchanged.
 - **Encryption at rest:** none for drafts, matching records. The architecture has no key management, no password and no account. Introducing encryption for drafts alone would need a key source, would not protect against someone using the unlocked device/profile, and would create a false sense of security. **Recommendation:** do not encrypt; state clearly in `PrivacyPanel.tsx`, README and `docs/STORAGE-AND-OFFLINE.md` that unsaved drafts are stored locally in the same unencrypted browser storage as records. **Owner decision:** confirm no encryption.
-- **Exposure via developer tools or local apps:** the same as records — anyone with access to this device and browser profile, or its files and backups, may read drafts. Drafts contain the same kinds of content as records (notes, symptoms, boundaries).
+- **What cleared slots retain:** after Save, discard or clean reversion, a cleared slot retains only `date`, `state: 'cleared'`, `revision`, `formatVersion` and `clearedAt`. It holds no notes, symptoms, boundaries, base signature, owner token or session id. The date alone shows that the date had draft activity. **Owner decision:** confirm that this date-only tombstone is acceptable until full deletion (recommended, because it is the persistent fence that prevents draft resurrection).
+- **Exposure via developer tools or local apps:** the same as records — anyone with access to this device and browser profile, or its files and backups, may read active drafts. Drafts contain the same kinds of content as records (notes, symptoms, boundaries).
 - **URLs, logs, Cache Storage:** no draft content in URLs (D-07, P-05), no draft logging, no draft in Cache Storage (the audit asserts cache entries contain no personal data; drafts live only in IndexedDB).
-- **Retention:** drafts stay until save, discard, full deletion or the user's own browser-data clearing. **No automatic expiry is proposed.** A silent timer deletion would itself be unsaved-data loss. **Owner decision:** confirm no automatic expiry.
-- **Full deletion:** drafts cleared in the same transaction; honest report via `draftsCleared`; the existing deletion dialog text must name unsaved drafts. Browser/device backups and earlier exports cannot be removed by the app (existing limitation text).
-- **Export:** drafts are **not** included. An export file is a backup of saved records and preferences; including incomplete, unvalidated draft content would blur the record boundary and could export data the user never saved. **Owner decision:** confirm exclusion.
+- **Retention:** active drafts stay until save, discard, full deletion or the user's own browser-data clearing. **No automatic expiry is proposed.** A silent timer deletion would itself be unsaved-data loss. **Owner decision:** confirm no automatic expiry.
+- **Full deletion:** `drafts` cleared and a fresh random epoch written in the same transaction; honest report via `draftsCleared`; the existing deletion dialog text must name unsaved drafts. After database deletion the database is removed. Browser/device backups and earlier exports cannot be removed by the app (existing limitation text).
+- **Export:** drafts, tombstones and meta are **not** included. An export file is a backup of saved records and preferences; including incomplete, unvalidated draft content would blur the record boundary. **Owner decision:** confirm exclusion.
 - **Import:** drafts are **not** included in imports, and an import never creates a draft. A merge import can make a stored draft stale; the base comparison handles that without overwriting.
-- **Application upgrade:** drafts survive upgrades in the same database. Unknown future draft formats are reported and discardable, not silently deleted.
-- **Quarantine behaviour:** invalid draft rows are reported and excluded like invalid records, but they are not mixed into the record quarantine list. The repository exposes them through `loadDrafts()`; Settings may optionally show a count (see §14 and §21).
-- **No new third-party service or dependency:** no password, no account, no backend, no key management.
+- **Application upgrade:** drafts and epoch survive upgrades in the same database. Unknown future draft formats are reported and discardable, not silently deleted.
+- **Quarantine behaviour:** invalid draft rows are reported and excluded like invalid records, but they are not mixed into the record quarantine list. The repository exposes them through `loadDrafts()`; Settings may optionally show a count (see §24).
+- **No new third-party service or dependency:** no password, no account, no backend, no key management. Epoch and tokens are random values, not secrets; they are not an authentication or security boundary.
 
 ---
 
-## 14. Accessibility and UX requirements
+## 17. Accessibility and recovery UX
 
 All prompts reuse `src/components/ui/Dialog.tsx` (portal, `role="dialog"`, `aria-modal="true"`, labelled title and description, focus on the panel, background inert, focus trap, Escape and backdrop close, focus restore). No new dialog primitive is proposed.
 
-### 14.1 Recovery prompt semantics
+### 17.1 Recovery prompt semantics
 
 - Title and description state plainly that the draft is **not a saved record** and that nothing has been changed yet.
-- Each draft row's buttons include the date in the accessible name so repeated actions are distinguishable (for example **Restore draft for Saturday, 14 December 2026**? — dates use the existing `formatLongDate` output, no new format). Visible label may be shorter; `aria-label` carries the date.
+- Each draft row's buttons include the date in the accessible name (for example **Restore draft for Saturday, 14 December 2026**? — use the existing `formatLongDate` output, no new format). Visible label may be shorter; `aria-label` carries the date.
 - Default focus: the dialog panel. The destructive action is never the initial focus.
 - Destructive actions use the existing `variant="danger"` Button and say **Discard**, never "OK" or "Yes".
 - Escape and backdrop mean **Not now** (defer), never discard.
+- Status is never carried by colour alone: every state has text and an accessible role.
 
-### 14.2 Recovered draft state in the editor
+### 17.2 Recovered draft state in the editor
 
 - While a recovered draft is loaded, Log shows a persistent, visually distinct status line inside the existing `log-actions__hint` status region: **Recovered unsaved draft — not saved** (text to be finalised with the owner-visible wording review). The standard dirty state and the existing draft guard apply to it.
-- The distinction between draft and saved record is carried by text, not colour alone (existing visual-state rule).
+- The distinction between draft and saved record is carried by text, not colour alone.
 - The **Save record** button remains the only way to turn the draft into a record. No button labelled "Restore" or "Recover" may itself save.
 
-### 14.3 Screen-reader announcements and focus
+### 17.3 Screen-reader announcements and focus
 
 - Autosave success is silent: it must not announce on each keystroke or add noise to the default status line.
 - Autosave failure uses `role="status"` with a calm message; save/delete/discard failures keep the existing `role="alert"` error card.
-- Opening the startup recovery dialog moves focus to the dialog panel as the existing `Dialog` does. On close, focus returns to the previously focused element. If the startup dialog appears over the Today screen, the previous element is restored on **Not now**.
+- Opening the startup recovery dialog moves focus to the dialog panel as the existing `Dialog` does. On close, focus returns to the previously focused element.
 - After **Restore draft**, focus stays with the editor as usual; after **Discard draft**, focus returns to the trigger or the editor heading.
 - `aria-describedby` on every dialog carries the date and the consequence.
-- The recovery prompt blocks the editor behind it through the existing `inert` behaviour, so background controls cannot be reached by keyboard or screen reader while the choice is open.
+- The recovery prompt blocks the editor behind it through the existing `inert` behaviour.
 
-### 14.4 Stale and conflict communication
+### 17.4 Conflict, failure and pending-operation UI (proposed)
 
-- Stale-draft notice (`DRAFT_CONFLICT`) is a normal status line plus one button; it is not a modal. It names the date and says the draft changed in another window.
-- Record-conflict modal names the date, says the saved record changed after editing started, and names each choice's consequence in plain words (**Overwrite with my draft** says it replaces the saved record for this date).
-- Invalid drafts are listed with the reason in plain words; no raw stored JSON is shown (same rule as quarantined records).
+| State | Presentation | Actions |
+|---|---|---|
+| Draft ownership/revision conflict (`DRAFT_CONFLICT`, reason revision/ownership/state) | Persistent non-modal status line in Log, `role="status"`: "The unsaved draft for {date} was changed in another window. Your latest edits are in this window only and are not yet stored." Editor stays editable; autosave is suspended | **Review latest draft** opens a `Dialog` titled **Draft changed in another window**; description names the date and the consequence. Choices: **Load latest draft** (re-reads and adopts the current active row, replaces local edits after the confirmation inherent in the named choice), **Keep editing here without autosave** (closes; text stays in memory; status remains; `beforeunload` stays active), or, when the re-read shows the slot cleared/absent, **Show saved record** (loads the saved record or blank draft) |
+| Epoch conflict (`DRAFT_CONFLICT`, reason epoch — bulk operation or recreated database) | Same status line with text: "The journal was replaced or deleted in another window. This draft is in this window only and is not stored." | **Reload this date** re-reads epoch and slot; local text is replaced only after that explicit action. If no draft/record exists, editor shows blank draft |
+| Explicit takeover/adoption | Only through the recovery **Restore draft** action or the conflict dialog's **Load latest draft**; each is an explicit named action | Adoption is transactional; the losing tab sees the draft-conflict status |
+| Saved-record conflict (`RECORD_CONFLICT`) | Modal `Dialog` titled **This day was changed in another window**: "The saved record for {date} changed after you started editing." Shows no raw JSON | **Review saved record**, **Overwrite with my draft** (description: replaces the saved record for this date with this draft), **Cancel**. Observed signature captured when the dialog opened; overwrite re-validates it transactionally; another change re-opens the dialog with the newer record |
+| Conditional discard conflict | Error card `role="alert"`: "The unsaved draft for {date} changed in another window. It was not discarded." | **Review latest draft**; the pending transition or reload does not run |
+| Autosave failure (`STORAGE_QUOTA` / `STORAGE_WRITE_FAILED` / `STORAGE_UNAVAILABLE`) | `role="status"` line in Log: **This draft is not yet stored on this device.** with the typed plain-word message | Next successful autosave clears it; editing continues in memory; dirty and `beforeunload` stay |
+| Pending operation during Save/Discard | Editor inputs and action buttons disabled; `aria-busy="true"` on the editor region; status says **Saving…** or **Discarding…** | No cancel control mid-transaction; on failure controls re-enable and the error/conflict is shown |
+| Invalid draft row | Listed at startup and shown in Log status for that date with date and plain-word reason; no raw stored JSON | Only **Discard unreadable draft** (conditional on observed fingerprint); never loaded |
+| Recovery **Not now** | Editor read-only for that date with persistent status **An unsaved draft is waiting for this date** | **Review draft** |
 
-### 14.5 Testing and claims
+### 17.5 Testing and claims
 
-Accessibility is verified by extending the existing axe states in `scripts/audit-wo05.mjs` (recovery dialog, conflict dialog, recovered-draft editor state; light and dark; 320 px) and by keyboard/focus assertions in Playwright. This design does **not** claim WCAG 2.2 AA conformity; manual screen-reader testing remains LR-04 (preview-stage residual risk accepted, not tested).
+Accessibility is verified by extending the existing axe states in `scripts/audit-wo05.mjs` (recovery dialog, conflict dialog, recovered-draft editor state, pending busy state; light and dark; 320 px) and by keyboard/focus assertions in Playwright. This design does **not** claim WCAG 2.2 AA conformity; manual screen-reader testing remains LR-04 (preview-stage residual risk accepted, not tested).
 
 ---
 
-## 15. Proposed migration and backward compatibility
+## 18. Migration and backward compatibility
 
-### 15.1 Migration to schema version 3 (proposed)
+### 18.1 Migration to schema version 3 (proposed)
 
-In `src/storage/schema.ts`: `SCHEMA_VERSION = 3`; add `DRAFTS_STORE = 'drafts'`; append to `MIGRATIONS`:
+In `src/storage/schema.ts`: `SCHEMA_VERSION = 3`; add `DRAFTS_STORE = 'drafts'`, `DRAFT_META_STORE = 'draftMeta'`, `DRAFT_META_KEY = 'meta'`; append to `MIGRATIONS`:
 
 ```ts
 [
   3,
-  (db) => {
+  (db, transaction) => {
     if (!db.objectStoreNames.contains(DRAFTS_STORE)) {
       db.createObjectStore(DRAFTS_STORE, { keyPath: 'date' });
     }
+    if (!db.objectStoreNames.contains(DRAFT_META_STORE)) {
+      db.createObjectStore(DRAFT_META_STORE, { keyPath: 'key' });
+    }
+    if (!transaction) throw new Error('Migration 3 requires an active upgrade transaction.');
+    const meta = transaction.objectStore(DRAFT_META_STORE);
+    const existing = meta.get(DRAFT_META_KEY);
+    const failUpgrade = () => {
+      try {
+        transaction.abort();
+      } catch {
+        // The transaction may already be inactive; the upgrade fails.
+      }
+    };
+    existing.onerror = failUpgrade;
+    existing.onsuccess = () => {
+      // The upgrade transaction always starts with empty new stores, so this is
+      // defensive: an existing meta row is never replaced by migration.
+      if (existing.result !== undefined) return;
+      const put = meta.put({ key: DRAFT_META_KEY, formatVersion: 1, epoch: randomId() });
+      put.onerror = failUpgrade;
+    };
   },
 ],
 ```
 
 - Steps 1 and 2 are unchanged.
-- No existing row is read, rewritten or deleted.
+- No existing record or preference row is read, rewritten or deleted.
 - The upgrade transaction is all-or-nothing: a failure reports `STORAGE_MIGRATION_FAILED` and leaves version 2 with all existing data.
-- A fresh install creates all three stores through steps 1–3.
+- A fresh install creates all four stores through steps 1–3 and seeds epoch E0.
 - A version 1 database upgrades through steps 2 and 3 in order (existing preference migration still runs).
 - A version 4+ database is still refused with `STORAGE_VERSION_TOO_NEW`.
 - `indexedDbRepository.inspect` and `open` keep their meaning; `RepositoryInfo` may add a draft count only if needed (not required).
 
-### 15.2 Backward compatibility and downgrade
+### 18.2 Backward compatibility and downgrade
 
 | Situation | Result |
 |---|---|
-| Current build (v3) opens a v2 database | Upgrades to v3, existing records and preferences intact; no drafts exist yet |
+| Current build (v3) opens a v2 database | Upgrades to v3, existing records and preferences intact; no active drafts; epoch seeded |
 | Current build opens a v3 database | Normal open |
 | An older v2 build opens a v3 database | `VersionError` → `STORAGE_VERSION_TOO_NEW`; the app shows its storage-error screen and **does not change the database**. Records are not lost, but the old build cannot read them until the current build is used again |
 | Rollback of the WO-06 commit | A revert restores the v2 build, but a browser that already upgraded its database holds v3. Rolling back is therefore **only safe for browsers that never opened the v3 build, or with an explicit downgrade migration the owner authorises**. The forward path is preferred: fix forward with the current build |
 
-The downgrade limit is the cost of transactional Save-plus-clear-draft. The alternative (a separate `gekkabijin-drafts` database) would keep v2 compatible for records but loses atomicity and adds a second database deletion path; it is **not recommended**.
+The downgrade limit is the cost of transactional Save-plus-clear-draft and epoch fencing. The alternative (a separate `gekkabijin-drafts` database) would keep v2 compatible for records but loses atomicity and adds a second database deletion path; it is **not recommended**.
 
-### 15.3 Draft format version
+### 18.3 Draft format version
 
-`DRAFT_FORMAT_VERSION = 1` is separate from the IndexedDB schema version. A future change to the draft row shape bumps the draft format version and defines an explicit conversion or a report-and-discard path in the same migration step. Rows with an unknown format version are reported and never loaded or overwritten.
+`DRAFT_FORMAT_VERSION = 1` is separate from the IndexedDB schema version. A future change to a row shape bumps the draft format version and defines an explicit conversion or a report-and-discard path in the same migration step. Rows (active, cleared or meta) with an unknown format version are reported and never loaded, overwritten or deleted silently. A missing or incompatible meta row makes draft operations fail with `STORAGE_CORRUPT` rather than silently minting a fresh epoch (which could re-enable fenced writers).
 
 ---
 
-## 16. Detailed implementation sequence
+## 19. Detailed implementation sequence
 
 Each stage is independently reviewable. **No stage begins without the owner's WO-06 implementation work order.**
 
 ### Stage 0 — Owner decision gate
 
-- **Objective:** settle §21 decisions.
+- **Objective:** settle §24 decisions.
 - **Subsystems:** none (governance).
 - **Files:** none. This report is the input.
 - **Tests:** none.
 - **Acceptance:** written owner decisions recorded in the WO-06 work order (and in `docs/DECISIONS.md` only if a new decision ID is created).
 
-### Stage 1 — Draft contract, validation and pure helpers
+### Stage 1 — Draft contract, validation, fences and signature helper
 
-- **Objective:** define `DraftRow`, `DRAFT_FORMAT_VERSION`, `DraftBaseSnapshot`, `normalizeDraftRow`, and the shared saved-record signature helper without touching storage.
-- **Subsystems:** `src/storage/draftContract.ts` (new), `src/data/recordDraft.ts` (export a shared signature helper that `LogScreen.draftSignature` also uses).
+- **Objective:** define `DraftRow` (active/cleared), `DraftMetaRow`, `DraftFence`, `DraftRead`, `DraftSlot`, `DRAFT_FORMAT_VERSION`, `normalizeDraftRow`, `normalizeDraftMetaRow`, raw fingerprint helper, and the shared signature helpers, without touching storage.
+- **Subsystems:** `src/storage/draftContract.ts` (new), `src/data/recordDraft.ts` (export `canonicalDraftSignature`, `savedRecordSignature`; `LogScreen.draftSignature` moves to use it).
 - **Migration:** none.
-- **Expected tests:** new `tests/unit/draftStorage.test.ts` — valid row accepted; missing fields, bad date, wrong enum, both exact and approximate set, notes over limit, unknown format version, wrong `revision`/`clientId` rejected with a reason; saved-record signature ignores `updatedAt` and selection order; signature matches `draftSignature` for every `RecordDraft` fixture in existing tests.
+- **Expected tests:** new `tests/unit/draftContract.test.ts` (§20.1): valid active/cleared/meta rows; every malformed field; both boundary precision flags; notes and custom-symptom limits; unknown format version; bad epoch/token/revision; fingerprint stability; `savedRecordSignature` ignores `updatedAt` and selection order and equals the old `draftSignature` output for every existing `RecordDraft` fixture.
 - **Dependencies:** none.
 - **Acceptance:** typecheck, tests typecheck, new unit file green; existing tests unchanged and green.
 - **Rollback:** revert the commit; no data effect.
 
-### Stage 2 — Schema version 3 and repository draft methods
+### Stage 2 — Schema version 3 and protocol repository methods
 
-- **Objective:** add the `drafts` store and the repository methods with transactional guarantees.
-- **Subsystems:** `src/storage/schema.ts`, `src/storage/contract.ts`, `src/storage/indexedDbRepository.ts`, `src/app/initialLoad.ts` (call `loadDrafts`).
-- **Migration:** version 3 as §15.1.
-- **Expected tests:** extend `tests/unit/storage.test.ts` (or new `tests/unit/draftRepository.test.ts`): fresh v3 open; v1 → v3 and v2 → v3 upgrade preserving records and preferences; failed migration 3 keeps v2 data; `putDraft` create/revision bump/concurrent conflict; `deleteDraft` true/false; `saveRecordAndClearDraft` success both written and draft gone; quota failure on record or draft put leaves both stores unchanged; `RECORD_CONFLICT` leaves record and draft unchanged; `DUPLICATE_DATE`/`RECORD_NOT_FOUND` leave draft; `deleteRecord` clears same-date draft and leaves other dates; `replaceAll` and `applyImport('replace')` clear all drafts; `applyImport('merge')` keeps drafts; full deletion clears drafts and reports `draftsCleared` in deleted, blocked and failed outcomes; update of the fake-indexeddb tests that construct `DeletionStatus`/`DeleteOutcome`; `initialLoad` includes drafts.
+- **Objective:** add `drafts` and `draftMeta`, seed epoch, and implement every operation in §7.5 with exact transaction checks and deterministic failure outcomes.
+- **Subsystems:** `src/storage/schema.ts`, `src/storage/contract.ts`, `src/storage/indexedDbRepository.ts`, `src/app/initialLoad.ts` (call `loadDrafts`), `src/app/AppState.tsx` (repository wrappers and draft state; no UI change yet).
+- **Migration:** version 3 as §18.1.
+- **Expected tests:** §20.1 protocol matrix, schema, deletion, import, startup load; update affected `DeletionStatus`/`DeleteOutcome` literals in existing tests for `draftsCleared`.
 - **Dependencies:** Stage 1.
-- **Acceptance:** all unit tests green; no UI change yet.
-- **Rollback:** revert; note the v3 downgrade limit for browsers that already opened the schema.
+- **Acceptance:** all unit tests green; no user-visible UI change yet.
+- **Rollback:** revert; note the v3 downgrade limit for browsers that already opened version 3.
 
-### Stage 3 — Autosave and unload guard in the editor
+### Stage 3 — Session controller and editor autosave/finalize/conflict wiring
 
-- **Objective:** persist the draft during editing and warn on unload.
-- **Subsystems:** `src/app/AppState.tsx` (new `draft*` actions and per-date draft state), `src/features/log/LogScreen.tsx` (autosave hook-up, `clientId`, revision, `base` snapshot, flush on `visibilitychange`), new `src/app/useLogDraftAutosave.ts` (debounce, conflict outcome handling) or equivalent small module.
+- **Objective:** persist drafts during editing and implement the §14 lifecycle: queue, timer, generation, finalize drain, conflict states, unload guard.
+- **Subsystems:** new `src/app/logDraftSession.ts`, `src/features/log/LogScreen.tsx` (session hookup, busy state, conflict status/dialogs, fence/base tracking), `src/app/AppState.tsx` (save/overwrite wrappers, invalidation hook), `src/components/layout/AppShell.tsx` (transition/update confirmations wait for finalize).
 - **Migration:** none beyond Stage 2.
-- **Expected tests:** unit test for debounce/pure scheduling logic; E2E in a new `tests/e2e/draft-durability.spec.ts`: edit → wait for autosave → reload → startup recovery dialog appears; **Restore** loads the draft as unsaved and the record is unchanged in IndexedDB; **Save record** then writes the record and removes the draft row; clean draft triggers no `beforeunload` and no draft row; dirty draft registers `beforeunload` (assert the event contract, not the prompt appearance); autosave failure status with injected quota error keeps the draft in memory and dirty.
+- **Expected tests:** §20.1 lifecycle tests with fake timers and deferred repository; §20.2 E2E D-01, D-02, D-05, D-06, D-07, D-08, D-16, D-17, D-19, D-21.
 - **Dependencies:** Stage 2.
 - **Acceptance:** existing `draft-guard.spec.ts` and `update.spec.ts` pass unchanged in six projects; new tests pass in six projects.
 - **Rollback:** revert; existing in-memory behaviour remains.
 
-### Stage 4 — Recovery flows, conflicts and deletion integration
+### Stage 4 — Recovery, adoption, conflicts, deletion integration and Settings
 
-- **Objective:** complete the startup dialog, per-date recovery/conflict prompts, discard cleanup, same-transaction delete/import/full deletion wiring and Settings deletion wording.
+- **Objective:** complete the startup dialog, per-date recovery/adoption/conflict prompts, invalid-row flow, conditional discard wiring everywhere, same-transaction delete/import/full-deletion integration, and Settings wording.
 - **Subsystems:** new `src/features/log/LogRecoveryDialog.tsx` (or `src/components/...`), `src/components/layout/AppShell.tsx` or `src/app/App.tsx` (startup dialog mount), `src/features/log/LogScreen.tsx`, `src/app/AppState.tsx`, `src/features/settings/DataManagementPanel.tsx` (dialog text naming drafts), `src/features/settings/PrivacyPanel.tsx` (draft local-storage statement).
 - **Migration:** none.
-- **Expected tests:** E2E recovery/discard/conflict/delete/import/full-deletion flows (§17); multi-tab scenarios in one browser context (§9); axe states added to `scripts/audit-wo05.mjs`; existing full suite green.
+- **Expected tests:** §20.2 remaining E2E flows (D-03, D-04, D-09 to D-15, D-18, D-20); multi-tab scenarios in one browser context (§11); axe states added to `scripts/audit-wo05.mjs`; full suite green.
 - **Dependencies:** Stage 3.
-- **Acceptance:** acceptance criteria in §19 all demonstrated; all six Playwright projects green.
+- **Acceptance:** acceptance criteria in §21 demonstrated; all six Playwright projects green.
 - **Rollback:** revert; note the downgrade limit.
 
 ### Stage 5 — Optional cross-tab notification (owner decision)
@@ -701,7 +1103,7 @@ Each stage is independently reviewable. **No stage begins without the owner's WO
 - **Objective:** optional `BroadcastChannel('gekkabijin')` notices to refresh stale editors earlier; no network.
 - **Subsystems:** `src/app/AppState.tsx`, `src/storage/indexedDbRepository.ts` or a small `src/app/crossTab.ts`.
 - **Tests:** two-tab E2E where a clean editor refreshes after another tab saves; existing tests unchanged.
-- **Acceptance:** only if the owner includes it; the concurrency contract of §9 holds without it.
+- **Acceptance:** only if the owner includes it; the concurrency contract of §11 holds without it.
 
 ### Stage 6 — Documentation, evidence and completion report
 
@@ -712,211 +1114,333 @@ Each stage is independently reviewable. **No stage begins without the owner's WO
 
 ---
 
-## 17. Required unit, integration and E2E tests
+## 20. Required unit, integration and E2E tests
 
-Locations follow the existing structure: Vitest unit tests in `tests/unit/`, Playwright E2E in `tests/e2e/` run across the six configured projects (`playwright.config.ts`). All existing assertions stay unchanged unless a contract extension requires it (the `DeletionStatus`/`DeleteOutcome` field).
+No tests are written or modified by this design task. Locations follow the existing structure: Vitest unit tests in `tests/unit/`, Playwright E2E in `tests/e2e/` across the six configured projects (`playwright.config.ts`). All existing assertions stay unchanged unless a contract extension requires it (`draftsCleared` in `DeletionStatus`/`DeleteOutcome`).
 
-### 17.1 Unit tests
+### 20.1 Deterministic unit and integration tests
 
-| Area | Required cases |
-|---|---|
-| Draft validation | Valid row; each malformed field; both boundary precision flags; notes limit; custom-symptom limits; unknown `formatVersion`; non-object; wrong key types |
-| Signatures | Saved-record signature ignores `updatedAt` and list order; stable across serialisation |
-| Schema | Fresh v3; v1 → v3; v2 → v3 preserves records, preferences and quarantine behaviour; migration failure leaves v2; newer schema refused |
-| Draft writes | Create (revision 1); update by owner; stale revision from another `clientId` → `conflict` with current row; same revision after owner re-adopts; quota failure leaves row unchanged |
-| Atomic save | Success: record present, draft gone, in one transaction; record validation failure: both unchanged; conflict: both unchanged; `create` when record exists and `update` when missing leave draft intact; quota failure in either store put leaves both unchanged |
-| Delete | Record and same-date draft removed together; other drafts intact; failure keeps both |
-| Import | Replace clears drafts; merge keeps drafts; failed apply keeps drafts and records |
-| Full deletion | Drafts cleared and `draftsCleared` true; store-clear failure reports nothing cleared; blocked state reports drafts not yet cleared then cleared on success; database deletion removes drafts |
-| Startup load | `loadInitialState` returns drafts and invalid rows; `loadDrafts` failure path |
+All race tests use `fake-indexeddb` and injected deferred promises or barriers. No test uses a sleep. IndexedDB races are reproduced by controlling the order of two repository calls against the same fake database (transactions serialize in call order), by resolving deferred repository promises from the session controller tests in a chosen order, and by fake timers (`vi.useFakeTimers()`) for the debounce. The tests below must fail against the original `b8b7d7d` proposal (no epoch, no token check on update, unconditional `deleteDraft`, unverified Save fence) and pass against the R1 protocol.
 
-### 17.2 E2E tests (all six projects)
+**Protocol matrix (repository level):**
+
+| ID | Test | Expected result |
+|---|---|---|
+| C-01 | Initial create on absent slot at epoch E, revision 0, token null | Commits `Active(1, T)`, returns fence; second create at same fence → `DRAFT_CONFLICT` (revision) |
+| C-02 | Ordinary update by owner at revision r | Commits `Active(r+1, T)`; fence updates |
+| C-03 | **Same writer, stale revision:** update with `{expectedRevision: r, ownerToken: T}` after the same owner already committed r+1 | `DRAFT_CONFLICT` (revision); slot unchanged. Fails the old `clientId`-based condition |
+| C-04 | Different writer uses an obsolete token at the current revision (impossible path via public API constructs the fence directly) | `DRAFT_CONFLICT` (ownership); slot unchanged |
+| C-05 | Owner token null on an active slot | `DRAFT_CONFLICT` (ownership); slot unchanged |
+| C-06 | Adoption at revision r by session B, then session A (old token) updates, discards or saves | `DRAFT_CONFLICT`; B's `Active(r+1, T_B)` unchanged |
+| C-07 | Two adoptions at the same expected revision | Exactly one commits; the other gets `DRAFT_CONFLICT` (revision) |
+| C-08 | Wrong or stale epoch on putDraft, adoptDraft, discardDraft, Save, overwrite | `DRAFT_CONFLICT` (epoch); nothing written |
+| C-09 | Stale writer that has not committed its first write (expected revision 0) after another session saved the date (slot `Cleared(1)`) | `putDraft` gets `DRAFT_CONFLICT` (revision); no draft recreated |
+| C-10 | Stale writer expected `Cleared(r)` after another session created a new active draft at r+1 | `DRAFT_CONFLICT` (revision/ownership); active draft untouched |
+| C-11 | **Stale writer after Save:** A saves date (record + `Cleared(r+1)`), then B's queued `putDraft` with its old fence runs | `DRAFT_CONFLICT`; slot stays `Cleared(r+1)`; record unchanged |
+| C-12 | **Stale writer after Discard:** A conditionally discards, then B's old-fence `putDraft` runs | `DRAFT_CONFLICT`; slot stays `Cleared` |
+| C-13 | **Stale writer after clean reversion:** A reverts and conditionally discards, then B's old-fence `putDraft` runs | `DRAFT_CONFLICT`; slot stays `Cleared` |
+| C-14 | **Stale writer after import replace / replace all:** A replaces journal (new epoch), then B writes with old epoch | `DRAFT_CONFLICT` (epoch); no draft |
+| C-15 | **Stale writer after full deletion clear:** clear transaction sets new epoch; B writes with old epoch (database still present simulated by failed `deleteDatabase`) | `DRAFT_CONFLICT` (epoch); no draft; stores empty |
+| C-16 | **Stale deletion:** A discards at r; B (same owner token, expected r) calls `discardDraft` | `DRAFT_CONFLICT` (state/revision); nothing further deleted |
+| C-17 | Newer revision cannot be deleted by older discard: B owns `Active(r+1, T_B)`; A discards with `{r, T_A}` | `DRAFT_CONFLICT`; B's row intact |
+| C-18 | **Save verifies exact draft revision and token:** wrong revision or wrong token with matching record base | `DRAFT_CONFLICT`; record and slot unchanged |
+| C-19 | **Save atomic write and clear only its draft:** Save at `Active(r, T)` | Record written and slot `Cleared(r+1)` in one transaction; a different date's active draft untouched |
+| C-20 | **Newer draft cannot be removed by older Save:** B adopts `Active(r+1, T_B)`; A saves with `{r, T_A}` and a still-valid record base | `DRAFT_CONFLICT`; record unchanged; B's draft intact |
+| C-21 | **Draft autosave conflict is not a record conflict:** tab B autosaves a draft for a date whose saved record is unchanged while tab A owns the slot; B's put fails `DRAFT_CONFLICT`; B's Save with stale fence fails `DRAFT_CONFLICT`, not `RECORD_CONFLICT` | `DRAFT_CONFLICT`; `RECORD_CONFLICT` never returned because the record did not change |
+| C-22 | **`RECORD_CONFLICT` only on real record change:** update Save with changed stored record content | `RECORD_CONFLICT`; record and draft slot unchanged |
+| C-23 | **Import merge base conflict:** merge changes the record while a draft slot is held; recovery compares signatures (conflict variant); Save returns `RECORD_CONFLICT` | Conflict at recovery and Save; draft kept; record not overwritten |
+| C-24 | **Overwrite is checked CAS:** overwrite with an observed signature that no longer matches the stored record | `RECORD_CONFLICT`; record and slot unchanged. With the matching observed signature and full fence → record written, slot tombstoned |
+| C-25 | **Recovery adoption winner:** two `adoptDraft` calls for the same revision | One commits, one conflicts; exactly one new token exists |
+| C-26 | **Corrupt/incompatible rows protected:** invalid or unknown-format row; `putDraft`/`adoptDraft`/Save against it; `discardInvalidDraft` with wrong fingerprint, with matching fingerprint, after the row became valid | Writes conflict (`invalid-changed`); wrong fingerprint conflicts; matching fingerprint writes `Cleared`; valid row is never deleted by invalid discard |
+| C-27 | **Record deletion fences writers:** `deleteRecord` writes `Cleared((r or 0)+1)` for that date, leaves other dates; an old-fence write fails; a later new edit at the observed cleared revision works | Correct tombstone and no stray deletion |
+| C-28 | **Schema and migration:** fresh v3 seeds meta epoch; v1→v3 and v2→v3 preserve records/preferences and seed epoch; failed migration 3 leaves v2 data; newer schema refused; missing/corrupt meta → `STORAGE_CORRUPT` for draft ops | As stated |
+| C-29 | **Deletion contract:** full deletion clears records, preferences, drafts; writes a fresh epoch; reports `draftsCleared` in deleted, blocked-after-clear and failed outcomes truthfully; clear failure leaves all stores unchanged | As stated |
+| C-30 | **Startup load and queries:** `loadDrafts` returns active drafts, invalid rows, epoch, excludes cleared slots; `loadDrafts` failure path in `loadInitialState`; `getDraft` reports none/active/cleared/invalid correctly | As stated |
+
+**Session controller and debounce lifecycle tests (`logDraftSession`, fake timers, deferred fake repository):**
+
+| ID | Test | Expected result |
+|---|---|---|
+| L-01 | Edit schedules one timer; repeated edits within 500 ms restart it; one commit occurs after expiry; timer never fires twice | One `putDraft`; successful commit silent |
+| L-02 | **Pending debounce after successful Save:** edit, click Save before the timer fires | Timer cancelled; in `finalizing` state the queue drains; Save runs once; advancing fake timers afterwards triggers no repository call and no draft row |
+| L-03 | **Pending debounce after successful Discard:** same with discard | Timer cancelled; one conditional discard; no later write |
+| L-04 | **In-flight autosave during Save:** a deferred `putDraft` is pending when Save is requested; the test resolves it as committed | Save waits; Save uses the returned revision; one transaction each; no overlapping call; final slot cleared |
+| L-05 | **In-flight autosave during Save fails with conflict:** deferred `putDraft` resolves `DRAFT_CONFLICT` | Save is not attempted; conflict state set; local content kept; no timer running |
+| L-06 | **In-flight autosave during Discard fails with storage error:** deferred `putDraft` rejects `STORAGE_QUOTA` | Drain completes; discard proceeds with last committed fence; if discard succeeds the draft is cleared; if it fails the editor stays and reports |
+| L-07 | **Edits blocked during finalize:** `patch()`/schedule called while `finalizing` | No new edit accepted, no timer, no write; controls disabled state exposed; after failure state returns to `editing` and edits work again |
+| L-08 | **Delayed completion after date change/remount:** resolve a deferred old-session result after the generation incremented | Old callback does not update the new editor's state; if the old transaction committed, its fence was superseded by the transition finalize |
+| L-09 | **Clean reversion:** draft becomes clean while an autosave is in flight; finalize drain waits, then conditional discard clears own slot; a newer slot owned by another session gets `DRAFT_CONFLICT` and is kept | As stated |
+| L-10 | **Transition cancelled:** user chooses **Keep editing** before finalize; timer and queue continue normally; nothing cleared | No finalize call |
+| L-11 | **New edits after Save:** after success, a new edit creates a new active segment at the returned tombstone revision with token null fence, then normal updates | New `Active(r+2)` created, no conflict with old generation |
+| L-12 | **`beforeunload` registration contract:** registered only while dirty and not clean/ended; removed when clean | Listener present/absent as specified (no prompt appearance assertion) |
+
+### 20.2 E2E tests (all six projects)
+
+Use Playwright's clock control (`page.clock`) instead of fixed sleeps where a debounce must elapse, or wait for a deterministic observable (status text, stored row read with `page.evaluate`).
 
 | ID | Flow |
 |---|---|
 | D-01 | Edit notes → wait for autosave commit → reload → startup **Unsaved drafts found** dialog lists the date → **Review** opens Log with the recovery prompt; the stored record in IndexedDB is still the old value or absent |
-| D-02 | Recovery prompt **Restore draft** loads all fields (bleeding, flow, classification, exact/approximate flags, moods, energy, pain, symptoms, custom symptoms, notes) as unsaved; derived views (cycle day, forecast) match the saved records, not the draft; **Save record** persists and clears the draft row |
-| D-03 | Startup dialog **Discard draft for {date}** removes the draft row; no prompt on next Log open |
-| D-04 | **Not now** closes the dialog; drafts remain; opening Log for that date shows the waiting-draft status and **Review draft** |
-| D-05 | Browser refresh with the dirty draft shows the browser unload prompt contract where the engine supports it (dirty → handler active; clean → no handler) |
-| D-06 | Close the page after autosave (simulated tab close) and open a new page in the same context → recovery prompt appears with the last committed draft |
-| D-07 | Failed save (injected quota as in existing `draft-guard.spec.ts` pattern) keeps the in-memory draft and the stored draft; recovery after reload still offers it |
-| D-08 | Explicit discard through the existing in-app dialog deletes the stored draft and continues; after reload no recovery prompt appears |
-| D-09 | Successful **Delete record** removes the record and the draft row; reload shows no recovery prompt |
-| D-10 | **Delete all data** from Settings clears records, preferences and drafts; after reload no recovery prompt; success message names drafts; full-deletion confirmation dialog text matches |
-| D-11 | Import **replace** with a stored draft clears it; import **merge** keeps it and the recovery prompt shows the conflict variant when the base record changed |
-| D-12 | Record changed after draft start (second tab or direct DB write): recovery shows **Saved record changed**; **Keep saved record** deletes the draft; **Restore draft (unsaved)** loads the draft and Save then updates only after the explicit base-check path |
-| D-13 | Record deleted after draft start: recovery prompt says the record was deleted; Restore + Save creates a new record explicitly |
-| D-14 | Corrupt/incompatible draft row: startup lists it as unreadable with a reason and only **Discard**; opening that date never loads it |
-| D-15 | Keyboard and focus: Tab stays inside recovery dialog, background `#root` is inert, Escape = **Not now**, focus restored; accessible names include the date |
-| D-16 | Multi-tab same date: tab A and tab B both edit; B gets the stale-draft notice after A's autosave and does not overwrite stored draft; moving B's next save returns `RECORD_CONFLICT` and no silent overwrite occurs |
-| D-17 | Update banner while a recovered draft is dirty still uses the existing update confirmation; **Discard draft and update** deletes the draft row before reload; **Keep editing** keeps it |
-| D-18 | Privacy: no draft content in URLs, Cache Storage or external requests; an existing no-external-request assertion stays green; export file contains no draft |
-| D-19 | Existing `draft-guard.spec.ts` and `update.spec.ts` behaviour unchanged (regression, no edits to those tests) |
+| D-02 | Recovery prompt **Restore draft** loads all fields (bleeding, flow, classification, exact/approximate flags, moods, energy, pain, symptoms, custom symptoms, notes) as unsaved; derived views (cycle day, forecast) match saved records, not the draft; **Save record** persists the record and writes a cleared slot |
+| D-03 | Startup dialog **Discard draft for {date}** adopts then conditionally clears; the slot is cleared; no prompt on next Log open |
+| D-04 | **Not now** closes the dialog; slots remain; opening Log for that date shows the read-only waiting status and **Review draft** |
+| D-05 | Browser refresh with the dirty draft shows the unload prompt contract where the engine supports it (dirty → handler active; clean → no handler) |
+| D-06 | Close the page after autosave and open a new page in the same context → recovery prompt appears with the last committed draft |
+| D-07 | Failed save (injected quota as in the existing `draft-guard.spec.ts` pattern) keeps the in-memory draft and the stored slot; recovery after reload still offers it |
+| D-08 | Explicit discard through the existing in-app dialog conditionally clears the slot and continues; after reload no recovery prompt appears |
+| D-09 | Successful **Delete record** removes the record and writes a cleared slot; reload shows no recovery prompt |
+| D-10 | **Delete all data** from Settings clears records, preferences, active drafts and tombstones, writes a new epoch; after reload no recovery prompt; success message names drafts; dialog text matches |
+| D-11 | Import **replace** with a stored draft clears it and changes the epoch; import **merge** keeps the draft and the recovery prompt shows the conflict variant when the base record changed |
+| D-12 | Record changed after draft start (second tab or direct DB write): recovery shows **Saved record changed**; **Keep saved record** adopts and clears the draft; **Restore draft (unsaved)** adopts and loads the draft; Save returns `RECORD_CONFLICT` until the user reviews or explicitly overwrites |
+| D-13 | Record deleted after draft start: no active draft remains (slot cleared); an editor holding old text gets `DRAFT_CONFLICT`; saving again requires an explicit fresh create path |
+| D-14 | Corrupt/incompatible draft row: startup lists it as unreadable with a reason and only **Discard unreadable draft**; opening that date never loads it; discard is conditional on the observed row |
+| D-15 | Keyboard and focus: Tab stays inside recovery/conflict dialogs, background `#root` is inert, Escape = **Not now**, focus restored; accessible names include the date |
+| D-16 | **Multi-tab draft conflict is `DRAFT_CONFLICT`, not `RECORD_CONFLICT`:** tab A and tab B edit the same date with the same saved record; A's autosave commits; B's next autosave fails and B shows the draft-conflict status. The saved record is still unchanged, and B's Save (or attempted save) does not return or display a saved-record conflict. Only after A actually changes the saved record does B's Save show **This day was changed in another window** |
+| D-17 | Update banner while a recovered draft is dirty uses the existing update confirmation; **Discard draft and update** finalizes discard before reload; **Keep editing** keeps the slot; a pending debounce cannot recreate the slot after the update starts |
+| D-18 | Privacy: no draft content in URLs, Cache Storage or external requests; existing no-external-request assertion stays green; export file contains no draft or tombstone |
+| D-19 | Existing `draft-guard.spec.ts` and `update.spec.ts` behaviour unchanged (regression; no edits to those tests) |
+| D-20 | Two-page media races: A saves while B has a pending debounce (no draft row returns after advancing B's clock); A discards while B has a pending debounce; A imports replace while B edits (B gets epoch draft-conflict and cannot recreate); A deletes all data while B edits (no draft reappears; B report is not a false success) |
+| D-21 | Busy state: during a Save with a deferred storage response, inputs and buttons are disabled, `aria-busy` is present and status reads **Saving…**; on injected failure controls re-enable and the error is shown |
 
----
+### 20.3 Failure-injection and race-reproduction tests
 
-## 18. Failure-injection and recovery tests
-
-| Injection | Method | Expected result |
+| Injection / race | Method | Expected result |
 |---|---|---|
-| Quota error on draft put | Patch `IDBObjectStore.prototype.put` for `drafts` (same pattern as the existing save-failure test in `tests/e2e/draft-guard.spec.ts`) | Autosave status error visible; in-memory draft and dirty state kept; earlier stored draft unchanged; `beforeunload` active |
-| Quota or unknown error on record put inside `saveRecordAndClearDraft` | Patch `put` for `records` | Save fails with typed error; draft row and draft in memory kept; no partial write |
-| Error on draft delete inside `saveRecordAndClearDraft` | Patch `delete` for `drafts` | Transaction aborts; record not changed; draft remains; failure reported |
-| Error on draft delete during discard | Patch `delete` for `drafts` | Prompt/editor stays; transition does not run; error shown |
-| Failed migration 3 | Unit: call `runMigrations` with a throwing step 3 in a fake factory, or abort the upgrade transaction | `STORAGE_MIGRATION_FAILED`; reopened database is still version 2 with all records and preferences |
-| Corrupt draft row | Raw `put` into `drafts` with missing/bad fields or `formatVersion: 99` | Listed as invalid; never loaded; discardable; records unaffected |
-| Two tabs, one deletes all data | Open two pages in one context; delete in page A | Page B sees the existing blocked/auto-complete deletion behaviour; drafts gone in both after completion |
+| Quota error on draft put | Patch `IDBObjectStore.prototype.put` for `drafts` (same pattern as the existing save-failure test in `tests/e2e/draft-guard.spec.ts`) | Autosave status error visible; in-memory draft and dirty state kept; earlier stored slot unchanged; `beforeunload` active |
+| Quota or unknown error on record put inside `saveRecordAndClearDraft` | Patch `put` for `records` | Save fails with typed error; draft slot and draft in memory kept; no partial write |
+| Error on draft tombstone put inside `saveRecordAndClearDraft` | Patch `put` for `drafts` | Transaction aborts; record not changed; slot remains active; failure reported |
+| Error on tombstone put during discard | Patch `put` for `drafts` | Prompt/editor stays; transition does not run; error shown |
+| Failed migration 3 | Unit: throw inside step 3 or abort the upgrade transaction with a fake factory | `STORAGE_MIGRATION_FAILED`; reopened database is still version 2 with all records and preferences |
+| Corrupt draft row / corrupt meta row | Raw `put` into `drafts`/`draftMeta` with bad fields, `formatVersion: 99`, missing epoch | Invalid listed, never loaded, conditionally discardable; draft operations fail `STORAGE_CORRUPT` for bad meta; records unaffected |
+| Two tabs, one deletes all data | Open two pages in one context; delete in page A | Existing blocked/auto-complete deletion behaviour; drafts gone in both after completion; page B cannot write old content back |
 | Tab crash simulation | Close the page context after autosave, open a new page | Draft present; recovery offered; no record written until explicit Save |
-| Save/close race | Edit, choose Save, immediately close | If the transaction committed, record saved and draft gone; if not, record unchanged and draft still present (one of the two, never a mismatch) |
-| Full-deletion failure (existing simulation pattern in `storage.test.ts`) | Existing deletion failure fakes | Failure is never reported as success; `draftsCleared` reflects the actual state |
+| Save/close race | Edit, choose Save, immediately close | If the transaction committed: record saved and slot cleared; otherwise: record unchanged and old slot intact (one of the two, never a mismatch) |
+| Stale uncommitted writer after Save | Unit deferred ordering: save commits before the first `putDraft` of a second session | Second write `DRAFT_CONFLICT`; no slot or record change |
+| Delayed completion after remount | Unit deferred ordering with generation bump | UI state untouched; persisted fence superseded |
+| Full-deletion failure (existing simulation pattern in `storage.test.ts`) | Existing deletion failure fakes | Failure is never reported as success; `draftsCleared` reflects the actual state; fresh epoch remains after a clear that precedes a failed database deletion |
 
 Each recovery test must also assert that the authoritative `records` store and derived views are unchanged before the explicit save step.
 
 ---
 
-## 19. Acceptance criteria for a future WO-06
+## 21. Acceptance criteria for a future WO-06
 
-1. Only in-scope files change: storage contract/schema/repository, `initialLoad`, `AppState`, Log editor/recovery components, Settings deletion wording, tests, audit states and documentation. No domain, calculation, export format, service worker, `public/_headers`, dependency or hosting change.
-2. A draft is written during editing; refresh, tab close and crash in normal conditions leave a recoverable draft. The last debounce window and browser/OS eviction remain stated limits.
-3. No draft is ever written to `records` without an explicit **Save record** action. Recovery never changes the authoritative record, cycle calculations or forecasts.
-4. Save success and draft removal happen in one transaction; Save failure (validation, quota, conflict, missing record) preserves both the in-memory draft and the stored draft.
-5. Explicit discard removes the draft; if removal fails, the user sees the failure and the draft remains.
-6. Record deletion, full deletion and import replacement clear the relevant drafts in the same transaction; full deletion honestly reports `draftsCleared`.
-7. Multi-tab edits and saves never silently overwrite a newer draft or record; conflicts are surfaced with explicit choices.
-8. Invalid, corrupt or incompatible draft rows are reported and never loaded, repaired or silently deleted.
-9. A successful save or delete never leaves a draft that would later re-prompt or restore deleted information.
-10. Recovery, conflict and discard flows work by keyboard with the existing `Dialog` accessibility behaviour; new axe states report zero violations; manual screen-reader testing is still not claimed.
-11. Existing unit and E2E suites pass unchanged except for the documented `DeletionStatus`/`DeleteOutcome` field; new tests cover §17 and §18; tests fail on the baseline where the new behaviour is absent.
-12. `npm run typecheck`, `npm run typecheck:tests`, `npm run test:unit`, `npm run build`, the full `CI=1 npm run test:e2e` in six projects, `node scripts/verify-docs.mjs` and `node scripts/verify-spec-examples.mjs` pass, with exact results recorded.
-13. Living documentation describes the implemented draft behaviour and its limits; the "no automatic draft persistence" statement is removed only when verified and replaced by the accurate new limit list.
-14. `main` unchanged; ordinary commit; fast-forward push to `progress` only; no tag, release or deployment.
+1. Only in-scope files change: storage contract/schema/repository/draft contract, `initialLoad`, `draftSession`, `AppState`, Log editor/recovery/conflict components, Settings deletion/privacy wording, tests, audit states and documentation. No domain semantics, calculation rule, export format, service worker, `public/_headers`, dependency or hosting change.
+2. A draft is written during editing; refresh, tab close and crash in normal conditions leave a recoverable draft. The last committed transaction, the debounce window and browser/OS eviction remain the stated limits.
+3. No draft is ever written to `records` without an explicit **Save record** action. Recovery and adoption never change the authoritative record, cycle calculations or forecasts.
+4. Save success and draft clearing happen in one transaction; Save failure (validation, quota, `RECORD_CONFLICT`, `DRAFT_CONFLICT`, `DUPLICATE_DATE`, `RECORD_NOT_FOUND`) preserves both the in-memory draft and the stored slot.
+5. A write commits only when epoch, revision and ownership all match; same-writer stale revisions and obsolete tokens are rejected with `DRAFT_CONFLICT`.
+6. Save verifies the exact draft revision, state and ownership and the record base signature; a newer draft is never overwritten or removed by an older Save.
+7. Explicit overwrite re-reads the record and revalidates both the observed record signature and the full draft fence in one transaction; it is never a bypass.
+8. Ordinary draft deletion is conditional on active state, revision and ownership; a newer draft is never deleted; invalid rows are conditionally discarded by fingerprint only.
+9. A pending debounce, in-flight write or delayed completion cannot recreate a draft after Save, Discard, clean reversion, record deletion, import replace, replace all or full deletion. Persistent tombstones and epoch fencing are demonstrably the barrier, independent of React flags or timers.
+10. Record deletion, full deletion, replace all and import replace clear or tombstone the relevant slots in the same transaction; full deletion honestly reports `draftsCleared`; the epoch is regenerated on bulk clear.
+11. Multi-tab edits and saves never silently overwrite a newer draft or record; conflicts are surfaced with explicit choices; draft conflicts and saved-record conflicts are reported as distinct outcomes (`DRAFT_CONFLICT` vs `RECORD_CONFLICT`).
+12. Invalid, corrupt or incompatible draft/meta rows are reported and never loaded, repaired or silently deleted.
+13. A successful save or delete never leaves a live draft that would later re-prompt or restore deleted information.
+14. Recovery, adoption, conflict and discard flows work by keyboard with the existing `Dialog` accessibility behaviour; new axe states report zero violations; manual screen-reader testing is still not claimed.
+15. Existing unit and E2E suites pass unchanged except for the documented `draftsCleared` field; new tests cover §20 and fail against the baseline where the behaviour is absent.
+16. `npm run typecheck`, `npm run typecheck:tests`, `npm run test:unit`, `npm run build`, the full `CI=1 npm run test:e2e` in six projects, `node scripts/verify-docs.mjs` and `node scripts/verify-spec-examples.mjs` pass, with exact results recorded.
+17. Living documentation describes the implemented draft behaviour and its limits; the old "no automatic draft persistence" statement is removed only when verified and replaced by the accurate limit list.
+18. `main` unchanged; ordinary commit; fast-forward push to `progress` only; no tag, release or deployment.
 
 ---
 
-## 20. Risks, trade-offs and unresolved decisions
+## 22. Risks, trade-offs and fitness
 
-### 20.1 Risks and trade-offs
+### 22.1 Risks and trade-offs
 
 | ID | Risk / trade-off | Assessment and mitigation |
 |---|---|---|
-| R-01 | Schema version bump: an older build cannot open a v3 database | Accepted trade-off for atomic Save-plus-clear. Documented in the completion report; rollback requires an owner decision. Alternative separate database rejected (§6, §15.2) |
-| R-02 | Last debounce window can still be lost on a hard crash | Inherent to asynchronous storage. Keep the debounce short (500 ms); flush on `hidden`; state the limit honestly; the `beforeunload` prompt covers graceful exits where supported |
+| R-01 | Schema version bump: an older build cannot open a v3 database | Accepted trade-off for atomic Save-plus-clear and epoch fencing. Documented in the completion report; rollback requires an owner decision. Alternative separate database rejected (§6, §18.2) |
+| R-02 | Last debounce window can still be lost on a hard crash | Inherent to asynchronous storage. Keep the debounce short (500 ms); flush on `hidden` as best effort; state the limit honestly; the `beforeunload` prompt covers graceful exits where supported |
 | R-03 | Private windows and eviction can remove drafts | Same as records; no application guarantee; document and keep privacy wording accurate. Optional `navigator.storage.persist()` request is an owner decision |
 | R-04 | Drafts hold personal data in browser storage | Same threat model as records; unencrypted; cleared on full deletion; excluded from export and Cache Storage; stated in the Privacy panel and README |
-| R-05 | Stale draft could reappear a long time later | Base comparison and explicit conflict prompt; no auto-apply; discard is one explicit action |
-| R-06 | More dialogs could interrupt the core flow | Prompts appear only when a draft actually exists for that date; **Not now** defers; no prompt after clean save or discard |
-| R-07 | Cross-tab behaviour adds complexity | Optimistic concurrency is small and lives in one transaction per operation; no locks, no leader election; optional notification is a separate stage |
+| R-05 | Stale draft could reappear a long time later | Base comparison and explicit conflict prompt; no auto-apply; discard is one explicit action; cleared slots never list as drafts |
+| R-06 | More dialogs could interrupt the core flow | Prompts appear only when an active draft exists for that date; **Not now** defers; no prompt after clean save or discard |
+| R-07 | Concurrency protocol is more intricate than the original proposal | The whole contract lives in one readwrite transaction per operation and one tested controller module; no locks, no leader election; optional notification is a separate stage |
 | R-08 | Existing deletion contract changes | `draftsCleared` is an additive field but changes literal shapes in tests; all affected tests are updated in Stage 2 |
-| R-09 | E2E timing of autosave | Tests wait for a deterministic observable (status or stored row via `page.evaluate`), not a fixed sleep; debounce is short and configurable in tests |
+| R-09 | E2E timing of autosave | Tests use Playwright clock control and deterministic observables (status, stored row) instead of sleeps; controller races are unit-tested with fake timers and deferred promises |
 | R-10 | WebKit/Firefox differences in IndexedDB and unload prompts | Six-project E2E coverage; unload prompt asserted by handler contract, not appearance; no guarantee claimed |
 | R-11 | Autosave write volume | One small row per debounce burst (under roughly 16 KB); acceptable for personal journaling; no history of drafts kept |
+| R-12 | Persistent metadata growth: one cleared slot per edited date plus one meta row | Cleared slots carry no draft content (date, state, revision, `clearedAt` only); count is bounded by edited dates; cleared on full deletion; no compaction is proposed (compaction could re-enable fenced writers). Owner decision on tombstone retention (§24) |
+| R-13 | Bulk invalidation forces open editors into a conflict state | Import replace, replace all and full deletion are deliberate destructive actions; every open editor must reload the date; this is the intended honest behaviour and the UI states it plainly |
+| R-14 | Two new stores instead of one | Both are created in the same single upgrade transaction; all affected transactions already span multiple stores; the extra store carries one random epoch row |
+| R-15 | Token/session values are not a security boundary | They protect against accidents and concurrent tabs only; the same-origin threat model is unchanged from records; stated in §7.2 and §16 |
 
-### 20.2 Unresolved decisions
+### 22.2 Unresolved decisions
 
 The following remain the owner's. They do not block the technical design; they block the start of an implementation work order.
 
-1. Approve the storage choice: new `drafts` object store in the existing database, schema version 3, one draft per date (§7).
-2. Accept the downgrade limit: a v3 database cannot be opened by a v2 build (§15.2).
-3. Approve the recovery UX: startup list dialog plus per-date prompt with **Restore draft / Discard draft / Not now**, and the conflict prompt with **Restore draft (unsaved) / Keep saved record / Not now** (§10).
-4. Approve the **Not now** behaviour: editor read-only for that date until the draft is reviewed or discarded (§10.4).
-5. Approve the multi-tab contract: optimistic revision check for drafts, base-check `RECORD_CONFLICT` for record saves, explicit **Overwrite with my draft** (§9). This extends the record-save behaviour beyond drafts.
-6. Approve or decline the optional `BroadcastChannel` cross-tab notification (Stage 5, §9.3).
-7. Confirm no encryption for drafts, no automatic expiry, exclusion from export and import, and clearance on full deletion (§13).
+1. Approve the storage architecture: two new stores (`drafts`, `draftMeta`) in the existing database, schema version 3, one draft slot per date, cleared tombstones and a database epoch (§7).
+2. Accept the downgrade limit: a v3 database cannot be opened by a v2 build (§18.2).
+3. Approve the recovery UX: startup list dialog plus per-date prompt with **Restore draft / Discard draft / Not now**, and the conflict prompt with **Restore draft (unsaved) / Keep saved record / Not now** (§12).
+4. Approve the **Not now** behaviour: editor read-only for that date until the draft is reviewed or discarded (§12.4).
+5. Approve the full multi-tab contract: exact revision and ownership fencing for drafts, epoch fencing on bulk operations, base-signature `RECORD_CONFLICT` for record saves, explicit checked **Overwrite with my draft**, and distinct `DRAFT_CONFLICT` / `RECORD_CONFLICT` outcomes (§8, §9, §11). This extends record-save conflict behaviour beyond drafts.
+6. Approve or decline the optional `BroadcastChannel` cross-tab notification (Stage 5, §11.3).
+7. Confirm no encryption for drafts, no automatic expiry, exclusion from export and import, and clearance on full deletion (§16).
 8. Decide whether to request persistent storage (`navigator.storage.persist()`) — **recommendation: no**.
+9. Confirm that cleared date-only tombstones and one random epoch row may persist until full deletion as the fencing state (recommended; §16, R-12).
+10. Approve Stages 1–4 and 6 (and 5 if chosen) as the basis of a separate WO-06 implementation work order.
 
-### 20.3 Fitness against the design quality requirements
+### 22.3 Fitness against the design quality requirements
 
 | Requirement | Satisfied by |
 |---|---|
-| No draft silently overwrites an authoritative DayRecord | Explicit Save only; base check; no automatic write |
-| Failed save preserves recoverable input | One transaction aborts; memory and stored draft kept |
+| No draft silently overwrites an authoritative DayRecord | Explicit Save only; record base signature check; no automatic write |
+| Failed save preserves recoverable input | One transaction aborts before writes; memory and stored slot kept |
 | Recovery never implicitly saves | Recovery loads the editor only; dirty relative to saved record |
-| Successful save has a clear draft-cleanup contract | `saveRecordAndClearDraft` one transaction |
-| Deletion leaves no stale draft that restores deleted information | Same-transaction draft clear on record delete, replace and full deletion |
-| Full deletion includes drafts | `drafts` cleared and `draftsCleared` reported; database deleted |
-| Multi-tab edits do not silently overwrite | Revision and base checks with explicit conflict UI |
+| Successful save has a clear draft-cleanup contract | `saveRecordAndClearDraft` one transaction; exact fence checked |
+| No stale write or stale delete | Epoch + revision + owner token checks in every operation; no unconditional delete-by-date |
+| No draft resurrection from a pending autosave | Finalize drain plus cleared tombstones plus epoch regeneration; persistent fence rejection |
+| Deletion leaves no stale draft that restores deleted information | Same-transaction tombstone on record delete; epoch on replace/full delete |
+| Full deletion includes drafts and draft metadata with personal data | `drafts` cleared, fresh epoch written, `draftsCleared` reported, database deleted |
+| Multi-tab edits do not silently overwrite | Exact compare-and-swap with explicit conflict UI; one adoption winner |
 | Approximate/uncertain date semantics preserved | Four boundary flags stored and restored unchanged; domain rules untouched |
 | Recovery does not alter cycle calculations until explicit save | Draft never enters `records`; cycle view derives from `records` only |
 | Offline supported | IndexedDB only; no network |
 | No network or telemetry | No new external request; CSP unchanged |
 | Migration preserves existing data | Additive step 3; atomic upgrade; v2 data untouched |
-| Smallest robust design | One store, one key, no indexes, no locks, no new dependency, no new storage engine |
+| Smallest robust design that meets the requirements | One database, two additive stores, no indexes, no locks, no new dependency, no new storage engine |
 
-**Known limitation of the current architecture that the design does not remove:** cross-tab visibility of changes made by another tab in a clean editor (without Stage 5) still requires a reload or reopening the date; the design guarantees no silent overwrite, not live synchronisation. Browser storage eviction and session clearing are also outside application control.
+**Known limitation of the current architecture that the design does not remove:** cross-tab visibility of changes made by another tab in a clean editor (without Stage 5) still requires a reload or reopening the date; the design guarantees no silent overwrite and no resurrection, not live synchronisation. Browser storage eviction and session clearing are also outside application control.
 
 ---
 
-## 21. Explicit owner decisions required
+## 23. Independent Review Findings — Resolution
+
+This section restates each independent-review finding, the R1 solution, the changed contract, the regression tests and any remaining limitation. The original WO-06D proposal at `b8b7d7d` is not described as correct.
+
+### Finding 1 — Incorrect revision comparison
+
+**Problem.** The original §7.6 accepted a draft write when `row.clientId !== clientId && row.revision !== expectedRevision`. That is not a compare-and-swap: a stale writer using the same `clientId` passed whenever the revision check failed, and a second writer passed on matching identity in some branches. A writer's identity is not ownership.
+
+**Revised solution.** The §8 protocol replaces `clientId` authorisation with three independent values: the database `epoch`, the per-date monotonic `revision`, and the random `ownerToken`. A write commits only when `meta.epoch === fence.epoch`, `persistedRevision === fence.expectedRevision`, and the ownership rule for the slot state holds (token required and equal on an active slot; token null on absent or cleared creation). Initial create is allowed only at expected revision 0 on an absent slot; create after clear only at the tombstone's actual revision; ordinary update only by the current token holder at the current revision; adoption is a transactional takeover that bumps the revision and issues a new token; increment is always exactly +1. Any mismatch fails `DRAFT_CONFLICT` with a reason and aborts before writing. `ownerSessionId` is diagnostic only. The protocol is not an authentication or security boundary.
+
+**Changed contracts.** `DraftFence`, `ActiveDraftRow.ownerToken`, `DraftMetaRow.epoch`, `putDraft`, `adoptDraft`, the common `checkFence` rule (§8.2), and a persistent tombstone/epoch for fences across clears.
+
+**Regression tests.** C-01 to C-10, C-25, C-28; L-11.
+
+**Remaining limitation.** A same-origin script that can open the database can read and write everything anyway; the protocol is a correctness barrier for cooperating application tabs, not a security barrier.
+
+### Finding 2 — Save does not verify draft ownership
+
+**Problem.** The original `saveRecordAndClearDraft(record, mode, baseSignature)` checked only the record base. A stale tab could save old content and delete a newer draft because Save never verified which draft revision it was clearing.
+
+**Revised solution.** §9.1 makes Save verify, in one transaction over `[records, drafts, draftMeta]`, the epoch, the authoritative record state and base content signature, and the exact draft fence (expected revision, state, owner token). It writes the record and, only after that check, writes a tombstone at `expectedRevision + 1`. The cleared row is exactly the row validated. A newer active draft fails the check → `DRAFT_CONFLICT`, record and newer draft untouched. Explicit **Overwrite with my draft** calls `overwriteRecordAndClearDraft`, which re-reads the current record and requires its signature to equal the one the user was shown, and also verifies the full draft fence. It is a checked compare-and-swap, not a bypass. Every Save path (uncommitted draft, in-flight autosave, recovered/adopted draft, record changed/disappeared) is defined in §9.3, and failed Save keeps both the in-memory and stored draft (§9.4).
+
+**Changed contracts.** `saveRecordAndClearDraft` input and checks, new `overwriteRecordAndClearDraft`, `RECORD_CONFLICT`/`DRAFT_CONFLICT` outcome split, record base defined only by content signature (`baseSignature`), timestamps metadata only.
+
+**Regression tests.** C-11, C-18 to C-24, C-27; L-02, L-04, L-05; D-16.
+
+**Remaining limitation.** A save that fails with `DRAFT_CONFLICT` cannot preserve the user's newest text in the same date's slot because another session owns it; the text stays in memory, the warning stays active, and the UI states this plainly. No second draft slot per date is proposed.
+
+### Finding 3 — Unconditional draft deletion
+
+**Problem.** The original `deleteDraft(date)` deleted by date alone. A stale editor could delete a newer draft written by another tab or session.
+
+**Revised solution.** §10 replaces it with `discardDraft(fence)` requiring epoch, active state, exact revision and exact owner token; mismatch returns `DRAFT_CONFLICT` and leaves the newer row untouched. Every deletion path in §10.2 is mapped: editor discard, transition-guard discard, clean reversion, startup-list discard, per-date recovery discard, conflict **Keep saved record**, update-confirm discard, record deletion, import replace/replace all, full deletion and post-Save cleanup. Recovery-list and prompt discards adopt ownership first, then conditionally discard. Invalid rows use `discardInvalidDraft` bound to the observed invalid fingerprint. Deliberate bulk operations (record deletion, replace, full deletion) override individual owners but run in one transaction and leave a tombstone or new epoch, so stale editors cannot recreate deleted content.
+
+**Changed contracts.** Removal of `deleteDraft(date)`; new `discardDraft(fence)` and `discardInvalidDraft`; `deleteRecord` scope extended to `drafts`; replace all/import replace/full deletion scope extended and epoch handling; `draftsCleared` reporting.
+
+**Regression tests.** C-06, C-08, C-09, C-12 to C-17, C-26, C-27, C-29; L-03, L-06, L-09; D-03, D-08, D-09, D-10, D-11, D-14, D-20.
+
+**Remaining limitation.** A deliberate record deletion or bulk clear removes another tab's draft content without that tab's consent; the other tab learns only on its next write (`DRAFT_CONFLICT`) or a later read. Its newest in-memory text stays in that tab until the user acts. This is the required destructive-operation semantics and is stated in the UI.
+
+### Finding 4 — Pending autosave can recreate a draft after Save or Discard
+
+**Problem.** The original 500 ms debounce and separate Save/cleanup steps left races: a scheduled autosave could run after Save committed and recreate a draft; the same applied to Discard, clean reversion, date changes, record deletion, import replacement and full deletion. Cancelling a timer does not cancel an IndexedDB transaction that already started.
+
+**Revised solution.** Two layers. (1) A coordinated editor session controller (§14): one timer, one serialized queue, a session generation, a `finalizing` state that blocks new edits, cancels the timer, drains the in-flight operation, then runs exactly one conditional operation with the latest committed fence; stale callback completions are ignored by generation. (2) Persistent fencing (§8, §10): Save/Discard/clean reversion leave a cleared tombstone at `revision + 1`; record deletion tombstones its date; bulk operations regenerate the epoch. A delayed or cross-tab write using an old fence is rejected by the database transaction even if the in-memory controller is stale or bypassed. A stale writer that has not yet committed its first write fails because the slot revision changed from its expected value or the epoch changed. Failed writes during finalize keep content and report the failure; cancelled transitions never start finalize; browser closure during a pending operation leaves either the committed result or the previous state, never a mismatch.
+
+**Changed contracts.** New `LogDraftSession` lifecycle (§14), `DraftFence` propagation, tombstones and epoch (§7, §8, §10), finalize sequence (§10.3).
+
+**Regression tests.** C-03, C-08 to C-15, C-16, C-17, C-20; L-01 to L-12; D-16, D-17, D-20, D-21; §20.3 injections.
+
+**Remaining limitation.** The last debounce window and an uncommitted in-flight transaction can still be lost on a crash, process kill or power loss; the `beforeunload` prompt is not guaranteed and is not a durability mechanism. The design claims the last committed draft, not every keystroke.
+
+### Related inconsistencies corrected in R1
+
+| Original inconsistency | R1 correction |
+|---|---|
+| §9.1 said a recovered editor's first write used `expectedRevision = null`; §10.4 said recovery adopts the stored revision | Recovery always calls `adoptDraft` and receives a concrete revision and token. There is no nullable revision; `ownerToken` alone is null for a caller that does not own an active slot (§8.3, §12.4) |
+| Test D-16 expected `RECORD_CONFLICT` after another tab only autosaved a draft | Corrected D-16 and C-21: a draft autosave on an unchanged record produces `DRAFT_CONFLICT` for the stale tab; `RECORD_CONFLICT` is returned only when the authoritative record's content signature actually changed (C-22, C-23) |
+| §9.2 described overwrite using the current `updatedAt` as a new base while the API used a content signature | Record base is the content signature only (`savedRecordSignature`). Overwrite uses the observed content signature, re-read and revalidated in the transaction. Timestamps are metadata only (§7.6, §9.2) |
+| Inconsistent `clientId`, `expectedRevision`, ownership and conflict terms across sections | §8 and §9 are normative; every other section uses `epoch`, `revision`, `ownerToken`, `ownerSessionId`, `DraftFence`, `DRAFT_CONFLICT`, `RECORD_CONFLICT` with the definitions given there |
+| Save, Discard, clean reversion, import replace, record deletion and full deletion were not reconciled with one fencing protocol | §10.2 maps every path; §13 gives the semantics table; §11 gives the multi-tab outcome for each |
+| Stages, tests, acceptance criteria, risks, owner decisions and recommendation were based on the original protocol | §19 to §25 are rewritten for the R1 protocol |
+
+---
+
+## 24. Explicit owner decisions required
 
 | ID | Decision | Recommendation |
 |---|---|---|
-| OWD-06D-01 | Storage architecture for drafts | Separate `drafts` object store in the existing `gekkabijin` IndexedDB database, schema version 3, keyed by `date` |
+| OWD-06D-01 | Storage architecture for drafts | Two new object stores (`drafts`, `draftMeta`) in the existing `gekkabijin` IndexedDB database, schema version 3; one draft slot per date with active rows and cleared tombstones; one database epoch row |
 | OWD-06D-02 | Downgrade limit | Accept that a version 3 database cannot be opened by a version 2 build; fix forward rather than downgrade |
-| OWD-06D-03 | Recovery UX | Startup list of stored drafts plus per-date recovery prompt; **Restore draft / Discard draft / Not now**; conflict variant **Restore draft (unsaved) / Keep saved record / Not now** |
-| OWD-06D-04 | Deferral behaviour | **Not now** keeps the draft and shows that date read-only with a **Review draft** action until the draft is resolved |
-| OWD-06D-05 | Multi-tab concurrency | Optimistic revision check for drafts and base-check conflict outcome for record saves; no silent overwrite; explicit **Overwrite with my draft** |
+| OWD-06D-03 | Recovery UX | Startup list of active drafts plus per-date recovery prompt; **Restore draft / Discard draft / Not now**; conflict variant **Restore draft (unsaved) / Keep saved record / Not now**; invalid rows discard-only |
+| OWD-06D-04 | Deferral behaviour | **Not now** keeps the slot and shows that date read-only with a **Review draft** action until the draft is resolved |
+| OWD-06D-05 | Multi-tab concurrency | Exact epoch/revision/ownership fences for drafts; base-signature `RECORD_CONFLICT` for record saves; distinct `DRAFT_CONFLICT` and `RECORD_CONFLICT` outcomes; explicit checked **Overwrite with my draft**; no silent overwrite or stale deletion |
 | OWD-06D-06 | Cross-tab notification | Optional Stage 5 `BroadcastChannel`; recommendation: defer unless desired |
-| OWD-06D-07 | Privacy settings for drafts | No encryption; no automatic expiry; excluded from export and import; cleared on full deletion; Local storage notice updated |
+| OWD-06D-07 | Privacy settings for drafts | No encryption; no automatic expiry; excluded from export and import; drafts and draft content cleared on full deletion; Local storage notice updated |
 | OWD-06D-08 | Persistent storage request | Do not call `navigator.storage.persist()` in WO-06 |
-| OWD-06D-09 | WO-06 scope and sequence | Approve Stages 1–4 and 6 (and 5 if chosen) as the basis of a separate WO-06 implementation work order |
+| OWD-06D-09 | Cleared tombstone retention | Accept that cleared slots (date, state, revision, `clearedAt` only) and one random epoch row persist until full deletion as fencing state; no compaction in WO-06 |
+| OWD-06D-10 | WO-06 scope and sequence | Approve Stages 1–4 and 6 (and 5 if chosen) as the basis of a separate WO-06 implementation work order |
 
-No decision ID (D-xx) is changed by this report. If the owner wants the multi-tab record conflict rule recorded as a formal decision, that is a separate decision-register entry to be agreed at acceptance; it is not proposed here as already decided.
+No decision ID (D-xx) is changed by this report. If the owner wants the multi-tab record conflict rule or the published tombstone/epoch behaviour recorded as formal decisions, that is a separate decision-register entry to be agreed at acceptance; it is not proposed here as already decided.
 
 ---
 
-## 22. Final recommendation
+## 25. Final recommendation
 
 **Status: READY FOR OWNER DECISIONS.**
 
-The current unsaved-draft loss path is fully understood: the draft lives only in `LogScreen` component state, and the WO-05A guard protects in-app transitions only. No blocking technical unknown was found in the schema, repository, deletion lifecycle, test infrastructure or browser constraints. The recommended design adds one object store and one additive migration, keeps the domain, validation, calculations and export format unchanged, makes Save and draft cleanup atomic, makes deletion complete, makes recovery explicit, and defines multi-tab conflicts without locks or timestamp guesses.
+The unsaved-draft loss path is fully understood: the draft lives only in `LogScreen` component state, and the WO-05A guard protects in-app transitions only. R1 defines a complete, internally consistent concurrency and lifecycle protocol that resolves the independent-review findings: exact compare-and-swap on epoch, per-date revision and owner token; Save that verifies the record base and the exact draft fence in one transaction; conditional deletion on every ordinary path; persistent cleared tombstones and a database epoch; and a serialized finalize/drain session controller. No blocking technical unknown was found in the schema, repository, deletion lifecycle, test infrastructure or browser constraints. The recommended design adds two object stores in one additive migration, keeps the domain, validation, calculations and export format unchanged, makes Save and draft cleanup atomic, makes deletion complete, makes recovery explicit, and defines multi-tab conflicts without locks or timestamp guesses.
 
-The design is not ready for implementation until the owner settles the decisions in §21, in particular the storage architecture, the downgrade limit and the multi-tab record-conflict rule, and issues a separate WO-06 implementation work order.
+The design is not ready for implementation until the owner settles the decisions in §24, in particular the storage architecture, the downgrade limit, tombstone retention and the multi-tab record-conflict rule, and issues a separate WO-06 implementation work order.
 
-**WO-06 has NOT been started or authorized.** No implementation code, test, fixture, dependency or configuration was changed by this design task. Only this report was added on `progress`.
+**WO-06 has NOT been started or authorized.** No implementation code, test, fixture, dependency or configuration was changed by this design task. Only this report was revised on `progress`.
 
 ---
 
-## 23. References examined
+## 26. References examined
 
 **Governance and living documents (read in this task)**
 
 - `AGENTS.md`
-- `docs/HANDOFF.md`
-- `docs/ARCHITECTURE.md` (sections on storage, service worker and offline behaviour)
-- `docs/STORAGE-AND-OFFLINE.md` (full)
-- `docs/DECISIONS.md` (decision tables, open items and status header)
-- `docs/DOMAIN-MODEL.md` (record shape and multi-tab reference, `updatedAt` section)
-- `docs/VALIDATION-SPEC.md` (duplicate dates and storage error family)
-- `docs/LAUNCH-READINESS.md` (dispositions referenced)
-- `docs/TEST-PLAN.md` (verification history and test inventory)
-- `docs/future-plan/PRODUCT-ROADMAP.md` (WO-06 direction row)
-- `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`
-- `docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`
+- `docs/HANDOFF.md`, `docs/ARCHITECTURE.md`, `docs/STORAGE-AND-OFFLINE.md`, `docs/DECISIONS.md`, `docs/DOMAIN-MODEL.md`, `docs/VALIDATION-SPEC.md`, `docs/LAUNCH-READINESS.md`, `docs/TEST-PLAN.md` (original WO-06D inspection, unchanged in R1)
+- `docs/future-plan/PRODUCT-ROADMAP.md`
+- `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`, `docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`
 - `docs/reports/WO-05B-OWNER-ACCEPTANCE.md`, `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md` (summary level)
 - `docs/README.md`, `README.md`
 
-**Source and tests inspected (read in this task)**
+**Source and tests inspected**
 
-- `src/features/log/LogScreen.tsx` (full)
-- `src/app/AppState.tsx` (full)
+- `src/features/log/LogScreen.tsx` (full, re-read in R1)
+- `src/app/AppState.tsx` (full, original WO-06D; draft/lifecycle references re-checked in R1)
 - `src/app/App.tsx`, `src/app/initialLoad.ts`, `src/app/useServiceWorkerUpdate.ts`
-- `src/storage/schema.ts`, `src/storage/contract.ts`, `src/storage/indexedDbRepository.ts` (full)
+- `src/storage/schema.ts`, `src/storage/contract.ts`, `src/storage/indexedDbRepository.ts` (full, re-read in R1)
 - `src/data/recordDraft.ts`, `src/data/types.ts`, `src/domain/types.ts`
 - `src/components/ui/Dialog.tsx`, `src/components/layout/AppShell.tsx`, `src/features/settings/DataManagementPanel.tsx`, `src/features/settings/PrivacyPanel.tsx`
 - `package.json`, `playwright.config.ts`
-- `scripts/verify-docs.mjs` (full structure)
-- `tests/e2e/draft-guard.spec.ts` (full), `tests/e2e/offline.spec.ts` and `tests/e2e/update.spec.ts` (test names), `tests/unit/storage.test.ts` (header and helpers)
+- `scripts/verify-docs.mjs` (structure), `scripts/verify-spec-examples.mjs`
+- `tests/e2e/draft-guard.spec.ts`, `tests/e2e/offline.spec.ts`, `tests/e2e/update.spec.ts`, `tests/unit/storage.test.ts`
 
 **Repository-wide searches (verified results)**
 
 - Search for `BroadcastChannel`, `beforeunload`, `pagehide`, `localStorage`, `sessionStorage`, `navigator.storage`, `indexedDB.databases`: no matches in `src/`, `public/`, `tests/` or `scripts/` except an unrelated test description string.
 
-**Commands run in this task**
+**Commands run in the original WO-06D task**
 
 - `git status --short --branch`, `git log -3 --oneline`, `git rev-parse HEAD`, `git rev-parse main`, `git ls-remote origin refs/heads/progress refs/heads/main`
 - `git ls-files src tests scripts public`
-- `node scripts/verify-docs.mjs` and `node scripts/verify-spec-examples.mjs` (exact results recorded in the final response and in the commit record)
+- `node scripts/verify-docs.mjs` and `node scripts/verify-spec-examples.mjs`
 
-**Not run in this task:** application build, typecheck, unit tests and Playwright suites. This is a design-only task and no application code changed; running those suites would not test the proposed design.
+**Commands run in the R1 task**
+
+- `git rev-parse HEAD`, `git rev-parse main`, `git status --short`, `git log -3 --oneline` (baseline `b8b7d7d`, `main` `f798030`)
+- `node scripts/verify-docs.mjs` and `node scripts/verify-spec-examples.mjs` (results recorded in the R1 final response and commit record)
+- Git diff and remote checks after publication
+
+**Not run in either task:** application build, typecheck, unit tests and Playwright suites. These are design-only tasks and no application code changed; running those suites would not test the proposed design.
 
