@@ -32,6 +32,29 @@
  */
 
 import type { DayRecord, InteractionAnswer, PresentationCounter } from '../domain';
+import type { RecordDraft } from '../data/types';
+import type {
+  DraftBaseSnapshot,
+  DraftFence,
+  DraftMutation,
+  DraftRead,
+  DraftSlot,
+} from './draftContract';
+
+export type {
+  ActiveDraftRow,
+  ClearedDraftRow,
+  DraftBaseSnapshot,
+  DraftConflictCause,
+  DraftConflictReason,
+  DraftFence,
+  DraftMetaRow,
+  DraftMutation,
+  DraftRead,
+  DraftRow,
+  DraftSlot,
+  InvalidDraftInfo,
+} from './draftContract';
 
 /** The theme preference of the application (display only, never a record). */
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -67,7 +90,12 @@ export type StorageErrorCode =
   /** A create targeted a date that already has a record (D-04). */
   | 'DUPLICATE_DATE'
   /** An update targeted a date that has no record. */
-  | 'RECORD_NOT_FOUND';
+  | 'RECORD_NOT_FOUND'
+  /** The draft slot's epoch, revision, state or ownership no longer matches the caller's fence (WO-06). */
+  | 'DRAFT_CONFLICT'
+  /** The authoritative record's content signature no longer matches the base the editor started from (WO-06). */
+  | 'RECORD_CONFLICT';
+
 
 /** A typed, actionable storage failure. */
 export interface StorageError {
@@ -184,6 +212,8 @@ export interface DeletionStatus {
   readonly state: DeletionState;
   readonly recordsCleared: boolean;
   readonly preferencesCleared: boolean;
+  /** True only when the clear transaction cleared all draft slots and wrote a fresh epoch (WO-06). */
+  readonly draftsCleared: boolean;
   readonly error: StorageError | null;
 }
 
@@ -209,12 +239,14 @@ export type DeleteOutcome =
       readonly status: 'deleted';
       readonly recordsCleared: true;
       readonly preferencesCleared: true;
+      readonly draftsCleared: true;
       readonly databaseDeletion: 'deleted';
     }
   | {
       readonly status: 'failed';
       readonly recordsCleared: boolean;
       readonly preferencesCleared: boolean;
+      readonly draftsCleared: boolean;
       readonly databaseDeletion: 'failed' | 'not-attempted';
       readonly error: StorageError;
     };
@@ -239,6 +271,75 @@ export interface Repository {
 
   /** One record by date, or `null` when the date has no record. */
   getRecord(date: string): Promise<StorageResult<DayRecord | null>>;
+
+  /** Read epoch, active drafts and invalid rows at startup (WO-06). */
+  loadDrafts(): Promise<StorageResult<DraftRead>>;
+
+  /** Fresh read of one date's slot and the current epoch (WO-06). */
+  getDraft(date: string): Promise<StorageResult<{ epoch: string; slot: DraftSlot }>>;
+
+  /**
+   * Create or update the draft slot for `fence.date` with a compare-and-swap.
+   * Creates an active row at `expectedRevision + 1` with a new owner token when
+   * the slot is absent or cleared (`fence.ownerToken` must be null). Updates an
+   * active row only when the revision and owner token both match.
+   */
+  putDraft(input: {
+    fence: DraftFence;
+    draft: RecordDraft;
+    base: DraftBaseSnapshot;
+    sessionId: string;
+  }): Promise<StorageResult<DraftMutation>>;
+
+  /**
+   * Transactionally take ownership of the active draft at `expectedRevision`:
+   * bump revision, issue a new owner token for `sessionId`, keep draft and base.
+   */
+  adoptDraft(input: {
+    date: string;
+    epoch: string;
+    expectedRevision: number;
+    sessionId: string;
+  }): Promise<StorageResult<DraftMutation>>;
+
+  /**
+   * Conditional clear of an active draft. Requires epoch, active state, exact
+   * revision and exact owner token. Writes a cleared tombstone at revision + 1.
+   * With a no-owner fence at a matching absent/cleared revision it is a no-op success.
+   */
+  discardDraft(fence: DraftFence): Promise<StorageResult<{ revision: number }>>;
+
+  /** Conditional clear of a structurally invalid row bound to its observed fingerprint. */
+  discardInvalidDraft(input: {
+    date: string;
+    epoch: string;
+    fingerprint: string;
+  }): Promise<StorageResult<{ revision: number }>>;
+
+  /**
+   * Save the record and tombstone the exact draft being saved in ONE transaction
+   * over [records, drafts, draftMeta]. Checks epoch, record state, record base
+   * signature and the full draft fence. `baseSignature` is the saved-record
+   * content signature the editor is updating from (null = creating a new record).
+   */
+  saveRecordAndClearDraft(input: {
+    record: DayRecord;
+    mode: 'create' | 'update';
+    baseSignature: string | null;
+    fence: DraftFence;
+  }): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>>;
+
+  /**
+   * Explicit conflict resolution: replace the saved record the user was shown and
+   * tombstone the exact draft being saved, in ONE transaction. Re-reads the record
+   * and requires its content signature to equal `observedRecordSignature`; also
+   * verifies the full draft fence.
+   */
+  overwriteRecordAndClearDraft(input: {
+    record: DayRecord;
+    observedRecordSignature: string;
+    fence: DraftFence;
+  }): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>>;
 
   /**
    * Store a record. `mode: 'create'` rejects an existing date

@@ -6,6 +6,8 @@ import { DEFAULT_PREFERENCES } from '../../src/storage/contract';
 import { createIndexedDbRepository } from '../../src/storage/indexedDbRepository';
 import {
   DATABASE_NAME,
+  DRAFT_META_STORE,
+  DRAFTS_STORE,
   PREFERENCES_KEY,
   PREFERENCES_STORE,
   RECORDS_STORE,
@@ -125,7 +127,9 @@ describe('IndexedDB repository — schema and lifecycle', () => {
       request.onerror = () => reject(request.error);
     });
     expect(db.version).toBe(SCHEMA_VERSION);
-    expect(Array.from(db.objectStoreNames).sort()).toEqual([PREFERENCES_STORE, RECORDS_STORE].sort());
+    expect(Array.from(db.objectStoreNames).sort()).toEqual(
+      [DRAFT_META_STORE, DRAFTS_STORE, PREFERENCES_STORE, RECORDS_STORE].sort(),
+    );
     db.close();
   });
 
@@ -150,7 +154,7 @@ describe('IndexedDB repository — schema and lifecycle', () => {
     const opened = await repo.open();
     expect(opened.ok).toBe(true);
     if (opened.ok) {
-      expect(opened.value.version).toBe(2);
+      expect(opened.value.version).toBe(SCHEMA_VERSION);
       expect(opened.value.recordCount).toBe(1);
     }
     const loaded = await repo.loadPreferences();
@@ -168,7 +172,7 @@ describe('IndexedDB repository — schema and lifecycle', () => {
 
   it('reports an unknown migration step instead of skipping it', () => {
     const fakeDb = { objectStoreNames: { contains: () => false } } as unknown as IDBDatabase;
-    expect(() => runMigrations(fakeDb, 2, 4, null)).toThrow(/schema version 3/);
+    expect(() => runMigrations(fakeDb, 3, 5, null)).toThrow(/schema version 4/);
   });
 
   it('refuses the version 2 migration without an upgrade transaction', () => {
@@ -519,12 +523,14 @@ describe('IndexedDB repository — quarantine and preferences', () => {
       status: 'deleted',
       recordsCleared: true,
       preferencesCleared: true,
+      draftsCleared: true,
       databaseDeletion: 'deleted',
     });
     expect(repo.getDeletionStatus()).toEqual({
       state: 'deleted',
       recordsCleared: true,
       preferencesCleared: true,
+      draftsCleared: true,
       error: null,
     });
 
@@ -559,6 +565,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
       state: 'blocked',
       recordsCleared: true,
       preferencesCleared: true,
+      draftsCleared: true,
       error: null,
     });
     let settled = false;
@@ -863,6 +870,7 @@ describe('IndexedDB repository — quarantine and preferences', () => {
       state: 'failed',
       recordsCleared: false,
       preferencesCleared: false,
+      draftsCleared: false,
       error: { code: 'STORAGE_WRITE_FAILED' },
     });
     vi.restoreAllMocks();

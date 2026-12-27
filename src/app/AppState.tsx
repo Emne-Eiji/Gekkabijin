@@ -154,7 +154,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [deletionStatus, setDeletionStatus] = useState<DeletionStatus>(() =>
     repoRef.current
       ? repoRef.current.getDeletionStatus()
-      : { state: 'idle', recordsCleared: false, preferencesCleared: false, error: null },
+      : { state: 'idle', recordsCleared: false, preferencesCleared: false, draftsCleared: false, error: null },
   );
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() => resolveTheme(DEFAULT_PREFERENCES.theme));
 
@@ -194,7 +194,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (!repo) return;
     return repo.subscribeDeletion((status) => {
       setDeletionStatus(status);
-      if (status.recordsCleared && status.preferencesCleared) {
+      if (status.recordsCleared && status.preferencesCleared && status.draftsCleared) {
         setRecords([]);
         setPreferences(DEFAULT_PREFERENCES);
         setQuarantined([]);
@@ -444,6 +444,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         status: 'failed',
         recordsCleared: false,
         preferencesCleared: false,
+        draftsCleared: false,
         databaseDeletion: 'not-attempted',
         error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' },
       };

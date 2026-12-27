@@ -24,11 +24,14 @@ import {
   type DayRecord,
   type LocalDate,
 } from '../domain';
+import { savedRecordSignature } from '../data/recordDraft';
+import type { RecordDraft } from '../data/types';
 import {
   DEFAULT_PREFERENCES,
   normalizePreferences,
   type DeleteOutcome,
   type DeletionStatus,
+  type DraftConflictCause,
   type ImportApply,
   type QuarantinedRecord,
   type Repository,
@@ -39,7 +42,31 @@ import {
   type StoredPreferences,
 } from './contract';
 import {
+  DRAFT_FORMAT_VERSION,
+  DRAFT_META_KEY,
+  checkDraftFence,
+  describeStoredDraft,
+  invalidDraftFingerprint,
+  normalizeDraftBase,
+  normalizeDraftMetaRow,
+  normalizeDraftRow,
+  normalizeRecordDraft,
+  rawDraftRevision,
+  secureRandomId,
+  type ActiveDraftRow,
+  type ClearedDraftRow,
+  type DraftBaseSnapshot,
+  type DraftFence,
+  type DraftMetaRow,
+  type DraftMutation,
+  type DraftRead,
+  type DraftSlot,
+  type InvalidDraftInfo,
+} from './draftContract';
+import {
   DATABASE_NAME,
+  DRAFT_META_STORE,
+  DRAFTS_STORE,
   PREFERENCES_KEY,
   PREFERENCES_STORE,
   RECORDS_STORE,
@@ -54,6 +81,12 @@ export interface IndexedDbRepositoryOptions {
   readonly name?: string;
   /** The clock used to stamp `updatedAt` and to validate record dates. */
   readonly clock?: () => Date;
+  /**
+   * The random-ID generator for epochs, owner tokens and migration seeding.
+   * Defaults to the secure browser generator (`crypto.randomUUID`); tests
+   * inject a deterministic generator through this same interface.
+   */
+  readonly randomId?: () => string;
 }
 
 interface PreferencesRow {
@@ -126,11 +159,43 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
   });
 }
 
+function abortQuietly(tx: IDBTransaction): void {
+  try {
+    tx.abort();
+  } catch {
+    // The transaction may already be inactive; the caller reports the failure.
+  }
+}
+
+function corruptMeta<T>(): StorageResult<T> {
+  return fail('STORAGE_CORRUPT', 'The draft information on this device could not be read. No draft was changed.');
+}
+
+function draftConflict<T>(cause: DraftConflictCause): StorageResult<T> {
+  return fail(
+    'DRAFT_CONFLICT',
+    'The unsaved draft for this date changed in another window. Nothing was overwritten.',
+    cause,
+  );
+}
+
+function recordConflict<T>(): StorageResult<T> {
+  return fail(
+    'RECORD_CONFLICT',
+    'The saved record for this date changed in another window. Nothing was overwritten.',
+  );
+}
+
+function clearedRow(date: string, revision: number, at: string): ClearedDraftRow {
+  return { date, formatVersion: DRAFT_FORMAT_VERSION, state: 'cleared', revision, clearedAt: at };
+}
+
 /** Create the repository. Call `open()` before any other method. */
 export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = {}): Repository {
   const factory = options.factory === undefined ? defaultFactory() : options.factory;
   const name = options.name ?? DATABASE_NAME;
   const clock = options.clock ?? (() => new Date());
+  const randomId = options.randomId ?? secureRandomId;
 
   let db: IDBDatabase | null = null;
   let quarantine: QuarantinedRecord[] = [];
@@ -139,6 +204,7 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     state: 'idle',
     recordsCleared: false,
     preferencesCleared: false,
+    draftsCleared: false,
     error: null,
   };
   const deletionListeners = new Set<(status: DeletionStatus) => void>();
@@ -212,6 +278,21 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     }
   }
 
+  /**
+   * The content signature of a stored record row, or null when the row is not
+   * a valid record. Timestamps never take part (WO-06D R1 §7.6).
+   */
+  function storedRecordSignature(raw: unknown, context: LocalDate): string | null {
+    const result = validateDayRecord(raw, readContext(isObject(raw) ? raw.date : undefined, context));
+    if (!result.ok) return null;
+    return savedRecordSignature(result.value);
+  }
+
+  async function readDraftMeta(tx: IDBTransaction): Promise<DraftMetaRow | null> {
+    const raw = await requestResult(tx.objectStore(DRAFT_META_STORE).get(DRAFT_META_KEY));
+    return normalizeDraftMetaRow(raw);
+  }
+
   async function inspect(open: IDBDatabase): Promise<StorageResult<RepositoryInfo>> {
     try {
       const tx = open.transaction(RECORDS_STORE, 'readonly');
@@ -252,6 +333,9 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
         return;
       }
       let upgradeError: unknown = null;
+      const markMigrationFailed = (error: unknown) => {
+        if (upgradeError === null) upgradeError = error;
+      };
       let settled = false;
       const settle = (result: StorageResult<RepositoryInfo>) => {
         if (settled) return;
@@ -262,7 +346,10 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
       request.onupgradeneeded = (event) => {
         const transaction = request.transaction;
         try {
-          runMigrations(request.result, event.oldVersion, event.newVersion ?? SCHEMA_VERSION, transaction);
+          runMigrations(request.result, event.oldVersion, event.newVersion ?? SCHEMA_VERSION, transaction, {
+            randomId,
+            onError: markMigrationFailed,
+          });
         } catch (cause) {
           upgradeError = cause;
           try {
@@ -375,6 +462,416 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     }
   }
 
+  async function loadDrafts(): Promise<StorageResult<DraftRead>> {
+    const closed = requireOpen<DraftRead>();
+    if (closed) return closed;
+    try {
+      const tx = db!.transaction([DRAFTS_STORE, DRAFT_META_STORE], 'readonly');
+      const meta = await readDraftMeta(tx);
+      const all = await requestResult(tx.objectStore(DRAFTS_STORE).getAll());
+      await transactionDone(tx);
+      if (!meta) return corruptMeta<DraftRead>();
+      const drafts: ActiveDraftRow[] = [];
+      const invalid: InvalidDraftInfo[] = [];
+      for (const raw of all) {
+        const normalized = normalizeDraftRow(raw);
+        if (normalized.ok) {
+          if (normalized.value.state === 'active') drafts.push(normalized.value);
+          continue;
+        }
+        const rawDate = isObject(raw) && typeof raw.date === 'string' ? raw.date : '';
+        invalid.push({ date: rawDate, reason: normalized.reason, fingerprint: invalidDraftFingerprint(raw) });
+      }
+      drafts.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.date.localeCompare(b.date));
+      return ok({ epoch: meta.epoch, drafts, invalid });
+    } catch (cause) {
+      return fail('STORAGE_READ_FAILED', 'The journal could not be read from this device.', cause);
+    }
+  }
+
+  async function getDraft(date: string): Promise<StorageResult<{ epoch: string; slot: DraftSlot }>> {
+    const closed = requireOpen<{ epoch: string; slot: DraftSlot }>();
+    if (closed) return closed;
+    if (typeof date !== 'string' || date.length === 0) {
+      return fail('STORAGE_READ_FAILED', 'A draft date is required.');
+    }
+    try {
+      const tx = db!.transaction([DRAFTS_STORE, DRAFT_META_STORE], 'readonly');
+      const meta = await readDraftMeta(tx);
+      const raw = await requestResult(tx.objectStore(DRAFTS_STORE).get(date));
+      await transactionDone(tx);
+      if (!meta) return corruptMeta<{ epoch: string; slot: DraftSlot }>();
+      if (raw === undefined) return ok({ epoch: meta.epoch, slot: { state: 'none', revision: 0 } });
+      const normalized = normalizeDraftRow(raw);
+      if (!normalized.ok) {
+        return ok({
+          epoch: meta.epoch,
+          slot: { state: 'invalid', reason: normalized.reason, fingerprint: invalidDraftFingerprint(raw) },
+        });
+      }
+      if (normalized.value.state === 'active') {
+        return ok({ epoch: meta.epoch, slot: { state: 'active', row: normalized.value } });
+      }
+      return ok({ epoch: meta.epoch, slot: { state: 'cleared', revision: normalized.value.revision } });
+    } catch (cause) {
+      return fail('STORAGE_READ_FAILED', 'The journal could not be read from this device.', cause);
+    }
+  }
+
+  async function putDraft(input: {
+    fence: DraftFence;
+    draft: RecordDraft;
+    base: DraftBaseSnapshot;
+    sessionId: string;
+  }): Promise<StorageResult<DraftMutation>> {
+    const closed = requireOpen<DraftMutation>();
+    if (closed) return closed;
+    const fence = input.fence;
+    const draft = normalizeRecordDraft(input.draft, fence.date);
+    if (!draft) return fail('VALIDATION_FAILED', 'The draft content is not in the expected shape.');
+    const base = normalizeDraftBase(input.base);
+    if (!base) return fail('VALIDATION_FAILED', 'The draft base is not in the expected shape.');
+    if (typeof input.sessionId !== 'string' || input.sessionId.length === 0) {
+      return fail('VALIDATION_FAILED', 'A session id is required.');
+    }
+    if (typeof fence.epoch !== 'string' || fence.epoch.length === 0) {
+      return fail('DRAFT_CONFLICT', 'The draft epoch is missing.', {
+        date: fence.date,
+        reason: 'epoch',
+        currentState: 'none',
+        currentRevision: 0,
+      } satisfies DraftConflictCause);
+    }
+    if (!Number.isInteger(fence.expectedRevision) || fence.expectedRevision < 0) {
+      return fail('VALIDATION_FAILED', 'The expected draft revision is not valid.');
+    }
+    try {
+      const tx = db!.transaction([DRAFTS_STORE, DRAFT_META_STORE], 'readwrite');
+      const meta = await readDraftMeta(tx);
+      const raw = await requestResult(tx.objectStore(DRAFTS_STORE).get(fence.date));
+      if (!meta) {
+        abortQuietly(tx);
+        return corruptMeta<DraftMutation>();
+      }
+      const checked = checkDraftFence(meta, fence, raw, 'create-or-update');
+      if (!checked.ok) {
+        abortQuietly(tx);
+        return draftConflict<DraftMutation>(checked.cause);
+      }
+      const nowIso = clock().toISOString();
+      const existing = checked.row !== null && checked.row.state === 'active' ? checked.row : null;
+      const row: ActiveDraftRow = {
+        date: fence.date,
+        formatVersion: DRAFT_FORMAT_VERSION,
+        state: 'active',
+        draft,
+        base,
+        revision: checked.revision + 1,
+        ownerToken: existing ? existing.ownerToken : randomId(),
+        ownerSessionId: input.sessionId,
+        createdAt: existing ? existing.createdAt : nowIso,
+        updatedAt: nowIso,
+      };
+      tx.objectStore(DRAFTS_STORE).put(row);
+      await transactionDone(tx);
+      return ok({
+        row,
+        fence: {
+          date: row.date,
+          epoch: fence.epoch,
+          expectedRevision: row.revision,
+          ownerToken: row.ownerToken,
+        },
+      });
+    } catch (cause) {
+      return { ok: false, error: writeFailure(cause) };
+    }
+  }
+
+  async function adoptDraft(input: {
+    date: string;
+    epoch: string;
+    expectedRevision: number;
+    sessionId: string;
+  }): Promise<StorageResult<DraftMutation>> {
+    const closed = requireOpen<DraftMutation>();
+    if (closed) return closed;
+    if (typeof input.date !== 'string' || input.date.length === 0) {
+      return fail('DRAFT_CONFLICT', 'A draft date is required.', {
+        date: '',
+        reason: 'state',
+        currentState: 'none',
+        currentRevision: 0,
+      } satisfies DraftConflictCause);
+    }
+    if (typeof input.sessionId !== 'string' || input.sessionId.length === 0) {
+      return fail('VALIDATION_FAILED', 'A session id is required.');
+    }
+    try {
+      const tx = db!.transaction([DRAFTS_STORE, DRAFT_META_STORE], 'readwrite');
+      const meta = await readDraftMeta(tx);
+      const raw = await requestResult(tx.objectStore(DRAFTS_STORE).get(input.date));
+      const info = describeStoredDraft(raw);
+      if (!meta) {
+        abortQuietly(tx);
+        return corruptMeta<DraftMutation>();
+      }
+      const conflict = (reason: DraftConflictCause['reason']): StorageResult<DraftMutation> => {
+        abortQuietly(tx);
+        return draftConflict<DraftMutation>({
+          date: input.date,
+          reason,
+          currentState: info.state,
+          currentRevision: info.revision,
+        });
+      };
+      if (meta.epoch !== input.epoch) return conflict('epoch');
+      if (info.state === 'invalid') return conflict('invalid-changed');
+      if (info.state !== 'active') return conflict('state');
+      const normalized = normalizeDraftRow(raw);
+      if (!normalized.ok || normalized.value.state !== 'active') {
+        abortQuietly(tx);
+        return corruptMeta<DraftMutation>();
+      }
+      const current = normalized.value;
+      if (current.revision !== input.expectedRevision) return conflict('revision');
+      const row: ActiveDraftRow = {
+        date: input.date,
+        formatVersion: DRAFT_FORMAT_VERSION,
+        state: 'active',
+        draft: current.draft,
+        base: current.base,
+        revision: current.revision + 1,
+        ownerToken: randomId(),
+        ownerSessionId: input.sessionId,
+        createdAt: current.createdAt,
+        updatedAt: clock().toISOString(),
+      };
+      tx.objectStore(DRAFTS_STORE).put(row);
+      await transactionDone(tx);
+      return ok({
+        row,
+        fence: {
+          date: row.date,
+          epoch: input.epoch,
+          expectedRevision: row.revision,
+          ownerToken: row.ownerToken,
+        },
+      });
+    } catch (cause) {
+      return { ok: false, error: writeFailure(cause) };
+    }
+  }
+
+  async function discardDraft(fence: DraftFence): Promise<StorageResult<{ revision: number }>> {
+    const closed = requireOpen<{ revision: number }>();
+    if (closed) return closed;
+    try {
+      const tx = db!.transaction([DRAFTS_STORE, DRAFT_META_STORE], 'readwrite');
+      const meta = await readDraftMeta(tx);
+      const raw = await requestResult(tx.objectStore(DRAFTS_STORE).get(fence.date));
+      if (!meta) {
+        abortQuietly(tx);
+        return corruptMeta<{ revision: number }>();
+      }
+      const checked = checkDraftFence(meta, fence, raw, 'clear');
+      if (!checked.ok) {
+        abortQuietly(tx);
+        return draftConflict<{ revision: number }>(checked.cause);
+      }
+      if (checked.row === null || checked.row.state !== 'active') {
+        // Nothing to clear at the matching absent/cleared revision: no-op success.
+        await transactionDone(tx);
+        return ok({ revision: fence.expectedRevision });
+      }
+      const nextRevision = fence.expectedRevision + 1;
+      tx.objectStore(DRAFTS_STORE).put(clearedRow(fence.date, nextRevision, clock().toISOString()));
+      await transactionDone(tx);
+      return ok({ revision: nextRevision });
+    } catch (cause) {
+      return { ok: false, error: writeFailure(cause) };
+    }
+  }
+
+  async function discardInvalidDraft(input: {
+    date: string;
+    epoch: string;
+    fingerprint: string;
+  }): Promise<StorageResult<{ revision: number }>> {
+    const closed = requireOpen<{ revision: number }>();
+    if (closed) return closed;
+    if (typeof input.date !== 'string' || input.date.length === 0) {
+      return fail('VALIDATION_FAILED', 'A draft date is required.');
+    }
+    try {
+      const tx = db!.transaction([DRAFTS_STORE, DRAFT_META_STORE], 'readwrite');
+      const meta = await readDraftMeta(tx);
+      const raw = await requestResult(tx.objectStore(DRAFTS_STORE).get(input.date));
+      const info = describeStoredDraft(raw);
+      if (!meta) {
+        abortQuietly(tx);
+        return corruptMeta<{ revision: number }>();
+      }
+      const conflict = (reason: DraftConflictCause['reason']): StorageResult<{ revision: number }> => {
+        abortQuietly(tx);
+        return draftConflict<{ revision: number }>({
+          date: input.date,
+          reason,
+          currentState: info.state,
+          currentRevision: info.revision,
+        });
+      };
+      if (meta.epoch !== input.epoch) return conflict('epoch');
+      if (info.state !== 'invalid') return conflict('invalid-changed');
+      if (invalidDraftFingerprint(raw) !== input.fingerprint) return conflict('invalid-changed');
+      const nextRevision = rawDraftRevision(raw) + 1;
+      tx.objectStore(DRAFTS_STORE).put(clearedRow(input.date, nextRevision, clock().toISOString()));
+      await transactionDone(tx);
+      return ok({ revision: nextRevision });
+    } catch (cause) {
+      return { ok: false, error: writeFailure(cause) };
+    }
+  }
+
+  async function saveRecordAndClearDraft(input: {
+    record: DayRecord;
+    mode: 'create' | 'update';
+    baseSignature: string | null;
+    fence: DraftFence;
+  }): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>> {
+    const closed = requireOpen<{ record: DayRecord; draftRevision: number }>();
+    if (closed) return closed;
+    const now = today();
+    const validated = validateDayRecord(input.record, { today: now });
+    if (!validated.ok) {
+      return fail('VALIDATION_FAILED', validated.error.message, validated.error);
+    }
+    const stamped: DayRecord = { ...validated.value, updatedAt: clock().toISOString() };
+    const date = stamped.date;
+    if (input.fence.date !== date) {
+      return fail('VALIDATION_FAILED', 'The draft date does not match the record date.');
+    }
+    try {
+      const tx = db!.transaction([RECORDS_STORE, DRAFTS_STORE, DRAFT_META_STORE], 'readwrite');
+      const meta = await readDraftMeta(tx);
+      const rawSlot = await requestResult(tx.objectStore(DRAFTS_STORE).get(date));
+      if (!meta) {
+        abortQuietly(tx);
+        return corruptMeta<{ record: DayRecord; draftRevision: number }>();
+      }
+      const info = describeStoredDraft(rawSlot);
+      if (meta.epoch !== input.fence.epoch) {
+        abortQuietly(tx);
+        return draftConflict<{ record: DayRecord; draftRevision: number }>({
+          date,
+          reason: 'epoch',
+          currentState: info.state,
+          currentRevision: info.revision,
+        });
+      }
+      const stored = await requestResult(tx.objectStore(RECORDS_STORE).get(date));
+      if (input.mode === 'create') {
+        if (stored !== undefined) {
+          abortQuietly(tx);
+          return fail(
+            'DUPLICATE_DATE',
+            `A record for ${date} already exists. Open it to edit it, or choose another date.`,
+          );
+        }
+        if (input.baseSignature !== null) {
+          abortQuietly(tx);
+          return recordConflict<{ record: DayRecord; draftRevision: number }>();
+        }
+      } else {
+        if (stored === undefined) {
+          abortQuietly(tx);
+          return fail('RECORD_NOT_FOUND', `There is no record for ${date} to update.`);
+        }
+        if (input.baseSignature === null) {
+          abortQuietly(tx);
+          return recordConflict<{ record: DayRecord; draftRevision: number }>();
+        }
+        const storedSignature = storedRecordSignature(stored, now);
+        if (storedSignature === null || storedSignature !== input.baseSignature) {
+          abortQuietly(tx);
+          return recordConflict<{ record: DayRecord; draftRevision: number }>();
+        }
+      }
+      const checked = checkDraftFence(meta, input.fence, rawSlot, 'create-or-update');
+      if (!checked.ok) {
+        abortQuietly(tx);
+        return draftConflict<{ record: DayRecord; draftRevision: number }>(checked.cause);
+      }
+      const draftRevision = input.fence.expectedRevision + 1;
+      tx.objectStore(RECORDS_STORE).put(stamped);
+      tx.objectStore(DRAFTS_STORE).put(clearedRow(date, draftRevision, clock().toISOString()));
+      await transactionDone(tx);
+      return ok({ record: stamped, draftRevision });
+    } catch (cause) {
+      return { ok: false, error: writeFailure(cause) };
+    }
+  }
+
+  async function overwriteRecordAndClearDraft(input: {
+    record: DayRecord;
+    observedRecordSignature: string;
+    fence: DraftFence;
+  }): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>> {
+    const closed = requireOpen<{ record: DayRecord; draftRevision: number }>();
+    if (closed) return closed;
+    const now = today();
+    const validated = validateDayRecord(input.record, { today: now });
+    if (!validated.ok) {
+      return fail('VALIDATION_FAILED', validated.error.message, validated.error);
+    }
+    const stamped: DayRecord = { ...validated.value, updatedAt: clock().toISOString() };
+    const date = stamped.date;
+    if (input.fence.date !== date) {
+      return fail('VALIDATION_FAILED', 'The draft date does not match the record date.');
+    }
+    try {
+      const tx = db!.transaction([RECORDS_STORE, DRAFTS_STORE, DRAFT_META_STORE], 'readwrite');
+      const meta = await readDraftMeta(tx);
+      const rawSlot = await requestResult(tx.objectStore(DRAFTS_STORE).get(date));
+      if (!meta) {
+        abortQuietly(tx);
+        return corruptMeta<{ record: DayRecord; draftRevision: number }>();
+      }
+      const info = describeStoredDraft(rawSlot);
+      if (meta.epoch !== input.fence.epoch) {
+        abortQuietly(tx);
+        return draftConflict<{ record: DayRecord; draftRevision: number }>({
+          date,
+          reason: 'epoch',
+          currentState: info.state,
+          currentRevision: info.revision,
+        });
+      }
+      const stored = await requestResult(tx.objectStore(RECORDS_STORE).get(date));
+      if (stored === undefined) {
+        abortQuietly(tx);
+        return fail('RECORD_NOT_FOUND', `There is no record for ${date} to overwrite.`);
+      }
+      const storedSignature = storedRecordSignature(stored, now);
+      if (storedSignature === null || storedSignature !== input.observedRecordSignature) {
+        abortQuietly(tx);
+        return recordConflict<{ record: DayRecord; draftRevision: number }>();
+      }
+      const checked = checkDraftFence(meta, input.fence, rawSlot, 'create-or-update');
+      if (!checked.ok) {
+        abortQuietly(tx);
+        return draftConflict<{ record: DayRecord; draftRevision: number }>(checked.cause);
+      }
+      const draftRevision = input.fence.expectedRevision + 1;
+      tx.objectStore(RECORDS_STORE).put(stamped);
+      tx.objectStore(DRAFTS_STORE).put(clearedRow(date, draftRevision, clock().toISOString()));
+      await transactionDone(tx);
+      return ok({ record: stamped, draftRevision });
+    } catch (cause) {
+      return { ok: false, error: writeFailure(cause) };
+    }
+  }
+
   async function putRecord(record: DayRecord, mode: 'create' | 'update'): Promise<StorageResult<DayRecord>> {
     const closed = requireOpen<DayRecord>();
     if (closed) return closed;
@@ -413,14 +910,20 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     const closed = requireOpen<boolean>();
     if (closed) return closed;
     try {
-      const tx = db!.transaction(RECORDS_STORE, 'readwrite');
+      // WO-06: record deletion and its draft tombstone share one transaction.
+      // The tombstone fences any stale draft writer for this date; other dates
+      // are untouched.
+      const tx = db!.transaction([RECORDS_STORE, DRAFTS_STORE, DRAFT_META_STORE], 'readwrite');
       const store = tx.objectStore(RECORDS_STORE);
+      const draftsStore = tx.objectStore(DRAFTS_STORE);
       const existing = await requestResult(store.get(date));
+      const rawSlot = await requestResult(draftsStore.get(date));
       if (existing === undefined) {
         await transactionDone(tx);
         return ok(false);
       }
       store.delete(date);
+      draftsStore.put(clearedRow(date, rawDraftRevision(rawSlot) + 1, clock().toISOString()));
       await transactionDone(tx);
       return ok(true);
     } catch (cause) {
@@ -449,13 +952,22 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     }
 
     try {
-      const tx = db!.transaction(RECORDS_STORE, 'readwrite');
+      // WO-06: replace all clears every draft slot and writes a fresh epoch in
+      // the same transaction, so no stale editor can recreate a draft against
+      // the replaced journal.
+      const tx = db!.transaction([RECORDS_STORE, DRAFTS_STORE, DRAFT_META_STORE], 'readwrite');
       const store = tx.objectStore(RECORDS_STORE);
       try {
         store.clear();
         for (const record of stamped) {
           store.put(record);
         }
+        tx.objectStore(DRAFTS_STORE).clear();
+        tx.objectStore(DRAFT_META_STORE).put({
+          key: DRAFT_META_KEY,
+          formatVersion: DRAFT_FORMAT_VERSION,
+          epoch: randomId(),
+        });
       } catch (cause) {
         try {
           tx.abort();
@@ -504,7 +1016,13 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     }
 
     try {
-      const tx = db!.transaction([RECORDS_STORE, PREFERENCES_STORE], 'readwrite');
+      // WO-06: replace clears drafts and regenerates the epoch in the same
+      // transaction; merge leaves drafts and the epoch untouched.
+      const scope =
+        input.mode === 'replace'
+          ? [RECORDS_STORE, PREFERENCES_STORE, DRAFTS_STORE, DRAFT_META_STORE]
+          : [RECORDS_STORE, PREFERENCES_STORE];
+      const tx = db!.transaction(scope, 'readwrite');
       const recordsStore = tx.objectStore(RECORDS_STORE);
       try {
         if (input.mode === 'replace') recordsStore.clear();
@@ -514,6 +1032,14 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
         if (preferences !== null) {
           const row: PreferencesRow = { key: PREFERENCES_KEY, value: preferences };
           tx.objectStore(PREFERENCES_STORE).put(row);
+        }
+        if (input.mode === 'replace') {
+          tx.objectStore(DRAFTS_STORE).clear();
+          tx.objectStore(DRAFT_META_STORE).put({
+            key: DRAFT_META_KEY,
+            formatVersion: DRAFT_FORMAT_VERSION,
+            epoch: randomId(),
+          });
         }
       } catch (cause) {
         try {
@@ -581,12 +1107,14 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
         state: 'failed',
         recordsCleared: storesClearedForDeletion,
         preferencesCleared: storesClearedForDeletion,
+        draftsCleared: storesClearedForDeletion,
         error,
       });
       return {
         status: 'failed',
         recordsCleared: storesClearedForDeletion,
         preferencesCleared: storesClearedForDeletion,
+        draftsCleared: storesClearedForDeletion,
         databaseDeletion: 'failed',
         error,
       };
@@ -594,20 +1122,33 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
 
     let recordsCleared = storesClearedForDeletion;
     let preferencesCleared = storesClearedForDeletion;
-    setDeletionStatus({ state: 'deleting', recordsCleared, preferencesCleared, error: null });
+    let draftsCleared = storesClearedForDeletion;
+    setDeletionStatus({ state: 'deleting', recordsCleared, preferencesCleared, draftsCleared, error: null });
 
-    // Clear both stores only when there is a live connection. Without one,
+    // Clear the data stores only when there is a live connection. Without one,
     // this is a retry after a previous attempt closed it (the stores were
     // already cleared) or a direct database removal.
     if (db) {
       const active = db;
       try {
-        const tx = active.transaction([RECORDS_STORE, PREFERENCES_STORE], 'readwrite');
+        // WO-06: drafts are cleared and a fresh epoch is written in the same
+        // clear transaction. `draftsCleared` becomes true only after commit.
+        const tx = active.transaction(
+          [RECORDS_STORE, PREFERENCES_STORE, DRAFTS_STORE, DRAFT_META_STORE],
+          'readwrite',
+        );
         tx.objectStore(RECORDS_STORE).clear();
         tx.objectStore(PREFERENCES_STORE).clear();
+        tx.objectStore(DRAFTS_STORE).clear();
+        tx.objectStore(DRAFT_META_STORE).put({
+          key: DRAFT_META_KEY,
+          formatVersion: DRAFT_FORMAT_VERSION,
+          epoch: randomId(),
+        });
         await transactionDone(tx);
         recordsCleared = true;
         preferencesCleared = true;
+        draftsCleared = true;
         storesClearedForDeletion = true;
       } catch (cause) {
         const error: StorageError = {
@@ -619,12 +1160,14 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
           state: 'failed',
           recordsCleared: false,
           preferencesCleared: false,
+          draftsCleared: false,
           error,
         });
         return {
           status: 'failed',
           recordsCleared: false,
           preferencesCleared: false,
+          draftsCleared: false,
           databaseDeletion: 'not-attempted',
           error,
         };
@@ -646,13 +1189,25 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
         const request = factory.deleteDatabase(name);
         request.onblocked = () => {
           if (settled) return;
-          setDeletionStatus({ state: 'blocked', recordsCleared, preferencesCleared, error: null });
+          setDeletionStatus({ state: 'blocked', recordsCleared, preferencesCleared, draftsCleared, error: null });
         };
         request.onsuccess = () => {
           if (settled) return;
           storesClearedForDeletion = true;
-          setDeletionStatus({ state: 'deleted', recordsCleared: true, preferencesCleared: true, error: null });
-          settle({ status: 'deleted', recordsCleared: true, preferencesCleared: true, databaseDeletion: 'deleted' });
+          setDeletionStatus({
+            state: 'deleted',
+            recordsCleared: true,
+            preferencesCleared: true,
+            draftsCleared: true,
+            error: null,
+          });
+          settle({
+            status: 'deleted',
+            recordsCleared: true,
+            preferencesCleared: true,
+            draftsCleared: true,
+            databaseDeletion: 'deleted',
+          });
         };
         request.onerror = () => {
           if (settled) return;
@@ -662,11 +1217,12 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
               'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
             cause: request.error,
           };
-          setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
+          setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, draftsCleared, error });
           settle({
             status: 'failed',
             recordsCleared,
             preferencesCleared,
+            draftsCleared,
             databaseDeletion: 'failed',
             error,
           });
@@ -677,11 +1233,12 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
           message: 'The journal database could not be deleted. Your data may still exist in this browser. You can try again.',
           cause,
         };
-        setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, error });
+        setDeletionStatus({ state: 'failed', recordsCleared, preferencesCleared, draftsCleared, error });
         settle({
           status: 'failed',
           recordsCleared,
           preferencesCleared,
+          draftsCleared,
           databaseDeletion: 'failed',
           error,
         });
@@ -707,6 +1264,14 @@ export function createIndexedDbRepository(options: IndexedDbRepositoryOptions = 
     open,
     loadAll,
     getRecord,
+    loadDrafts,
+    getDraft,
+    putDraft,
+    adoptDraft,
+    discardDraft,
+    discardInvalidDraft,
+    saveRecordAndClearDraft,
+    overwriteRecordAndClearDraft,
     putRecord,
     deleteRecord,
     replaceAll,

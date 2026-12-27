@@ -35,6 +35,28 @@ export const DRAFT_FORMAT_VERSION = 1;
 /** The single key of the metadata row in `draftMeta`. */
 export const DRAFT_META_KEY = 'meta';
 
+/**
+ * The secure random-ID generator used for epochs, owner tokens and session
+ * ids. Uses `crypto.randomUUID()` and falls back to a UUID v4 built from
+ * `crypto.getRandomValues()`. It never falls back to `Math.random()`; when
+ * no secure source exists it throws, so a caller fails closed.
+ */
+export function secureRandomId(): string {
+  const webCrypto = (globalThis as { crypto?: Crypto }).crypto;
+  if (webCrypto && typeof webCrypto.randomUUID === 'function') {
+    return webCrypto.randomUUID();
+  }
+  if (webCrypto && typeof webCrypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    webCrypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  throw new Error('A secure random generator is unavailable.');
+}
+
 /** The stored metadata row: one random database epoch. */
 export interface DraftMetaRow {
   readonly key: 'meta';
@@ -227,6 +249,11 @@ export function normalizeRecordDraft(raw: unknown, expectedDate?: string): Recor
   return draft;
 }
 
+/** Validate a base snapshot value (used before writing a draft row). */
+export function normalizeDraftBase(raw: unknown): DraftBaseSnapshot | null {
+  return normalizeBase(raw);
+}
+
 function normalizeBase(raw: unknown): DraftBaseSnapshot | null {
   if (!isObject(raw)) return null;
   if (!hasOnlyKeys(raw, ['recordExists', 'recordUpdatedAt', 'recordSignature'])) return null;
@@ -362,4 +389,67 @@ export function draftBaseMatchesRecord(base: DraftBaseSnapshot, record: DayRecor
 export function rawDraftRevision(raw: unknown): number {
   if (isObject(raw) && isPositiveInteger(raw.revision)) return raw.revision;
   return 0;
+}
+
+/** Why a conditional draft operation failed (WO-06D R1 §8.2). */
+export type DraftConflictReason = 'epoch' | 'revision' | 'ownership' | 'state' | 'invalid-changed';
+
+/** Structured cause carried by `DRAFT_CONFLICT` errors. */
+export interface DraftConflictCause {
+  readonly date: string;
+  readonly reason: DraftConflictReason;
+  readonly currentState: 'none' | 'active' | 'cleared' | 'invalid';
+  readonly currentRevision: number;
+}
+
+/** The persisted state of one slot as reported to a caller. */
+export interface DraftStateInfo {
+  readonly state: 'none' | 'active' | 'cleared' | 'invalid';
+  readonly revision: number;
+}
+
+/** Describe a raw slot row (absent, active, cleared or invalid). */
+export function describeStoredDraft(raw: unknown): DraftStateInfo {
+  if (raw === undefined) return { state: 'none', revision: 0 };
+  const normalized = normalizeDraftRow(raw);
+  if (!normalized.ok) return { state: 'invalid', revision: rawDraftRevision(raw) };
+  if (normalized.value.state === 'active') return { state: 'active', revision: normalized.value.revision };
+  return { state: 'cleared', revision: normalized.value.revision };
+}
+
+export type FenceCheckResult =
+  | { readonly ok: true; readonly revision: number; readonly row: DraftRow | null }
+  | { readonly ok: false; readonly cause: DraftConflictCause };
+
+/**
+ * The single normative fence check (WO-06D R1 §8.2), used by every
+ * readwrite transaction that checks a DraftFence. The epoch, slot state,
+ * revision and ownership rules are applied in that order. No write occurs
+ * before this check passes.
+ */
+export function checkDraftFence(
+  meta: DraftMetaRow,
+  fence: DraftFence,
+  raw: unknown,
+  requirement: 'create-or-update' | 'clear',
+): FenceCheckResult {
+  const info = describeStoredDraft(raw);
+  const conflict = (reason: DraftConflictReason): FenceCheckResult => ({
+    ok: false,
+    cause: { date: fence.date, reason, currentState: info.state, currentRevision: info.revision },
+  });
+  if (meta.epoch !== fence.epoch) return conflict('epoch');
+  if (info.state === 'invalid') return conflict('invalid-changed');
+  if (fence.expectedRevision !== info.revision) return conflict('revision');
+  const normalized = raw === undefined ? null : normalizeDraftRow(raw);
+  const row: DraftRow | null = normalized && normalized.ok ? normalized.value : null;
+  const active = row !== null && row.state === 'active' ? row : null;
+  const hasOwner = fence.ownerToken !== null;
+  if (active !== null) {
+    if (!hasOwner || active.ownerToken !== fence.ownerToken) return conflict('ownership');
+  } else if (hasOwner) {
+    // Absent or cleared slot cannot be claimed with an owner token.
+    return conflict(requirement === 'clear' ? 'state' : 'ownership');
+  }
+  return { ok: true, revision: info.revision, row };
 }
