@@ -28,6 +28,7 @@ import {
 } from '../../domain';
 import {
   blankDraft,
+  canonicalDraftSignature,
   draftFromRecord,
   draftHasContent,
   recordFromDraft,
@@ -53,15 +54,7 @@ function toggleInList<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
-// Compare the meaningful draft content regardless of object key order or
-// selection order, so reverting to the saved values is genuinely clean.
-function draftSignature(draft: RecordDraft): string {
-  const entries = Object.entries(draft)
-    .filter(([, value]) => value !== undefined)
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value]);
-  return JSON.stringify(entries);
-}
+const draftSignature = canonicalDraftSignature;
 
 export function LogScreen() {
   const {

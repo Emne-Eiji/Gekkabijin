@@ -157,5 +157,27 @@ export function toggleBoundary(
   };
 }
 
+/**
+ * Compare the meaningful draft content regardless of object key order or
+ * selection order, so reverting to the saved values is genuinely clean.
+ * Shared by the editor, the session controller and the repository (WO-06).
+ */
+export function canonicalDraftSignature(draft: RecordDraft): string {
+  const entries = Object.entries(draft)
+    .filter(([, value]) => value !== undefined)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value]);
+  return JSON.stringify(entries);
+}
+
+/**
+ * The content signature of a saved record: its draft projection, ignoring
+ * `updatedAt` and selection order. No timestamp takes part in any comparison
+ * (WO-06D R1 §7.6).
+ */
+export function savedRecordSignature(record: DayRecord): string {
+  return canonicalDraftSignature(draftFromRecord(record, record.date));
+}
+
 /** Typed helpers used by the editor controls. */
 export type { BleedingClassification, EnergyLevel, FlowIntensity, Mood, PainLevel, Symptom };
