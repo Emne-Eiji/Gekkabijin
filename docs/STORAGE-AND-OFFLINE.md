@@ -118,8 +118,17 @@ not change any approved specification; the governing rules remain
   repository and refreshes the in-memory records, so an already-open tab with
   stale records still sees a later change; reopening the prompt from the
   deferred state re-reads as well. A failed record read shows an honest error,
-  keeps the stored draft untouched and allows no recovery decision. The stored
-  draft's original base snapshot is never replaced by the fresh read.
+  keeps the stored draft untouched and allows no recovery decision. **Review
+  saved record** (the saved-record conflict dialog) likewise relies on a
+  successful authoritative read: if the read fails, the dialog stays open with
+  an explicit read error, the draft and its base snapshot are unchanged, and no
+  in-memory record is used as a fallback; a later successful review works
+  normally. The stored draft's original base snapshot is never replaced by the
+  fresh read. Asynchronous recovery and review handlers capture the active
+  date, load generation and operation generation before their first await and
+  check them after every await, so a completion from an earlier date, load or
+  obsolete component instance cannot update another date's UI, prompt,
+  conflict state, session or stored draft.
 - **Save, overwrite and successor session:** Save writes the record and the
   cleared tombstone in one transaction. After success the old session
   generation is ended permanently and a new generation starts with

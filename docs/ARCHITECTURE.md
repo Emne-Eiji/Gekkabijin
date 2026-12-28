@@ -245,7 +245,7 @@ Rules:
   the "Saved record changed" conflict prompt, the Log reads the authoritative
   saved record through the repository and refreshes the in-memory records; a
   failed read shows an honest error, keeps the stored draft untouched and
-  blocks the recovery decision (no silent fallback to stale in-memory state). Drafts are unencrypted, excluded from export/import, have no
+  blocks the recovery decision (no silent fallback to stale in-memory state). WO-06A.1: the saved-record review action also requires a successful authoritative read (a failed read shows an explicit error inside the still-open conflict dialog and changes neither the draft nor its base snapshot), and every asynchronous recovery/Log handler fences its result against the captured date, load generation and operation generation after each await, so stale completions never update a newer date, prompt, session or storage. Drafts are unencrypted, excluded from export/import, have no
   automatic expiry, and are cleared (with tombstones and a new epoch) by full
   deletion; import replace and `replaceAll` clear slots and regenerate the
   epoch while merge preserves them. `BroadcastChannel` is excluded. A v2 build

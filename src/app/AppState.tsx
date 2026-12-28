@@ -57,7 +57,13 @@ import {
 import { createIndexedDbRepository } from '../storage/indexedDbRepository';
 import { browserDayRefreshEnvironment, createLocalDayRefresh } from './localDayRefresh';
 import { loadInitialState } from './initialLoad';
-import { waitForTestDraftWriteBarrier, waitForTestSaveBarrier } from './testSaveBarrier';
+import {
+  markTestRecordReadComplete,
+  waitForTestDiscardInvalidBarrier,
+  waitForTestDraftWriteBarrier,
+  waitForTestRecordReadBarrier,
+  waitForTestSaveBarrier,
+} from './testSaveBarrier';
 import type { CalendarMonth, RecordDraft, Section, ThemePreference } from '../data/types';
 
 /** Result of finalizing the active Log draft discard before a transition or update. */
@@ -607,6 +613,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     async (input: { date: string; epoch: string; fingerprint: string }): Promise<StorageResult<{ revision: number }>> => {
       const repo = repoRef.current;
       if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      // WO-06A.1: development/test-only deterministic barrier for a pending
+      // invalid-draft discard. Immediate no-op in production builds.
+      await waitForTestDiscardInvalidBarrier();
       const result = await repo.discardInvalidDraft(input);
       if (result.ok) void refreshDrafts();
       return result;
@@ -650,7 +659,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const refreshRecord = useCallback(async (date: string): Promise<StorageResult<DayRecord | null>> => {
     const repo = repoRef.current;
     if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+    // WO-06A.1: development/test-only deterministic barrier for a pending
+    // authoritative record read. Immediate no-op in production builds.
+    await waitForTestRecordReadBarrier();
     const result = await repo.getRecord(date);
+    markTestRecordReadComplete();
     if (result.ok) {
       if (result.value === null) {
         setRecords((previous) => previous.filter((item) => item.date !== date));

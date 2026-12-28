@@ -74,6 +74,12 @@ function toggleInList<T>(list: readonly T[], value: T): T[] {
 
 type SlotMode = 'loading' | 'editable' | 'prompt' | 'deferred' | 'invalid' | 'error';
 
+type AsyncAction = {
+  readonly date: LocalDate;
+  readonly token: number;
+  readonly seq: number;
+};
+
 const draftSignature = canonicalDraftSignature;
 
 /** Honest read/error wording when the saved record cannot be read fresh (WO-06A). */
@@ -116,6 +122,8 @@ export function LogScreen() {
   const existing = records.find((record) => record.date === logDate);
   const recordsRef = useRef(records);
   recordsRef.current = records;
+  const logDateRef = useRef(logDate);
+  logDateRef.current = logDate;
   const draftRef = useRef<RecordDraft>(draftFromRecord(existing, logDate));
 
   const [draft, setDraftState] = useState<RecordDraft>(() => draftFromRecord(existing, logDate));
@@ -137,6 +145,7 @@ export function LogScreen() {
   const [sessionSnap, setSessionSnap] = useState<DraftSessionSnapshot | null>(null);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [recordConflict, setRecordConflict] = useState<{ observedSignature: string } | null>(null);
+  const [recordConflictError, setRecordConflictError] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewSlot, setReviewSlot] = useState<DraftSlot | null>(null);
@@ -153,6 +162,22 @@ export function LogScreen() {
   // Restore; the stored draft's own base snapshot (draftBaseRef) is never
   // replaced by a fresh read.
   const promptRecordRef = useRef<DayRecord | undefined>(undefined);
+  // WO-06A.1: every asynchronous handler captures the active date, the load
+  // generation and an operation generation before its first await. A result
+  // from a superseded date, load or operation is discarded without touching
+  // UI, sessions or storage.
+  const actionSeqRef = useRef(0);
+  const beginAction = (): AsyncAction => ({
+    date: logDate,
+    token: loadTokenRef.current,
+    seq: ++actionSeqRef.current,
+  });
+  const isActionCurrent = (action: AsyncAction): boolean =>
+    action.token === loadTokenRef.current &&
+    action.date === logDateRef.current &&
+    action.seq === actionSeqRef.current;
+  const isLoadCurrent = (token: number, date: LocalDate): boolean =>
+    token === loadTokenRef.current && date === logDateRef.current;
 
   const setDraft = (next: RecordDraft) => {
     draftRef.current = next;
@@ -260,16 +285,20 @@ export function LogScreen() {
     setPromptRow(null);
     setPromptOpen(false);
     setPromptError(null);
+    setPromptBusy(false);
     setInvalidInfo(null);
     setRecordConflict(null);
+    setRecordConflictError(null);
     setReviewOpen(false);
+    setReviewLoading(false);
+    setReviewSlot(null);
     setBusyLabel(null);
     reportDraftActionError(null);
     promptRecordRef.current = undefined;
 
     void (async () => {
       const res = await getDraft(logDate);
-      if (token !== loadTokenRef.current) return;
+      if (!isLoadCurrent(token, logDate)) return;
       if (!res.ok) {
         setError(res.error.message);
         setSlotMode('error');
@@ -282,7 +311,7 @@ export function LogScreen() {
         // record, not the in-memory snapshot, which can be stale in an
         // already-open tab. A failed read blocks the recovery decision.
         const fresh = await refreshRecord(logDate);
-        if (token !== loadTokenRef.current) return;
+        if (!isLoadCurrent(token, logDate)) return;
         if (!fresh.ok) {
           setError(RECORD_READ_ERROR);
           setPromptKind(null);
@@ -315,17 +344,18 @@ export function LogScreen() {
   useEffect(
     () => () => {
       loadTokenRef.current += 1;
+      actionSeqRef.current += 1;
       disposeSession(true);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
-  const refreshPromptState = async (message?: string) => {
-    const date = logDate;
-    const token = loadTokenRef.current;
+  const refreshPromptState = async (message?: string, inheritedAction?: AsyncAction) => {
+    const action = inheritedAction ?? beginAction();
+    const date = action.date;
     const res = await getDraft(date);
-    if (token !== loadTokenRef.current) return;
+    if (!isActionCurrent(action)) return;
     if (!res.ok) {
       setError(res.error.message);
       setSlotMode('error');
@@ -337,7 +367,7 @@ export function LogScreen() {
     if (slot.state === 'active') {
       // WO-06A: reclassify against the authoritative saved record.
       const fresh = await refreshRecord(date);
-      if (token !== loadTokenRef.current) return;
+      if (!isActionCurrent(action)) return;
       if (!fresh.ok) {
         setError(RECORD_READ_ERROR);
         setPromptKind(null);
@@ -360,7 +390,7 @@ export function LogScreen() {
       return;
     }
     if (slot.state === 'invalid') {
-      setInvalidInfo({ date: logDate, reason: slot.reason, fingerprint: slot.fingerprint });
+      setInvalidInfo({ date, reason: slot.reason, fingerprint: slot.fingerprint });
       setPromptOpen(false);
       setPromptRow(null);
       setSlotMode('invalid');
@@ -368,7 +398,7 @@ export function LogScreen() {
       return;
     }
     const fresh = await refreshRecord(date);
-    if (token !== loadTokenRef.current) return;
+    if (!isActionCurrent(action)) return;
     if (!fresh.ok) {
       setError(RECORD_READ_ERROR);
       setPromptOpen(false);
@@ -380,31 +410,37 @@ export function LogScreen() {
   };
 
   const handleReviewDeferred = async () => {
+    const action = beginAction();
     setPromptError(null);
-    await refreshPromptState();
+    await refreshPromptState(undefined, action);
   };
 
   const handleRestore = async () => {
     if (!promptRow || promptBusy) return;
+    const action = beginAction();
+    const date = action.date;
+    const row = promptRow;
+    const epoch = slotEpoch;
+    const rec = promptRecordRef.current;
     setPromptBusy(true);
     setPromptError(null);
     const sessionId = secureRandomId();
     const adopted = await adoptDraft({
-      date: logDate,
-      epoch: slotEpoch,
-      expectedRevision: promptRow.revision,
+      date,
+      epoch,
+      expectedRevision: row.revision,
       sessionId,
     });
+    if (!isActionCurrent(action)) return;
     if (!adopted.ok) {
       setPromptBusy(false);
-      await refreshPromptState('The draft changed in another window. The prompt was refreshed.');
+      await refreshPromptState('The draft changed in another window. The prompt was refreshed.', action);
       return;
     }
-    const rec = promptRecordRef.current;
-    const baseDraft = draftFromRecord(rec, logDate);
-    const rowDraft = promptRow.draft;
+    const baseDraft = draftFromRecord(rec, date);
+    const rowDraft = row.draft;
     const dirty = draftSignature(rowDraft) !== draftSignature(baseDraft);
-    draftBaseRef.current = promptRow.base;
+    draftBaseRef.current = row.base;
     createSession(adopted.value.fence, sessionId);
     setDraft(rowDraft);
     setSavedDraft(baseDraft);
@@ -425,9 +461,12 @@ export function LogScreen() {
 
   const handleDiscardStoredDraft = async () => {
     if (promptBusy) return;
+    const action = beginAction();
+    const date = action.date;
     setPromptBusy(true);
     setPromptError(null);
-    const fresh = await getDraft(logDate);
+    const fresh = await getDraft(date);
+    if (!isActionCurrent(action)) return;
     if (!fresh.ok) {
       setPromptBusy(false);
       setError(fresh.error.message);
@@ -435,35 +474,37 @@ export function LogScreen() {
     }
     if (fresh.value.slot.state !== 'active') {
       setPromptBusy(false);
-      await refreshPromptState('That draft is no longer stored.');
+      await refreshPromptState('That draft is no longer stored.', action);
       return;
     }
     const sessionId = secureRandomId();
     const adopted = await adoptDraft({
-      date: logDate,
+      date,
       epoch: fresh.value.epoch,
       expectedRevision: fresh.value.slot.row.revision,
       sessionId,
     });
+    if (!isActionCurrent(action)) return;
     if (!adopted.ok) {
       setPromptBusy(false);
-      await refreshPromptState('The draft changed in another window. The prompt was refreshed.');
+      await refreshPromptState('The draft changed in another window. The prompt was refreshed.', action);
       return;
     }
     const discarded = await discardDraft(adopted.value.fence);
+    if (!isActionCurrent(action)) return;
     setPromptBusy(false);
     if (!discarded.ok) {
       await refreshPromptState(
         discarded.error.code === 'DRAFT_CONFLICT'
           ? 'The draft changed in another window. The prompt was refreshed.'
           : discarded.error.message,
+        action,
       );
       return;
     }
     void refreshDrafts();
-    const token = loadTokenRef.current;
-    const freshRec = await refreshRecord(logDate);
-    if (token !== loadTokenRef.current) return;
+    const freshRec = await refreshRecord(date);
+    if (!isActionCurrent(action)) return;
     if (!freshRec.ok) {
       setPromptOpen(false);
       setPromptRow(null);
@@ -487,27 +528,31 @@ export function LogScreen() {
 
   const handleDiscardInvalid = async () => {
     if (!invalidInfo || promptBusy) return;
+    const action = beginAction();
+    const date = action.date;
+    const epoch = slotEpoch;
+    const info = invalidInfo;
     setPromptBusy(true);
     setPromptError(null);
     const result = await discardInvalidDraft({
-      date: logDate,
-      epoch: slotEpoch,
-      fingerprint: invalidInfo.fingerprint,
+      date,
+      epoch,
+      fingerprint: info.fingerprint,
     });
+    if (!isActionCurrent(action)) return;
     setPromptBusy(false);
-    const token = loadTokenRef.current;
     if (!result.ok) {
-      const refreshed = await getDraft(logDate);
-      if (token !== loadTokenRef.current) return;
+      const refreshed = await getDraft(date);
+      if (!isActionCurrent(action)) return;
       if (refreshed.ok) {
         setSlotEpoch(refreshed.value.epoch);
         const slot = refreshed.value.slot;
         if (slot.state === 'invalid') {
-          setInvalidInfo({ date: logDate, reason: slot.reason, fingerprint: slot.fingerprint });
+          setInvalidInfo({ date, reason: slot.reason, fingerprint: slot.fingerprint });
         } else if (slot.state === 'active') {
           // WO-06A: reclassify against the authoritative saved record.
-          const fresh = await refreshRecord(logDate);
-          if (token !== loadTokenRef.current) return;
+          const fresh = await refreshRecord(date);
+          if (!isActionCurrent(action)) return;
           if (!fresh.ok) {
             setInvalidInfo(null);
             setPromptKind(null);
@@ -519,7 +564,7 @@ export function LogScreen() {
           }
           const rec = fresh.value ?? undefined;
           promptRecordRef.current = rec;
-          const baseDraft = draftFromRecord(rec, logDate);
+          const baseDraft = draftFromRecord(rec, date);
           setDraft(baseDraft);
           setSavedDraft(baseDraft);
           setInvalidInfo(null);
@@ -538,14 +583,14 @@ export function LogScreen() {
       return;
     }
     void refreshDrafts();
-    const freshRec = await refreshRecord(logDate);
-    if (token !== loadTokenRef.current) return;
+    const freshRec = await refreshRecord(date);
+    if (!isActionCurrent(action)) return;
     if (!freshRec.ok) {
       setError(SAVED_RECORD_READ_ERROR);
       setSlotMode('error');
       return;
     }
-    enterFreeSlot(slotEpoch, result.value.revision, freshRec.value ?? undefined);
+    enterFreeSlot(epoch, result.value.revision, freshRec.value ?? undefined);
     setError(null);
     setStatusMsg(null);
   };
@@ -590,8 +635,11 @@ export function LogScreen() {
   };
 
   const openRecordConflict = async () => {
-    const fresh = await refreshRecord(logDate);
+    const action = beginAction();
+    const fresh = await refreshRecord(action.date);
+    if (!isActionCurrent(action)) return false;
     if (fresh.ok && fresh.value) {
+      setRecordConflictError(null);
       setRecordConflict({ observedSignature: savedRecordSignature(fresh.value) });
       return false;
     }
@@ -618,6 +666,8 @@ export function LogScreen() {
 
   const handleSave = async () => {
     if (slotMode !== 'editable' || busyLabel !== null || !sessionRef.current) return;
+    const action = beginAction();
+    const session = sessionRef.current;
     setError(null);
     setStatusMsg(null);
     if (draftActionError) reportDraftActionError(null);
@@ -627,7 +677,8 @@ export function LogScreen() {
     const mode = base.recordExists ? 'update' : 'create';
     const baseSignature = base.recordExists ? base.recordSignature : null;
     setBusyLabel('Saving…');
-    const result = await sessionRef.current.finalizeSave(record, mode, baseSignature);
+    const result = await session.finalizeSave(record, mode, baseSignature);
+    if (!isActionCurrent(action)) return;
     setBusyLabel(null);
     if (result.ok) {
       applySaveSuccess(result.record);
@@ -646,12 +697,16 @@ export function LogScreen() {
 
   const handleOverwrite = async () => {
     if (!recordConflict || !sessionRef.current || busyLabel !== null) return;
+    const action = beginAction();
+    const session = sessionRef.current;
     const observedSignature = recordConflict.observedSignature;
     const record = validateForSave();
     if (!record) return;
+    setRecordConflictError(null);
     setRecordConflict(null);
     setBusyLabel('Saving…');
-    const result = await sessionRef.current.finalizeOverwrite(record, observedSignature);
+    const result = await session.finalizeOverwrite(record, observedSignature);
+    if (!isActionCurrent(action)) return;
     setBusyLabel(null);
     if (result.ok) {
       applySaveSuccess(result.record);
@@ -666,21 +721,35 @@ export function LogScreen() {
   };
 
   const handleReviewSavedRecord = async () => {
+    const action = beginAction();
+    const date = action.date;
+    setRecordConflictError(null);
+    const fresh = await refreshRecord(date);
+    if (!isActionCurrent(action)) return;
+    if (!fresh.ok) {
+      // WO-06A.1: never fall back to cached/in-memory records when the
+      // authoritative read fails; keep the conflict dialog and draft intact.
+      setRecordConflictError(SAVED_RECORD_READ_ERROR);
+      return;
+    }
+    const current = fresh.value ?? undefined;
+    const nextSaved = draftFromRecord(current, date);
     setRecordConflict(null);
-    const fresh = await refreshRecord(logDate);
-    const current = fresh.ok ? fresh.value ?? undefined : recordsRef.current.find((item) => item.date === logDate);
-    const nextSaved = draftFromRecord(current, logDate);
+    setRecordConflictError(null);
     setSavedDraft(nextSaved);
     setDraftDirty(draftSignature(draftRef.current) !== draftSignature(nextSaved));
     setStatusMsg('Showing the saved record as it now is. Your draft is still here.');
   };
 
   const openReviewLatest = async () => {
+    const action = beginAction();
+    const date = action.date;
     setReviewOpen(true);
     setReviewLoading(true);
     setReviewSlot(null);
     setPromptError(null);
-    const res = await getDraft(logDate);
+    const res = await getDraft(date);
+    if (!isActionCurrent(action)) return;
     setReviewLoading(false);
     if (res.ok) {
       setSlotEpoch(res.value.epoch);
@@ -693,8 +762,13 @@ export function LogScreen() {
 
   const handleLoadLatestDraft = async () => {
     if (!reviewSlot || reviewSlot.state !== 'active') return;
+    const action = beginAction();
+    const date = action.date;
+    const slot = reviewSlot;
+    const epoch = slotEpoch;
     setPromptBusy(true);
-    const freshRecord = await refreshRecord(logDate);
+    const freshRecord = await refreshRecord(date);
+    if (!isActionCurrent(action)) return;
     if (!freshRecord.ok) {
       setPromptBusy(false);
       setPromptError(SAVED_RECORD_READ_ERROR);
@@ -703,22 +777,23 @@ export function LogScreen() {
     const rec = freshRecord.value ?? undefined;
     const sessionId = secureRandomId();
     const adopted = await adoptDraft({
-      date: logDate,
-      epoch: slotEpoch,
-      expectedRevision: reviewSlot.row.revision,
+      date,
+      epoch,
+      expectedRevision: slot.row.revision,
       sessionId,
     });
+    if (!isActionCurrent(action)) return;
     setPromptBusy(false);
     if (!adopted.ok) {
       setReviewOpen(false);
-      await refreshPromptState('The draft changed again in another window. The prompt was refreshed.');
+      await refreshPromptState('The draft changed again in another window. The prompt was refreshed.', action);
       return;
     }
     promptRecordRef.current = rec;
-    const baseDraft = draftFromRecord(rec, logDate);
-    const rowDraft = reviewSlot.row.draft;
+    const baseDraft = draftFromRecord(rec, date);
+    const rowDraft = slot.row.draft;
     const dirty = draftSignature(rowDraft) !== draftSignature(baseDraft);
-    draftBaseRef.current = reviewSlot.row.base;
+    draftBaseRef.current = slot.row.base;
     createSession(adopted.value.fence, sessionId);
     setDraft(rowDraft);
     setSavedDraft(baseDraft);
@@ -731,34 +806,43 @@ export function LogScreen() {
   };
 
   const handleShowSavedRecord = async () => {
+    const action = beginAction();
+    const date = action.date;
+    const epoch = slotEpoch;
+    const revision = reviewSlot && reviewSlot.state === 'cleared' ? reviewSlot.revision : 0;
     setReviewOpen(false);
-    const fresh = await refreshRecord(logDate);
+    const fresh = await refreshRecord(date);
+    if (!isActionCurrent(action)) return;
     if (!fresh.ok) {
       setError(SAVED_RECORD_READ_ERROR);
       setSlotMode('error');
       return;
     }
     const rec = fresh.value ?? undefined;
-    const revision = reviewSlot && reviewSlot.state === 'cleared' ? reviewSlot.revision : 0;
-    enterFreeSlot(slotEpoch, revision, rec);
+    enterFreeSlot(epoch, revision, rec);
     setError(null);
     setStatusMsg(null);
   };
 
   const handleReloadDate = async () => {
     const token = ++loadTokenRef.current;
+    const date = logDate;
+    actionSeqRef.current += 1;
     disposeSession(false);
     setReviewOpen(false);
+    setReviewLoading(false);
+    setReviewSlot(null);
+    setPromptBusy(false);
     setRecordConflict(null);
+    setRecordConflictError(null);
     setError(null);
     setStatusMsg(null);
     setRecovered(false);
     setPromptError(null);
     reportDraftActionError(null);
     setSlotMode('loading');
-    const date = logDate;
     const fresh = await getDraft(date);
-    if (token !== loadTokenRef.current) return;
+    if (!isLoadCurrent(token, date)) return;
     if (!fresh.ok) {
       setError(fresh.error.message);
       setSlotMode('error');
@@ -768,7 +852,7 @@ export function LogScreen() {
     // WO-06A: use the authoritative saved record; never fall back silently
     // to the possibly stale in-memory snapshot when the read fails.
     const recRes = await refreshRecord(date);
-    if (token !== loadTokenRef.current) return;
+    if (!isLoadCurrent(token, date)) return;
     if (!recRes.ok) {
       setError(RECORD_READ_ERROR);
       setPromptOpen(false);
@@ -789,7 +873,7 @@ export function LogScreen() {
       setPromptOpen(true);
       setSlotMode('prompt');
     } else if (slot.state === 'invalid') {
-      setInvalidInfo({ date: logDate, reason: slot.reason, fingerprint: slot.fingerprint });
+      setInvalidInfo({ date, reason: slot.reason, fingerprint: slot.fingerprint });
       setSlotMode('invalid');
     } else {
       enterFreeSlot(fresh.value.epoch, slot.state === 'cleared' ? slot.revision : 0, rec);
@@ -799,7 +883,10 @@ export function LogScreen() {
   const handleDelete = async () => {
     setConfirmDelete(false);
     if (busyLabel !== null) return;
-    const result = await deleteRecord(logDate);
+    const action = beginAction();
+    const date = action.date;
+    const result = await deleteRecord(date);
+    if (!isActionCurrent(action)) return;
     if (!result.ok) {
       setError(result.error.message);
       return;
@@ -808,8 +895,9 @@ export function LogScreen() {
     // and re-read the slot so any later edit starts from the observed revision.
     disposeSession(false);
     void refreshDrafts();
-    const fresh = await getDraft(logDate);
-    const rec = recordsRef.current.find((record) => record.date === logDate);
+    const fresh = await getDraft(date);
+    if (!isActionCurrent(action)) return;
+    const rec = recordsRef.current.find((record) => record.date === date);
     if (fresh.ok) {
       setSlotEpoch(fresh.value.epoch);
       const slot = fresh.value.slot;
@@ -819,7 +907,7 @@ export function LogScreen() {
         enterFreeSlot(fresh.value.epoch, 0, undefined);
       }
     } else {
-      const blank = blankDraft(logDate);
+      const blank = blankDraft(date);
       setDraft(blank);
       setSavedDraft(blank);
       setSlotMode('error');
@@ -1165,10 +1253,19 @@ export function LogScreen() {
         open={recordConflict !== null}
         title="This day was changed in another window"
         description={`The saved record for ${formatLongDate(logDate)} changed after you started editing.`}
-        onClose={() => setRecordConflict(null)}
+        onClose={() => {
+          setRecordConflict(null);
+          setRecordConflictError(null);
+        }}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRecordConflict(null)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setRecordConflict(null);
+                setRecordConflictError(null);
+              }}
+            >
               Cancel
             </Button>
             <Button variant="secondary" onClick={() => void handleReviewSavedRecord()}>
@@ -1184,6 +1281,11 @@ export function LogScreen() {
           Overwrite with my draft replaces the saved record for this date with your draft. Review saved record shows
           the saved record as it now is and keeps your draft in this window. Nothing is changed until you choose.
         </p>
+        {recordConflictError && (
+          <p role="alert" className="field-error">
+            {recordConflictError}
+          </p>
+        )}
       </Dialog>
 
       <Dialog

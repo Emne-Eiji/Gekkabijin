@@ -5,7 +5,7 @@
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
 WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
 workspace boundary correction, WO-03C, WO-04, WO-05, WO-05A, WO-05B,
-WO-05C and WO-06
+WO-05C, WO-06, WO-06A and WO-06A.1
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -99,7 +99,11 @@ then the documents below as needed.
   explicit startup and per-date recovery, explicit overwrite and deletion
   integration; drafts remain unencrypted, are excluded from export/import and
   are cleared by full deletion; recovery never saves a record. Implementation
-  awaits owner review. `BroadcastChannel` (Stage 5) is excluded. Nothing is
+  awaits owner review. **WO-06A** (2026-12-28) added the pending-debounce
+  races, deferred-Save barrier and fresh-record recovery classification;
+  **WO-06A.1** (2026-12-28) removed the stale saved-record review fallback
+  and fences asynchronous recovery handlers against date, load and operation
+  changes. `BroadcastChannel` (Stage 5) is excluded. Nothing is
   merged to `main`. See
   [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and

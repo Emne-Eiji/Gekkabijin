@@ -29,12 +29,19 @@ declare global {
   interface Window {
     __gekkabijinTestSaveBarrier?: TestBarrierControl;
     __gekkabijinTestDraftWriteBarrier?: TestBarrierControl;
+    __gekkabijinTestRecordReadBarrier?: TestBarrierControl;
+    __gekkabijinTestDiscardInvalidBarrier?: TestBarrierControl;
+    __gekkabijinTestRecordReadComplete?: number;
   }
 }
 
-async function waitAtBarrier(
-  name: '__gekkabijinTestSaveBarrier' | '__gekkabijinTestDraftWriteBarrier',
-): Promise<void> {
+type BarrierName =
+  | '__gekkabijinTestSaveBarrier'
+  | '__gekkabijinTestDraftWriteBarrier'
+  | '__gekkabijinTestRecordReadBarrier'
+  | '__gekkabijinTestDiscardInvalidBarrier';
+
+async function waitAtBarrier(name: BarrierName): Promise<void> {
   if (!import.meta.env.DEV) return;
   if (typeof window === 'undefined') return;
   const control = window[name];
@@ -56,4 +63,26 @@ export function waitForTestSaveBarrier(): Promise<void> {
 /** Wait while a test holds a draft autosave write in the development build; no-op otherwise. */
 export function waitForTestDraftWriteBarrier(): Promise<void> {
   return waitAtBarrier('__gekkabijinTestDraftWriteBarrier');
+}
+
+/** Wait while a test holds an authoritative saved-record read in the development build; no-op otherwise. */
+export function waitForTestRecordReadBarrier(): Promise<void> {
+  return waitAtBarrier('__gekkabijinTestRecordReadBarrier');
+}
+
+/** Wait while a test holds an invalid-draft discard in the development build; no-op otherwise. */
+export function waitForTestDiscardInvalidBarrier(): Promise<void> {
+  return waitAtBarrier('__gekkabijinTestDiscardInvalidBarrier');
+}
+
+/**
+ * Development/test-only completion marker for the recovery fencing tests. It
+ * runs immediately after the repository record read resolves, so a test can
+ * wait deterministically for the pending recovery handler to resume (its
+ * continuation runs in the same microtask batch). No-op in production builds.
+ */
+export function markTestRecordReadComplete(): void {
+  if (!import.meta.env.DEV) return;
+  if (typeof window === 'undefined') return;
+  window.__gekkabijinTestRecordReadComplete = (window.__gekkabijinTestRecordReadComplete ?? 0) + 1;
 }

@@ -8,6 +8,13 @@
 **Parent work:** `docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`, `docs/reports/WO-06-OWNER-DECISIONS.md`
 **Status:** Follow-up implementation complete and agent-verified; **awaits owner review**. Neither WO-06 nor WO-06A is owner-accepted. Owner acceptance is not claimed.
 
+> **Follow-up (WO-06A.1, 2026-12-28):** a narrow corrective follow-up closes the
+> two WO-06A review defects: the stale saved-record fallback in Review saved
+> record and inconsistent asynchronous recovery fencing. It is recorded in
+> `docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md`. This original
+> WO-06A report is preserved as historical record; the R1 protocol, schema and
+> debounce are unchanged by the follow-up.
+
 ---
 
 ## 1. Authorization and verified starting refs

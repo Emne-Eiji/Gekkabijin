@@ -937,13 +937,19 @@ interface BarrierControl {
   release: (() => void) | null;
 }
 
-async function holdBarrier(page: Page, name: '__gekkabijinTestSaveBarrier' | '__gekkabijinTestDraftWriteBarrier') {
+type BarrierName =
+  | '__gekkabijinTestSaveBarrier'
+  | '__gekkabijinTestDraftWriteBarrier'
+  | '__gekkabijinTestRecordReadBarrier'
+  | '__gekkabijinTestDiscardInvalidBarrier';
+
+async function holdBarrier(page: Page, name: BarrierName) {
   await page.evaluate((key) => {
     (window as unknown as Record<string, BarrierControl>)[key] = { hold: true, release: null };
   }, name);
 }
 
-async function waitBarrierHeld(page: Page, name: '__gekkabijinTestSaveBarrier' | '__gekkabijinTestDraftWriteBarrier') {
+async function waitBarrierHeld(page: Page, name: BarrierName) {
   await expect
     .poll(
       () =>
@@ -956,7 +962,7 @@ async function waitBarrierHeld(page: Page, name: '__gekkabijinTestSaveBarrier' |
     .toBe(true);
 }
 
-async function releaseBarrier(page: Page, name: '__gekkabijinTestSaveBarrier' | '__gekkabijinTestDraftWriteBarrier') {
+async function releaseBarrier(page: Page, name: BarrierName) {
   await page.evaluate((key) => {
     const control = (window as unknown as Record<string, BarrierControl>)[key];
     if (!control || typeof control.release !== 'function') {
@@ -1249,4 +1255,255 @@ test('WO-06A recovery classification shows an honest error and leaves the stored
     'saved baseline',
   );
   await page.evaluate(() => (window as unknown as { __restoreGet?: () => void }).__restoreGet?.());
+});
+
+async function recordReadCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () => (window as unknown as { __gekkabijinTestRecordReadComplete?: number }).__gekkabijinTestRecordReadComplete ?? 0,
+  );
+}
+
+async function putStoredRecordNote(page: Page, date: string, note: string) {
+  await page.evaluate(
+    async ({ date, note }) => {
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gekkabijin');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('records', 'readwrite');
+          tx.objectStore('records').put({ date, journal: { notes: note } });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      });
+    },
+    { date, note },
+  );
+}
+
+test('WO-06A.1 saved-record review shows a read error, keeps the conflict and draft intact, and succeeds later', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved base' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A.1 local draft text');
+  await waitStoredDraft(page, today, 'WO-06A.1 local draft text');
+
+  // Change the stored record after the draft started so Save reaches the
+  // saved-record conflict dialog.
+  await putStoredRecordNote(page, today, 'changed in another window');
+  await page.getByRole('button', { name: 'Save record' }).click();
+  const conflict = page.getByRole('dialog', { name: 'This day was changed in another window' });
+  await expect(conflict).toBeVisible();
+
+  // Fail the authoritative record read for the Review saved record action only.
+  await page.evaluate(() => {
+    const proto = IDBObjectStore.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const original = proto.get;
+    (window as unknown as { __restoreGet?: () => void }).__restoreGet = () => {
+      proto.get = original;
+    };
+    proto.get = function (this: IDBObjectStore, ...args: unknown[]) {
+      if (this.name === 'records') throw new DOMException('Injected get failure', 'UnknownError');
+      return original.apply(this, args);
+    };
+  });
+  await conflict.getByRole('button', { name: 'Review saved record' }).click();
+  // Explicit read-error state inside the still-open conflict dialog.
+  await expect(conflict).toBeVisible();
+  await expect(conflict.getByRole('alert')).toContainText(/saved record for this date could not be read/i);
+  await expect(conflict).toContainText(/changed after you started editing/i);
+  // The draft is unchanged and unsaved; no stale cached record resolved the conflict.
+  await expect(notes(page)).toHaveValue('WO-06A.1 local draft text');
+  expect(await activeDraftNotes(page, today)).toBe('WO-06A.1 local draft text');
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe(
+    'changed in another window',
+  );
+  expect((await readStore(page, 'drafts')).find((row) => row.date === today)?.state).toBe('active');
+
+  // Restore the read; a later review works normally and keeps the draft.
+  await page.evaluate(() => (window as unknown as { __restoreGet?: () => void }).__restoreGet?.());
+  await conflict.getByRole('button', { name: 'Review saved record' }).click();
+  await expect(conflict).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Showing the saved record as it now is. Your draft is still here.' })
+      .first(),
+  ).toBeVisible();
+  await expect(notes(page)).toHaveValue('WO-06A.1 local draft text');
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe(
+    'changed in another window',
+  );
+  expect(await activeDraftNotes(page, today)).toBe('WO-06A.1 local draft text');
+});
+
+test('WO-06A.1 pending recovery completion after date change does not mutate the new date', async ({ page }) => {
+  const today = daysAgo(0);
+  const yesterday = daysAgo(1);
+  await seedJournal(page, [
+    { date: today, journal: { notes: 'A saved base' } },
+    { date: yesterday, journal: { notes: 'B saved base' } },
+  ]);
+  await openLog(page);
+  await notes(page).fill('A deferred recovery draft');
+  await waitStoredDraft(page, today, 'A deferred recovery draft');
+
+  // Reload on #log: dismiss the startup list, then choose Not now in the
+  // per-date prompt so the date is read-only in the deferred state.
+  await reloadToday(page);
+  await recoveryDialog(page).getByRole('button', { name: 'Not now' }).click();
+  const prompt = page.getByRole('dialog', { name: 'Recover unsaved draft?' });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.getByRole('button', { name: 'Review draft' })).toBeVisible();
+  await expect(notes(page)).toBeDisabled();
+
+  const readsBefore = await recordReadCount(page);
+  await holdBarrier(page, '__gekkabijinTestRecordReadBarrier');
+  await page.getByRole('button', { name: 'Review draft' }).click();
+  await waitBarrierHeld(page, '__gekkabijinTestRecordReadBarrier');
+
+  // Navigate to date B while A's recovery review is pending at the boundary.
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await expect(notes(page)).toHaveValue('B saved base');
+  await expect(notes(page)).toBeEnabled();
+
+  // Release the held read and wait deterministically for the read completion
+  // marker; the stale handler continuation runs in the same microtask batch.
+  await releaseBarrier(page, '__gekkabijinTestRecordReadBarrier');
+  await expect.poll(() => recordReadCount(page), { timeout: 8000 }).toBeGreaterThan(readsBefore);
+
+  // B's UI and recovery state are unchanged by A's stale result.
+  await expect(notes(page)).toHaveValue('B saved base');
+  await expect(notes(page)).toBeEnabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Review draft' })).toHaveCount(0);
+  await expect(page.locator('.log-actions__hint')).toHaveText('You can save a partial record at any time.');
+  // Neither date's persisted record or draft changed or was discarded.
+  expect(await activeDraftNotes(page, today)).toBe('A deferred recovery draft');
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe('A saved base');
+  expect((await readStore(page, 'records')).find((row) => row.date === yesterday)?.journal?.notes).toBe(
+    'B saved base',
+  );
+
+  // B remains usable: edit, autosave and Save work on B only; no session for A
+  // is installed into B's active editor.
+  await notes(page).fill('B edited after stale release');
+  await waitStoredDraft(page, yesterday, 'B edited after stale release');
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect
+    .poll(async () => (await readStore(page, 'records')).find((row) => row.date === yesterday)?.journal?.notes)
+    .toBe('B edited after stale release');
+  await waitClearedSlot(page, yesterday);
+  expect(await activeDraftNotes(page, today)).toBe('A deferred recovery draft');
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe('A saved base');
+});
+
+test('WO-06A.1 pending recovery completion after leaving the Log does not change stored data', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved base' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A.1 unmount recovery draft');
+  await waitStoredDraft(page, today, 'WO-06A.1 unmount recovery draft');
+
+  await reloadToday(page);
+  await recoveryDialog(page).getByRole('button', { name: 'Not now' }).click();
+  const prompt = page.getByRole('dialog', { name: 'Recover unsaved draft?' });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.getByRole('button', { name: 'Review draft' })).toBeVisible();
+
+  const draftsBefore = await readStore(page, 'drafts');
+  const recordsBefore = await readStore(page, 'records');
+  const readsBefore = await recordReadCount(page);
+  await holdBarrier(page, '__gekkabijinTestRecordReadBarrier');
+  await page.getByRole('button', { name: 'Review draft' }).click();
+  await waitBarrierHeld(page, '__gekkabijinTestRecordReadBarrier');
+
+  // Leave the Log (unmount the component instance) while the review is pending.
+  await navTo(page, 'Today');
+  await releaseBarrier(page, '__gekkabijinTestRecordReadBarrier');
+  await expect.poll(() => recordReadCount(page), { timeout: 8000 }).toBeGreaterThan(readsBefore);
+  // The obsolete instance's completion changed nothing in storage.
+  expect(await readStore(page, 'drafts')).toEqual(draftsBefore);
+  expect(await readStore(page, 'records')).toEqual(recordsBefore);
+
+  // Returning to the Log opens the normal recovery prompt with the draft intact.
+  await navTo(page, 'Log');
+  const recovered = page.getByRole('dialog', { name: 'Recover unsaved draft?' });
+  await expect(recovered).toBeVisible();
+  await recovered.getByRole('button', { name: 'Restore draft', exact: true }).click();
+  await expect(notes(page)).toHaveValue('WO-06A.1 unmount recovery draft');
+  await expect(notes(page)).toBeEnabled();
+});
+
+test('WO-06A.1 pending invalid-draft discard after date change does not mutate the new date', async ({ page }) => {
+  const today = daysAgo(0);
+  const yesterday = daysAgo(1);
+  await seedJournal(page, [
+    { date: today, journal: { notes: 'A saved base' } },
+    { date: yesterday, journal: { notes: 'B saved base' } },
+  ]);
+  await page.evaluate(async (date) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('gekkabijin');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('drafts', 'readwrite');
+        tx.objectStore('drafts').put({ date, formatVersion: 99, garbage: 'WO-06A.1 corrupt row' });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  }, today);
+
+  await reloadToday(page);
+  await recoveryDialog(page).getByRole('button', { name: 'Not now' }).click();
+  await openLog(page);
+  await expect(page.getByRole('alert').filter({ hasText: /unreadable/i }).first()).toBeVisible();
+
+  await holdBarrier(page, '__gekkabijinTestDiscardInvalidBarrier');
+  await page.getByRole('button', { name: 'Discard unreadable draft' }).click();
+  await waitBarrierHeld(page, '__gekkabijinTestDiscardInvalidBarrier');
+
+  // Navigate to date B while A's invalid-draft discard is pending.
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await expect(notes(page)).toHaveValue('B saved base');
+  await expect(notes(page)).toBeEnabled();
+
+  await releaseBarrier(page, '__gekkabijinTestDiscardInvalidBarrier');
+  await expect
+    .poll(async () => (await readStore(page, 'drafts')).some((row) => row.garbage === 'WO-06A.1 corrupt row'))
+    .toBe(false);
+
+  // B's UI and recovery state are unchanged by A's stale discard completion.
+  await expect(notes(page)).toHaveValue('B saved base');
+  await expect(notes(page)).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.log-actions__hint')).toHaveText('You can save a partial record at any time.');
+  expect(await activeDraftNotes(page, today)).toBeNull();
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe('A saved base');
+  expect((await readStore(page, 'records')).find((row) => row.date === yesterday)?.journal?.notes).toBe(
+    'B saved base',
+  );
+
+  // B remains usable; no session or draft for A is installed into B.
+  await notes(page).fill('B edited after invalid discard');
+  await waitStoredDraft(page, yesterday, 'B edited after invalid discard');
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect
+    .poll(async () => (await readStore(page, 'records')).find((row) => row.date === yesterday)?.journal?.notes)
+    .toBe('B edited after invalid discard');
+  await waitClearedSlot(page, yesterday);
+  expect(await activeDraftNotes(page, today)).toBeNull();
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe('A saved base');
 });

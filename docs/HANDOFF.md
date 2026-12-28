@@ -87,6 +87,15 @@ from production builds), and authoritative saved-record refresh before
 recovery classification (with an honest error state on read failure and a
 long-lived-tab regression test). Implementation awaits owner review
 (`docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`).
+**WO-06A.1 (2026-12-28)** is a corrective follow-up on `progress`: Review
+saved record no longer falls back to cached in-memory records when its
+authoritative read fails (it shows an explicit error inside the open conflict
+dialog and keeps the draft and its base snapshot unchanged), and every
+asynchronous recovery/Log handler fences its result against the captured
+date, load generation and operation generation after each await. Four new
+deterministic browser tests cover the read-error path and stale recovery
+completion after a date change or component unmount; implementation awaits
+owner review (`docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md`).
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -307,6 +316,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/reports/WO-06-OWNER-DECISIONS.md` | WO-06 owner-decision record: the decisions authorized in the WO-06 work order (R1 design, local unencrypted drafts, explicit recovery, no BroadcastChannel, v3 downgrade limitation) |
 | `docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06 implementation completion report: stages, commits, schema v3, protocol, session lifecycle, verification results, limitations and deferred items |
 | `docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06A follow-up report: pending-debounce races, deferred-Save UI barrier, fresh-record recovery classification and long-lived-tab regression, verification results and limitations |
+| `docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06A.1 corrective report: saved-record review read-error state (no stale fallback), async recovery fencing and operation-generation audit, deterministic race tests, verification results and limitations |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |

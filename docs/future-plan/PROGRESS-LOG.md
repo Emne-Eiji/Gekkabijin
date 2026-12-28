@@ -592,3 +592,26 @@ evidence lives in stage reports under `docs/reports/`.
   and a read-failure test.
 - **Status:** implemented and verified on `progress`; awaits owner review.
   Report: `docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`.
+
+## 2026-12-28 — WO-06A.1 Recovery async fencing and read-failure handling
+
+- **Corrective follow-up:** closes the two WO-06A review defects on `progress`
+  without changing the R1 protocol, schema, epoch/revision/owner-token rules,
+  autosave debounce, export/import, CSP, service worker, domain or dependency
+  set; no `BroadcastChannel`.
+- **Defect A:** Review saved record now requires a successful authoritative
+  repository read. A failed read shows an explicit error inside the still-open
+  saved-record conflict dialog, preserves the conflict state and leaves the
+  draft and its base snapshot unchanged; no cached in-memory record is used.
+  A later successful review works normally.
+- **Defect B:** every asynchronous recovery/Log handler captures the active
+  date, load generation and operation generation before its first await and
+  checks them after every await, so a stale completion cannot update a newer
+  date's UI, prompt, conflict state, session or stored draft, or display an
+  error/clear busy state for a newer operation. A development-build-only
+  record-read and invalid-discard barrier (absent from production builds)
+  supports four new deterministic browser tests: read-error review, pending
+  recovery review after date change, pending completion after leaving the Log,
+  and pending invalid-draft discard after date change.
+- **Status:** implemented and verified on `progress`; awaits owner review.
+  Report: `docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md`.
