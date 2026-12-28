@@ -4,8 +4,11 @@
 **Document:** docs/STORAGE-AND-OFFLINE.md
 **Status:** Implemented under WO-03 (Stages C–F) and completed under WO-03A
 (2026-12-19) on `progress`; security headers and the dirty-draft update
-confirmation were added under WO-05 (2026-12-22), and the WebKit first-install
-update-banner defect was corrected under WO-05B (2026-12-25). Import apply
+confirmation were added under WO-05 (2026-12-22); the WebKit first-install
+update-banner defect was corrected under WO-05B (2026-12-25); WO-06
+(2026-12-27) added schema v3 with durable local Log drafts (database epoch,
+per-date revision, owner-token fencing, transactional adoption, startup and
+per-date recovery, and explicit Save/overwrite/delete integration). Import apply
 follows the approved O-01 rule (merge by default, replacement only after
 explicit destructive confirmation). Calendar marker artwork and wording are
 accepted and implemented under O-06 (owner decision, 2026-12-22): the existing
@@ -20,22 +23,38 @@ not change any approved specification; the governing rules remain
 
 ## 1. Local storage
 
-- **Engine:** IndexedDB, database name `gekkabijin`, schema version `2`
+- **Engine:** IndexedDB, database name `gekkabijin`, schema version `3`
   (`src/storage/schema.ts`).
 - **Object stores:**
   - `records` — one `DayRecord` per local calendar date, keyed by `date`.
   - `preferences` — one row, key `app`, holding the `StoredPreferences`
     (theme, estimate visibility, first-use acknowledgement, boundary-question
     answers, question presentations, reminder dismissals).
+  - `drafts` — one Log draft slot per local calendar date, keyed by `date`.
+    An active row holds the draft content, its base snapshot (whether a record
+    existed, its content signature and timestamp), a monotonic per-date
+    revision, a random owner token and a diagnostic session id. A discarded
+    or saved slot becomes a cleared tombstone that keeps the date and the
+    revision and holds no draft content.
+  - `draftMeta` — one row, key `meta`, holding `formatVersion` and the random
+    database epoch. A missing or corrupt meta row fails closed; ordinary
+    operations never silently mint a new epoch.
 - **Nothing derived is stored.** Episodes, completed periods, intervals,
   statistics, estimates and calendar markers are recomputed from the records
   on every load.
 - **Migrations:** ordered steps in `MIGRATIONS`. Version 1 created the stores;
   version 2 adds `onboardingAcknowledged: false` to an existing version 1
-  preferences row while preserving all other values. A malformed preference
-  row is left unchanged and reported as corrupt; it is never repaired into
-  different meaning. The upgrade transaction is all-or-nothing. A database
-  written by a newer schema is never downgraded (`STORAGE_VERSION_TOO_NEW`).
+  preferences row while preserving all other values. Version 3 creates the
+  `drafts` and `draftMeta` stores and seeds the initial epoch inside the same
+  versionchange transaction. The epoch and owner tokens use the injected
+  random-ID generator (`randomId`, default `crypto.randomUUID` with a
+  `crypto.getRandomValues` UUID v4 fallback; no `Math.random()`). A malformed
+  preference row is left unchanged and reported as corrupt; it is never
+  repaired into different meaning. The upgrade transaction is all-or-nothing,
+  so a migration failure leaves the previous version and data unchanged.
+  A database written by a newer schema is never downgraded
+  (`STORAGE_VERSION_TOO_NEW`). **Downgrade limitation:** a v2 build cannot open
+  a v3 database; fix forward rather than silently downgrading.
 - **Validation at the boundary:** every write passes `validateDayRecord`
   (`src/domain/validation.ts`) before a transaction starts. A create on an
   existing date is rejected (`DUPLICATE_DATE`); an update to a missing date is
@@ -70,6 +89,48 @@ not change any approved specification; the governing rules remain
   action; it does not fall back to memory-only records.
 - **Encryption:** none. Browser storage is not automatically encrypted; see
   the Privacy panel and the public README.
+
+### 1.1 Unsaved Log drafts (WO-06)
+
+- **Local and unencrypted:** unsaved Log drafts live in the same browser
+  database as records, are not encrypted, have no automatic expiry and are
+  excluded from export and import. Only **Save record** turns a draft into a
+  record. Recovery, restore and `Not now` never write a `DayRecord`.
+- **Autosave:** while the Log editor is dirty, a trailing 500 ms debounce
+  writes the draft through a serialized promise queue. Clean content writes
+  nothing. A `DRAFT_CONFLICT` suspends autosave without a retry loop; a
+  storage failure keeps the in-memory text and dirty state. `visibilitychange`
+  flush is best effort, and `beforeunload` only warns — it is not a save.
+- **Concurrency:** every conditional operation runs in one IndexedDB
+  `readwrite` transaction that compares the database epoch, the per-date
+  revision and the random owner token (`DraftFence`) before writing. There is
+  no timestamp-based conflict resolution and a failed check changes nothing.
+  `DRAFT_CONFLICT` (slot changed) and `RECORD_CONFLICT` (saved record changed)
+  are distinct outcomes. No `BroadcastChannel` is used.
+- **Recovery:** startup lists unsaved drafts by date only (no content hints);
+  unreadable draft rows are listed separately with a plain-word reason and are
+  discard-only. Per-date opening blocks editing until the slot is resolved:
+  Restore adopts ownership transactionally, Discard adopts then conditionally
+  discards, and `Not now` leaves the date read-only with a **Review draft**
+  action. An adoption conflict refreshes the prompt; it is never silent.
+- **Save, overwrite and successor session:** Save writes the record and the
+  cleared tombstone in one transaction. After success the old session
+  generation is ended permanently and a new generation starts with
+  `ownerToken: null` at the returned tombstone revision, so a later edit
+  creates a new active draft at `revision + 1`. A saved-record conflict shows
+  an explicit dialog; **Overwrite with my draft** uses the observed record
+  content signature and the exact fence in one transaction.
+- **Deletion, replace and import:** deleting a record writes a cleared
+  tombstone in the same transaction as the record delete, fencing stale draft
+  writers. Import replace and `replaceAll` clear all draft slots and
+  regenerate the epoch in the same transaction; merge preserves slots and the
+  epoch. Full deletion clears records, preferences, drafts and tombstones and
+  writes a new epoch in the clear transaction, reports `draftsCleared` and
+  truthfully reports blocked, failed and successful states.
+- **Durability guarantee and limits:** the last committed draft survives
+  refresh, tab closure and crash. Edits in the debounce window, a crash before
+  the transaction commits, browser storage eviction, cleared site data and
+  private-window storage limits can still lose the latest or all drafts.
 
 ## 2. Export file
 
@@ -261,11 +322,14 @@ claims complete deletion when the underlying operation did not succeed.
 
 ## 7. What is not present
 
-- No automatic draft persistence or draft recovery. **Boundary of the draft
-  guard:** it protects in-app transitions only. An unsaved in-memory Log draft
-  can be lost on browser refresh, tab closure, browser crash, operating system
-  termination or power loss. No `beforeunload` prompt is added; saved records
-  are not affected and remain in IndexedDB.
+- No encryption, automatic draft expiry, persistent-storage request,
+  `BroadcastChannel` notification or backend/telemetry. **Limits of draft
+  durability:** the last committed draft survives refresh, tab closure and
+  crash, but edits inside the 500 ms debounce window, a crash before a
+  transaction commits, storage eviction, cleared browser data and private
+  windows can still lose recent or all drafts. A `beforeunload` warning is
+  best effort only, not a save. Saved records are not affected and remain in
+  IndexedDB. A v2 build cannot open a v3 database (fix forward).
 - No backend, account, cloud sync, analytics, telemetry or remote asset.
 - No push notification, badge or notification permission request (D-25).
 - No background sync and no storage of personal data in URLs, logs or caches.

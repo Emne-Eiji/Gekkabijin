@@ -230,6 +230,22 @@ Rules:
   daily-log draft without an explicit choice (see `docs/STORAGE-AND-OFFLINE.md`
   §5–§6). The E2E suite runs in Chromium, Firefox and WebKit projects; WO-05B
   corrected a WebKit first-install update-banner defect with a regression test.
+- Unsaved Log draft durability (WO-06, R1): IndexedDB schema v3 adds `drafts`
+  (one slot per date with a monotonic revision, owner token and base snapshot;
+  cleared tombstones retain date and revision) and `draftMeta` (one database
+  epoch row). Every concurrency check runs in one readwrite transaction over
+  epoch, revision and owner token; there is no timestamp conflict resolution.
+  The Log controller autosaves after a 500 ms debounce through a serialized
+  queue and finalizes Save, discard and clean reversion with generation
+  fencing. After a successful Save the old generation ends and a successor
+  session starts with no owner token at the returned tombstone revision.
+  Recovery is explicit (startup list by date only, per-date prompt, `Not now`
+  keeps the date read-only, unreadable rows are discard-only) and never saves
+  a record. Drafts are unencrypted, excluded from export/import, have no
+  automatic expiry, and are cleared (with tombstones and a new epoch) by full
+  deletion; import replace and `replaceAll` clear slots and regenerate the
+  epoch while merge preserves them. `BroadcastChannel` is excluded. A v2 build
+  cannot open a v3 database (fix forward).
 - No personal records in Cache Storage; IndexedDB remains the authoritative store.
 - Offline first launch requires one prior online load; this limitation is stated
   honestly in the product, not hidden.

@@ -541,3 +541,34 @@ evidence lives in stage reports under `docs/reports/`.
   refresh, tab closure and crash is a recommendation in
   `docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`; no work order is
   issued.
+
+## 2026-12-27 — WO-06 Log draft durability implementation (R1 design)
+
+- **Authorized work order:** implement the R1 Log draft durability design
+  (`docs/reports/WO-06D-LOG-DRAFT-DURABILITY-DESIGN.md`, commit `e5ee41e`) on
+  `progress`; Stages 1–4 and 6, Stage 5 (`BroadcastChannel`) excluded.
+- **Implemented:** schema v3 adds `drafts` (one slot per date with monotonic
+  revision, owner token and base snapshot; cleared tombstones retain date and
+  revision) and `draftMeta` (database epoch). The repository implements the
+  exact transactional fence protocol (`loadDrafts`, `getDraft`, `putDraft`,
+  `adoptDraft`, `discardDraft`, `discardInvalidDraft`,
+  `saveRecordAndClearDraft`, `overwriteRecordAndClearDraft`), atomic record
+  delete with tombstone, replace/import epoch invalidation, import merge
+  preservation and full deletion with `draftsCleared`. The Log controller adds
+  500 ms trailing-debounce autosave, one serialized queue, finalization and
+  generation fencing, plus an explicit successor-session reset after Save.
+  Startup and per-date recovery lists, saved-record conflict and overwrite
+  dialogs, draft-conflict status, invalid-row discard-only handling, and
+  conditional discard on every in-app discard path are wired. Migration IDs and
+  owner tokens use the injected random-ID generator (no `Math.random()`).
+- **Privacy:** drafts are local, unencrypted, have no automatic expiry, are
+  excluded from export and import, and are cleared (with tombstones and a new
+  epoch) by full deletion; recovery never saves a record; no backend,
+  telemetry, third-party dependency or CSP change. Downgrade limitation: a v2
+  build cannot open a v3 database (fix forward).
+- **Deferred:** Stage 5 live cross-tab notification (`BroadcastChannel`);
+  manual screen-reader testing, physical-device testing and production-header
+  verification remain as previously recorded (LR-03, LR-04, LR-05).
+- **Status:** implemented and verified on `progress`; awaits owner review and
+  acceptance. Reports: `docs/reports/WO-06-OWNER-DECISIONS.md`,
+  `docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`.

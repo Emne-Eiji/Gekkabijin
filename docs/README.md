@@ -4,8 +4,8 @@
 **Document:** docs/README.md
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
 WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
-workspace boundary correction, WO-03C, WO-04, WO-05, WO-05A and WO-05B, and
-WO-05C
+workspace boundary correction, WO-03C, WO-04, WO-05, WO-05A, WO-05B,
+WO-05C and WO-06
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -56,7 +56,9 @@ then the documents below as needed.
 
 - The application in `src/` is the **implemented local-first journal on
   `progress`** (WO-03 and WO-03A): five sections on the pure domain engine,
-  IndexedDB schema v2 persistence, export, merge-by-default import with
+  IndexedDB schema v3 persistence (including durable local unsaved Log drafts
+  with epoch/revision/owner-token fencing, explicit startup/per-date recovery,
+  and explicit Save/overwrite), export, merge-by-default import with
   conflict choices and explicit replace confirmation, atomic import apply, a
   tracked deletion lifecycle (blocked waits and completes automatically;
   failed reports failure and retries safely), the permanent medical boundary
@@ -91,10 +93,14 @@ then the documents below as needed.
   deployment-acceptance gate. See [LAUNCH-READINESS.md](LAUNCH-READINESS.md).
   **WO-05C** (2026-12-25, documentation only) reconciled the living
   documentation with this accepted state and added a verification-history
-  section to [TEST-PLAN.md](TEST-PLAN.md). The unsaved in-memory Log draft
-  limitation remains: the in-app transition guard covers supported in-app
-  navigation and browser-history transitions only; no automatic draft
-  persistence or recovery exists. Nothing is merged to `main`. See
+  section to [TEST-PLAN.md](TEST-PLAN.md). **WO-06** (2026-12-27, R1 design)
+  implemented durable local Log drafts on `progress`: schema v3 with `drafts`
+  and `draftMeta`, transactional concurrency protocol, 500 ms autosave,
+  explicit startup and per-date recovery, explicit overwrite and deletion
+  integration; drafts remain unencrypted, are excluded from export/import and
+  are cleared by full deletion; recovery never saves a record. Implementation
+  awaits owner review. `BroadcastChannel` (Stage 5) is excluded. Nothing is
+  merged to `main`. See
   [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
@@ -168,3 +174,5 @@ specifications govern.
 | [reports/WO-05A-AUDIT-EVIDENCE-PUBLICATION-REPORT.md](reports/WO-05A-AUDIT-EVIDENCE-PUBLICATION-REPORT.md) | Publication report for the WO-05A audit evidence |
 | [reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md](reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md) | Post-WO-05B assessment: verified state, living-document drift, known unsaved Log draft limitation and the recommendation for WO-06 (a recommendation only, not an owner decision) |
 | [reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md](reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md) | WO-05C completion report: living-document reconciliation after WO-05B, files changed, corrected statements, commands and publication state |
+| [reports/WO-06-OWNER-DECISIONS.md](reports/WO-06-OWNER-DECISIONS.md) | WO-06 owner-decision record: decisions authorized in the WO-06 work order (R1 design, local unencrypted drafts, explicit recovery, no BroadcastChannel, v3 downgrade limitation) |
+| [reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md](reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md) | WO-06 implementation completion report: stages and commits, schema v3, concurrency fencing, session lifecycle, recovery/deletion behaviour, test and audit results, limitations and deferred items |

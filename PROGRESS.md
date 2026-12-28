@@ -1,7 +1,7 @@
 # Gekkabijin — Release Completion Progress
 
-**Latest work order:** WO-05C — living-documentation reconciliation after WO-05B (documentation only, 2026-12-25).
-**Goal:** bring the living documentation into agreement with the accepted state after WO-05B: corrections for AUD-01, AUD-02 and AUD-04 (WO-05A), the browser-history draft-guard regression coverage (WO-05A.1) and the cross-browser verification and launch-readiness dispositions accepted by the owner on 2026-12-25 (WO-05B). No application behaviour is changed.
+**Latest work order:** WO-06 — Log draft durability (R1 design, 2026-12-27).
+**Goal:** implement durable local Log drafts on `progress`: schema v3 (`drafts`, `draftMeta`), transactional epoch/revision/owner-token fencing, the session controller with autosave and finalization, startup and per-date recovery, conflict handling, deletion/import integration and living-documentation reconciliation. Stage 5 (BroadcastChannel) is excluded. Implementation complete; awaits owner review and acceptance.
 
 **Branches:** work happens on `progress`. `main` is untouched (`f798030`). Nothing is merged or deployed.
 
@@ -23,6 +23,7 @@ WO-04 (D-18 / O-06 / O-07 / repository description) was accepted by the owner
 | WO-05A.1 browser-history draft-guard regression coverage | 2026-12-24 | Completed; committed Playwright tests; IA-01 closed by the owner under WO-05A acceptance |
 | WO-05B cross-browser verification and launch-readiness disposition | 2026-12-25 | Accepted by the product owner on 2026-12-25; dispositions for LR-01 to LR-05 recorded |
 | WO-05C living-documentation reconciliation after WO-05B | 2026-12-25 | Completed; awaits owner review |
+| WO-06 Log draft durability (R1 design) | 2026-12-27 | Implemented on `progress`; awaits owner review; not owner-accepted |
 
 Reports: `docs/reports/WO-05-STAGE-G-REPORT.md`,
 `docs/reports/WO-05-EVIDENCE-INDEX.md`,
@@ -31,7 +32,9 @@ Reports: `docs/reports/WO-05-STAGE-G-REPORT.md`,
 `docs/reports/WO-05A1-COMPLETION-REPORT.md`,
 `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md`,
 `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` and
-`docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`.
+`docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`,
+`docs/reports/WO-06-OWNER-DECISIONS.md` and
+`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`.
 
 ## 3. Launch-readiness dispositions (owner-accepted, 2026-12-25)
 
@@ -48,8 +51,10 @@ The single living register is `docs/LAUNCH-READINESS.md`.
 ## 4. Open items and limitations
 
 - **Not done:** deployment, production-origin header verification, physical-device testing and manual screen-reader testing; nothing is merged to `main`.
-- **Unsaved Log draft:** the draft is held in component memory. The in-app transition guard protects supported in-app navigation and browser-history transitions. An unsaved draft can still be lost on refresh, tab closure, browser crash, process termination or power loss. No automatic draft persistence or recovery exists.
-- **Next step (recommendation only):** `docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md` recommends WO-06 Log draft durability as the next substantive work order. No WO-06 work order has been issued and none of that work is authorized.
+- **Unsaved Log draft (WO-06):** drafts are stored locally in IndexedDB schema v3 (unencrypted, no automatic expiry, excluded from export/import). The last committed draft survives refresh, tab closure and crash. Edits inside the 500 ms debounce window, a crash before a transaction commits, storage eviction, cleared browser data and private windows can still lose recent or all drafts. Recovery and `Not now` never save a record; an explicit Save is always required. A v2 build cannot open a v3 database (fix forward).
+- **Next step:** WO-06 implementation awaits owner review. `docs/reports/WO-06-OWNER-DECISIONS.md` records the owner decisions authorized in the WO-06 work order; owner acceptance remains outstanding.
 - Legacy `medicationContext` values in old records/exports are preserved read-only and are never displayed or used.
 
-The living-document reconciliation is recorded in `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`.
+The living-document reconciliation is recorded in `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`,
+`docs/reports/WO-06-OWNER-DECISIONS.md` and
+`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`.

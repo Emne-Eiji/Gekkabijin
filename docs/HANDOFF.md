@@ -68,6 +68,16 @@ release), and LR-05 remains a deployment-acceptance gate. See
 **WO-05C (2026-12-25)** reconciled the living documentation with this accepted
 state (documentation only;
 `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`).
+**WO-06 (2026-12-27, R1 design)** implemented durable local Log drafts on
+`progress`: schema v3 (`drafts`, `draftMeta` with database epoch), transactional
+revision/owner-token fencing, the session controller with 500 ms autosave and
+finalization, startup and per-date recovery, explicit overwrite and
+deletion/import integration, and living-document reconciliation. Drafts are
+unencrypted, excluded from export/import, have no automatic expiry and are
+cleared by full deletion; recovery never saves a record; Stage 5
+(`BroadcastChannel`) is excluded. Implementation awaits owner review
+(`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`; decisions recorded in
+`docs/reports/WO-06-OWNER-DECISIONS.md`).
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -285,6 +295,8 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/reports/WO-05B-OWNER-ACCEPTANCE-PUBLICATION-REPORT.md` | Publication report for the WO-05B owner acceptance record: files, commits, verification commands and publication state |
 | `docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md` | Post-WO-05B assessment: state, drift and recommendation for WO-06 (recommendation only) |
 | `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md` | WO-05C report: living-document reconciliation after WO-05B |
+| `docs/reports/WO-06-OWNER-DECISIONS.md` | WO-06 owner-decision record: the decisions authorized in the WO-06 work order (R1 design, local unencrypted drafts, explicit recovery, no BroadcastChannel, v3 downgrade limitation) |
+| `docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06 implementation completion report: stages, commits, schema v3, protocol, session lifecycle, verification results, limitations and deferred items |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
@@ -390,7 +402,10 @@ the only sanctioned corrections are the accessibility fixes under D-06 (see
   gaps (four calendar date-detail axe states and 320 px update-dialog checks in
   both themes). The draft guard covers in-app transitions only: refresh, tab
   closure, browser crash and process termination can still discard an unsaved
-  in-memory draft, and no automatic draft recovery exists.
+  in-memory draft; WO-06 later added durable local drafts (schema v3), so the
+  last committed draft survives refresh, tab closure and crash, while edits in
+  the debounce window, storage eviction, cleared data and private windows can
+  still lose drafts.
 - Launch-readiness items LR-01 to LR-05 are tracked in
   [LAUNCH-READINESS.md](LAUNCH-READINESS.md) (WO-05B, 2026-12-25; owner
   acceptance recorded in `docs/reports/WO-05B-OWNER-ACCEPTANCE.md`): LR-01
@@ -418,10 +433,10 @@ testing are **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** (not tested;
 still required before broader public release); LR-05 deployment and production
 security-header verification is **DEFERRED — DEPLOYMENT-ACCEPTANCE GATE** that
 reopens when a production origin is selected and deployment preparation is
-authorized (D-11 hosting direction). The post-WO-05B assessment
-(`docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`) recommends WO-06 Log
-draft durability (unsaved draft loss on refresh, tab closure and crash) as the
-next substantive work order; this is a recommendation only, no WO-06 work order
-is issued and no such work is authorized. Future stages begin only with an
-explicit work order. Nothing is merged to `main` until the owner accepts the
-delivery.
+authorized (D-11 hosting direction). WO-06 Log draft durability (R1 design)
+was implemented under an issued work order on `progress` on 2026-12-27 and
+awaits owner review and acceptance
+(`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`); Stage 5
+(`BroadcastChannel`) is deferred, as are LR-03, LR-04 and LR-05 as recorded
+above. Future stages begin only with an explicit work order. Nothing is merged
+to `main` until the owner accepts the delivery.

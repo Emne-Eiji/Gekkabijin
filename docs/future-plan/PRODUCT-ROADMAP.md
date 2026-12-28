@@ -55,7 +55,7 @@ planning estimate only, to be reassessed as stages are specified.
 | Contextual records: illness events and other future context categories | Documented, not approved (medication functionality is explicitly not wanted under the D-18 revision of 2026-12-22; see `docs/future-plan/PRODUCT-VISION.md`) |
 | Appointment-preparation summary (a reviewable, printable record of the user's own observations for a medical visit) | Documented |
 | Safety-oriented guidance content (carefully reviewed, clinically sourced) | Research needed (the WO-01B generic signposting wording is specified with a medical-review precondition; clinically sourced content remains future work) |
-| Unsaved Log draft durability across refresh, tab closure and crash (local draft persistence, recovery flow, unload guard) | Documented, not approved — recommendation only, recorded in `docs/reports/POST-WO-05B-NEXT-WORK-ORDER-ASSESSMENT.md`; no work order issued |
+| Unsaved Log draft durability across refresh, tab closure and crash (local draft persistence, recovery flow, unload guard) | Implemented on `progress` under WO-06 (R1 design, 2026-12-27): schema v3 drafts/draftMeta, transactional fencing, autosave, explicit recovery and conflict handling; awaits owner review. `BroadcastChannel` notification is excluded |
 
 ## 4. Research required
 
