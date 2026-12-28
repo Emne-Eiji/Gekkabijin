@@ -3,6 +3,10 @@ import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
+// Multi-context durability tests poll IndexedDB across several pages; allow
+// enough wall time on slower browser engines under parallel project load.
+test.setTimeout(60_000);
+
 const SEEDED_PREFERENCES = {
   theme: 'light',
   showEstimates: true,
