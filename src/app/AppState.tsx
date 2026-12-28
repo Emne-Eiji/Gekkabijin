@@ -38,9 +38,16 @@ import {
 } from '../domain';
 import {
   DEFAULT_PREFERENCES,
+  type ActiveDraftRow,
   type DeleteOutcome,
   type DeletionStatus,
+  type DraftBaseSnapshot,
+  type DraftFence,
+  type DraftMutation,
+  type DraftRead,
+  type DraftSlot,
   type ImportApply,
+  type InvalidDraftInfo,
   type QuarantinedRecord,
   type Repository,
   type StorageError,
@@ -50,7 +57,28 @@ import {
 import { createIndexedDbRepository } from '../storage/indexedDbRepository';
 import { browserDayRefreshEnvironment, createLocalDayRefresh } from './localDayRefresh';
 import { loadInitialState } from './initialLoad';
-import type { CalendarMonth, Section, ThemePreference } from '../data/types';
+import type { CalendarMonth, RecordDraft, Section, ThemePreference } from '../data/types';
+
+/** Result of finalizing the active Log draft discard before a transition or update. */
+export interface DraftDiscardOutcome {
+  readonly ok: boolean;
+  readonly message?: string;
+}
+
+export type DraftFinalizer = () => Promise<DraftDiscardOutcome>;
+
+export interface DraftSaveInput {
+  readonly record: DayRecord;
+  readonly mode: 'create' | 'update';
+  readonly baseSignature: string | null;
+  readonly fence: DraftFence;
+}
+
+export interface DraftOverwriteInput {
+  readonly record: DayRecord;
+  readonly observedRecordSignature: string;
+  readonly fence: DraftFence;
+}
 
 export type AppStatus = 'loading' | 'ready' | 'error';
 
@@ -81,6 +109,12 @@ export interface AppStateValue {
   readonly draftDirty: boolean;
   /** A pending transition waiting for the user's discard choice (WO-05A, AUD-02). */
   readonly pendingTransition: PendingLogTransition | null;
+  /** Draft metadata and active/invalid drafts read at startup (WO-06). */
+  readonly draftEpoch: string;
+  readonly activeDrafts: readonly ActiveDraftRow[];
+  readonly invalidDrafts: readonly InvalidDraftInfo[];
+  /** A failed draft discard reported after a transition/update confirmation (WO-06). */
+  readonly draftActionError: string | null;
 
   navigate: (section: Section) => void;
   openLog: (date: string, returnTo?: Section) => void;
@@ -100,6 +134,18 @@ export interface AppStateValue {
   setDraftDirty: (dirty: boolean) => void;
   resolvePendingTransition: (discard: boolean) => void;
   reload: () => Promise<void>;
+  getDraft: (date: string) => Promise<StorageResult<{ epoch: string; slot: DraftSlot }>>;
+  refreshDrafts: () => Promise<StorageResult<DraftRead>>;
+  adoptDraft: (input: { date: string; epoch: string; expectedRevision: number; sessionId: string }) => Promise<StorageResult<DraftMutation>>;
+  putDraft: (input: { fence: DraftFence; draft: RecordDraft; base: DraftBaseSnapshot; sessionId: string }) => Promise<StorageResult<DraftMutation>>;
+  discardDraft: (fence: DraftFence) => Promise<StorageResult<{ revision: number }>>;
+  discardInvalidDraft: (input: { date: string; epoch: string; fingerprint: string }) => Promise<StorageResult<{ revision: number }>>;
+  saveRecordAndClearDraft: (input: DraftSaveInput) => Promise<StorageResult<{ record: DayRecord; draftRevision: number }>>;
+  overwriteRecordAndClearDraft: (input: DraftOverwriteInput) => Promise<StorageResult<{ record: DayRecord; draftRevision: number }>>;
+  refreshRecord: (date: string) => Promise<StorageResult<DayRecord | null>>;
+  registerDraftFinalizer: (finalizer: DraftFinalizer | null) => void;
+  finalizeDraftDiscard: () => Promise<DraftDiscardOutcome>;
+  reportDraftActionError: (message: string | null) => void;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
@@ -151,6 +197,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<string | null>(null);
   const [draftDirty, setDraftDirty] = useState(false);
   const [pendingTransition, setPendingTransition] = useState<PendingLogTransition | null>(null);
+  const [draftEpoch, setDraftEpoch] = useState('');
+  const [activeDrafts, setActiveDrafts] = useState<readonly ActiveDraftRow[]>([]);
+  const [invalidDrafts, setInvalidDrafts] = useState<readonly InvalidDraftInfo[]>([]);
+  const [draftActionError, setDraftActionError] = useState<string | null>(null);
   const [deletionStatus, setDeletionStatus] = useState<DeletionStatus>(() =>
     repoRef.current
       ? repoRef.current.getDeletionStatus()
@@ -161,6 +211,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const sectionRef = useRef<Section>(section);
   const draftDirtyRef = useRef(false);
   const pendingTransitionRef = useRef<PendingLogTransition | null>(null);
+  const draftFinalizerRef = useRef<DraftFinalizer | null>(null);
 
   const load = useCallback(async () => {
     const repo = repoRef.current;
@@ -179,7 +230,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setRecords(sortRecords(loaded.value.records));
     setPreferences(loaded.value.preferences);
     setQuarantined(loaded.value.quarantined);
+    setDraftEpoch(loaded.value.draftEpoch);
+    setActiveDrafts(loaded.value.drafts);
+    setInvalidDrafts(loaded.value.invalidDrafts);
     setStatus('ready');
+  }, []);
+
+  const refreshDrafts = useCallback(async (): Promise<StorageResult<DraftRead>> => {
+    const repo = repoRef.current;
+    if (!repo) {
+      return {
+        ok: false,
+        error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' },
+      };
+    }
+    const result = await repo.loadDrafts();
+    if (result.ok) {
+      setDraftEpoch(result.value.epoch);
+      setActiveDrafts(result.value.drafts);
+      setInvalidDrafts(result.value.invalid);
+    }
+    return result;
   }, []);
 
   useEffect(() => {
@@ -198,6 +269,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setRecords([]);
         setPreferences(DEFAULT_PREFERENCES);
         setQuarantined([]);
+        setActiveDrafts([]);
+        setInvalidDrafts([]);
       }
       if (status.state === 'deleted') {
         const today = localTodayOf(new Date());
@@ -318,9 +391,26 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       pendingTransitionRef.current = null;
       setPendingTransition(null);
       if (!discard) return;
-      draftDirtyRef.current = false;
-      setDraftDirty(false);
-      applyTransition(intent);
+      // WO-06: the transition runs only after the draft discard succeeds.
+      const finalizer = draftFinalizerRef.current;
+      void (async () => {
+        let outcome: DraftDiscardOutcome = { ok: true };
+        if (draftDirtyRef.current && finalizer) {
+          try {
+            outcome = await finalizer();
+          } catch {
+            outcome = { ok: false, message: 'The unsaved draft could not be discarded. Nothing was changed.' };
+          }
+        }
+        if (!outcome.ok) {
+          setDraftActionError(outcome.message ?? 'The unsaved draft could not be discarded. Nothing was changed.');
+          return;
+        }
+        setDraftActionError(null);
+        draftDirtyRef.current = false;
+        setDraftDirty(false);
+        applyTransition(intent);
+      })();
     },
     [applyTransition],
   );
@@ -470,11 +560,112 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return result;
     }
     setQuarantined(repo.getQuarantined());
+    void refreshDrafts();
     const today = localTodayOf(new Date());
     setSelectedDateState(today);
     setCalendarMonth(monthOf(today));
     return result;
   }, []);
+
+  const getDraft = useCallback(async (date: string): Promise<StorageResult<{ epoch: string; slot: DraftSlot }>> => {
+    const repo = repoRef.current;
+    if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+    return repo.getDraft(date);
+  }, []);
+
+  const adoptDraft = useCallback(
+    async (input: { date: string; epoch: string; expectedRevision: number; sessionId: string }): Promise<StorageResult<DraftMutation>> => {
+      const repo = repoRef.current;
+      if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      return repo.adoptDraft(input);
+    },
+    [],
+  );
+
+  const putDraft = useCallback(
+    async (input: { fence: DraftFence; draft: RecordDraft; base: DraftBaseSnapshot; sessionId: string }): Promise<StorageResult<DraftMutation>> => {
+      const repo = repoRef.current;
+      if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      return repo.putDraft(input);
+    },
+    [],
+  );
+
+  const discardDraft = useCallback(async (fence: DraftFence): Promise<StorageResult<{ revision: number }>> => {
+    const repo = repoRef.current;
+    if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+    const result = await repo.discardDraft(fence);
+    if (result.ok) void refreshDrafts();
+    return result;
+  }, [refreshDrafts]);
+
+  const discardInvalidDraft = useCallback(
+    async (input: { date: string; epoch: string; fingerprint: string }): Promise<StorageResult<{ revision: number }>> => {
+      const repo = repoRef.current;
+      if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      const result = await repo.discardInvalidDraft(input);
+      if (result.ok) void refreshDrafts();
+      return result;
+    },
+    [refreshDrafts],
+  );
+
+  const saveRecordAndClearDraft = useCallback(
+    async (input: DraftSaveInput): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>> => {
+      const repo = repoRef.current;
+      if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      const result = await repo.saveRecordAndClearDraft(input);
+      if (result.ok) {
+        const saved = result.value.record;
+        setRecords((previous) => sortRecords([...previous.filter((item) => item.date !== saved.date), saved]));
+        void refreshDrafts();
+      }
+      return result;
+    },
+    [refreshDrafts],
+  );
+
+  const overwriteRecordAndClearDraft = useCallback(
+    async (input: DraftOverwriteInput): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>> => {
+      const repo = repoRef.current;
+      if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      const result = await repo.overwriteRecordAndClearDraft(input);
+      if (result.ok) {
+        const saved = result.value.record;
+        setRecords((previous) => sortRecords([...previous.filter((item) => item.date !== saved.date), saved]));
+        void refreshDrafts();
+      }
+      return result;
+    },
+    [refreshDrafts],
+  );
+
+  const refreshRecord = useCallback(async (date: string): Promise<StorageResult<DayRecord | null>> => {
+    const repo = repoRef.current;
+    if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+    const result = await repo.getRecord(date);
+    if (result.ok) {
+      if (result.value === null) {
+        setRecords((previous) => previous.filter((item) => item.date !== date));
+      } else {
+        const fresh = result.value;
+        setRecords((previous) => sortRecords([...previous.filter((item) => item.date !== date), fresh]));
+      }
+    }
+    return result;
+  }, []);
+
+  const registerDraftFinalizer = useCallback((finalizer: DraftFinalizer | null) => {
+    draftFinalizerRef.current = finalizer;
+  }, []);
+
+  const finalizeDraftDiscard = useCallback(async (): Promise<DraftDiscardOutcome> => {
+    const finalizer = draftFinalizerRef.current;
+    if (!finalizer) return { ok: true };
+    return finalizer();
+  }, []);
+
+  const reportDraftActionError = useCallback((message: string | null) => setDraftActionError(message), []);
 
   const dismissReminder = useCallback(
     async (key: string) => {
@@ -564,6 +755,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toast,
       draftDirty,
       pendingTransition,
+      draftEpoch,
+      activeDrafts,
+      invalidDrafts,
+      draftActionError,
       navigate,
       openLog,
       closeLog,
@@ -582,6 +777,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setDraftDirty: updateDraftDirty,
       resolvePendingTransition,
       reload: load,
+      getDraft,
+      refreshDrafts,
+      adoptDraft,
+      putDraft,
+      discardDraft,
+      discardInvalidDraft,
+      saveRecordAndClearDraft,
+      overwriteRecordAndClearDraft,
+      refreshRecord,
+      registerDraftFinalizer,
+      finalizeDraftDiscard,
+      reportDraftActionError,
     }),
     [
       status,
@@ -603,6 +810,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toast,
       draftDirty,
       pendingTransition,
+      draftEpoch,
+      activeDrafts,
+      invalidDrafts,
+      draftActionError,
       navigate,
       openLog,
       closeLog,
@@ -620,6 +831,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       updateDraftDirty,
       resolvePendingTransition,
       load,
+      getDraft,
+      refreshDrafts,
+      adoptDraft,
+      putDraft,
+      discardDraft,
+      discardInvalidDraft,
+      saveRecordAndClearDraft,
+      overwriteRecordAndClearDraft,
+      refreshRecord,
+      registerDraftFinalizer,
+      finalizeDraftDiscard,
+      reportDraftActionError,
     ],
   );
 

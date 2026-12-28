@@ -188,7 +188,7 @@ export function DataManagementPanel() {
             <p className="data-action__title">Export local data</p>
             <p className="data-action__copy">
               Save a local JSON backup of your records and preferences ({records.length} record
-              {records.length === 1 ? '' : 's'}). The file is not encrypted.
+              {records.length === 1 ? '' : 's'}). Unsaved drafts are not included. The file is not encrypted.
             </p>
           </div>
           <div className="data-action__control">
@@ -333,8 +333,8 @@ export function DataManagementPanel() {
                   {records.length > 0
                     ? ` It removes ${plan.removedDates.length} existing ${plural(plan.removedDates.length, 'date')} not in this file and replaces ${plan.replacedDates.length} existing ${plural(plan.replacedDates.length, 'date')} with different content.`
                     : ''}{' '}
-                  You will be asked to confirm this destructive action. It cannot be undone unless you exported a
-                  backup earlier.
+                  Any unsaved drafts stored on this device are also removed. You will be asked to confirm this
+                  destructive action. It cannot be undone unless you exported a backup earlier.
                 </p>
               </div>
             )}
@@ -391,7 +391,8 @@ export function DataManagementPanel() {
           <div>
             <p className="data-action__title">Delete all data</p>
             <p className="data-action__copy">
-              Permanently remove every record and preference from this browser. This cannot be undone.
+              Permanently remove every record, preference and unsaved draft from this browser, including stored draft
+              information. This cannot be undone.
             </p>
           </div>
           <div className="data-action__control">
@@ -416,8 +417,8 @@ export function DataManagementPanel() {
         )}
         {deletionStatus.state === 'deleted' && (
           <p className="field-hint" role="status">
-            Your Gekkabijin journal database has been deleted. This does not remove browser or
-            operating-system backups, or export files you saved separately.
+            Your Gekkabijin journal database has been deleted. This includes records, preferences and unsaved drafts.
+            This does not remove browser or operating-system backups, or export files you saved separately.
           </p>
         )}
         {deletionStatus.state === 'failed' && (
@@ -469,7 +470,7 @@ export function DataManagementPanel() {
       <Dialog
         open={confirmDelete}
         title="Delete all journal data?"
-        description="This permanently deletes every record and preference stored by Gekkabijin in this browser."
+        description="This permanently deletes every record, preference and unsaved draft stored by Gekkabijin in this browser."
         onClose={() => setConfirmDelete(false)}
         footer={
           <>
@@ -478,7 +479,7 @@ export function DataManagementPanel() {
           </>
         }
       >
-        <p>Exactly this is deleted: all of your day records for every date, and your preferences (theme, estimate visibility, question answers and dismissed follow-ups).</p>
+        <p>Exactly this is deleted: all of your day records for every date, your preferences (theme, estimate visibility, question answers and dismissed follow-ups), and every unsaved Log draft (draft text, draft ownership information and cleared draft slots).</p>
         <p>
           The app also attempts to remove its local database. If another Gekkabijin window is open, deletion waits
           until that window is closed, then continues automatically. Close other Gekkabijin tabs or windows to let

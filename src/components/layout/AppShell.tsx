@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAppState } from '../../app/AppState';
 import { navItems } from '../../app/navigation';
 import { NavIcon, ShieldIcon } from '../ui/Icons';
@@ -7,12 +7,36 @@ import { useServiceWorkerUpdate } from '../../app/useServiceWorkerUpdate';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { WelcomePanel } from './WelcomePanel';
+import { LogRecoveryDialog } from '../../features/log/LogRecoveryDialog';
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { section, navigate, toast, dismissToast, status, draftDirty, pendingTransition, resolvePendingTransition } =
-    useAppState();
+  const {
+    section,
+    navigate,
+    toast,
+    dismissToast,
+    status,
+    draftDirty,
+    pendingTransition,
+    resolvePendingTransition,
+    finalizeDraftDiscard,
+    reportDraftActionError,
+    activeDrafts,
+    invalidDrafts,
+  } = useAppState();
   const { updateReady, applyUpdate, dismissUpdate } = useServiceWorkerUpdate();
   const [confirmUpdate, setConfirmUpdate] = useState(false);
+
+  // WO-06 startup recovery: when drafts exist at startup, mount the section
+  // content only after the startup list is resolved. This prevents a second
+  // dialog (the per-date Log prompt) from stacking behind the startup list.
+  const startupHasDraftsRef = useRef<boolean | null>(null);
+  if (status === 'ready' && startupHasDraftsRef.current === null) {
+    startupHasDraftsRef.current = activeDrafts.length > 0 || invalidDrafts.length > 0;
+  }
+  const [startupResolved, setStartupResolved] = useState(false);
+  const onRecoveryResolved = useCallback(() => setStartupResolved(true), []);
+  const waitForStartup = status === 'ready' && startupHasDraftsRef.current === true && !startupResolved;
 
   useEffect(() => {
     if (pendingTransition !== null) setConfirmUpdate(false);
@@ -81,8 +105,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main id="main-content" className="main-content" tabIndex={-1}>
         <div className="content-frame">
-          {status === 'ready' && <WelcomePanel />}
-          {children}
+          {status === 'ready' && !waitForStartup && <WelcomePanel />}
+          {status === 'ready' && <LogRecoveryDialog onResolved={onRecoveryResolved} />}
+          {!waitForStartup && children}
         </div>
       </main>
 
@@ -166,7 +191,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 variant="danger"
                 onClick={() => {
                   setConfirmUpdate(false);
-                  applyUpdate();
+                  void (async () => {
+                    const outcome = await finalizeDraftDiscard();
+                    if (!outcome.ok) {
+                      reportDraftActionError(
+                        outcome.message ?? 'The unsaved draft could not be discarded. Nothing was changed.',
+                      );
+                      return;
+                    }
+                    applyUpdate();
+                  })();
                 }}
               >
                 Discard draft and update

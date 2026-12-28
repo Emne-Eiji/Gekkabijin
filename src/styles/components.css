@@ -1919,3 +1919,17 @@
 [data-theme='dark'] .calendar-day--future {
   color: var(--color-text-secondary);
 }
+
+/* WO-06: the Log editor fieldset carries no visual box; it exists so the
+   disabled state covers every editor control natively while a draft prompt,
+   finalize operation or read-only state blocks editing. */
+.log-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.log-message .btn {
+  margin-top: 0.5rem;
+}

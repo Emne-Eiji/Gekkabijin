@@ -227,6 +227,96 @@ async function openDateDetail(page) {
   await page.waitForTimeout(120);
 }
 
+// WO-06 draft durability audit helpers (fixed clock date = 2026-12-22).
+const AUDIT_LOG_DATE = '2026-12-22';
+
+async function readDraftRows(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('gekkabijin');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('drafts')) {
+            db.close();
+            resolve([]);
+            return;
+          }
+          const tx = db.transaction('drafts', 'readonly');
+          const get = tx.objectStore('drafts').getAll();
+          get.onsuccess = () => {
+            resolve(get.result);
+            db.close();
+          };
+          get.onerror = () => reject(get.error);
+        };
+      }),
+  );
+}
+
+async function waitForActiveDraft(page, date) {
+  for (let i = 0; i < 100; i += 1) {
+    const rows = await readDraftRows(page);
+    const row = rows.find((item) => item.date === date && item.state === 'active');
+    if (row) return row;
+    await page.waitForTimeout(50);
+  }
+  throw new Error(`No active draft stored for ${date}`);
+}
+
+async function putRecordRaw(page, date, notes) {
+  await page.evaluate(
+    async ({ date: recordDate, notes: recordNotes }) => {
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open('gekkabijin');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('records', 'readwrite');
+          tx.objectStore('records').put({ date: recordDate, journal: { notes: recordNotes } });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      });
+    },
+    { date, notes },
+  );
+}
+
+async function bumpDraftOwnerRaw(page, date) {
+  await page.evaluate(async (draftDate) => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open('gekkabijin');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('drafts', 'readwrite');
+        const store = tx.objectStore('drafts');
+        const get = store.get(draftDate);
+        get.onsuccess = () => {
+          const row = get.result;
+          store.put({
+            ...row,
+            revision: row.revision + 1,
+            ownerToken: 'other-window-token',
+            ownerSessionId: 'other-window-session',
+            updatedAt: new Date().toISOString(),
+          });
+        };
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  }, date);
+}
+
 async function axe(page, state, results) {
   try {
     const { violations } = await new AxeBuilder({ page }).analyze();
@@ -598,6 +688,134 @@ try {
       await axe(page, 'desktop-light-update-dirty-dialog', a11y);
       await page.getByRole('dialog').getByRole('button', { name: 'Keep editing' }).click();
       app.state.mutation = 'none';
+      await context.close();
+    }
+
+    // WO-06 draft durability states.
+    {
+      // Recovery dialog, per-date prompt, recovered editor: light and dark.
+      const { context, page } = await newContext(browser, { width: 1440, height: 900 });
+      await seed(page, app.url, { records: [RECORDS[RECORDS.length - 1]], preferences: PREFERENCES });
+      await navTo(page, 'Log');
+      await page.locator('#log-notes').fill('Draft for audit recovery dialog.');
+      await waitForActiveDraft(page, AUDIT_LOG_DATE);
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByRole('dialog').waitFor();
+      await axe(page, 'desktop-light-recovery-dialog', a11y);
+      await page.getByRole('dialog').getByRole('button', { name: 'Not now' }).click();
+      // Reloading on #log mounts the Log after the startup list closes, so
+      // the per-date prompt opens next. Dismiss it before leaving the Log.
+      const lightPrompt = page.getByRole('dialog').filter({ hasText: 'Recover unsaved draft?' });
+      await lightPrompt.waitFor();
+      await lightPrompt.getByRole('button', { name: 'Not now' }).click();
+      await navTo(page, 'Settings');
+      await page.getByText('Dark', { exact: true }).click();
+      await page.waitForTimeout(250);
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByRole('dialog', { name: 'Unsaved drafts found' }).waitFor();
+      await axe(page, 'desktop-dark-recovery-dialog', a11y);
+      await page.getByRole('dialog').getByRole('button', { name: /Review draft for/ }).click();
+      const darkPrompt = page.getByRole('dialog').filter({ hasText: 'Recover unsaved draft?' });
+      await darkPrompt.waitFor();
+      await axe(page, 'desktop-dark-recovery-prompt', a11y);
+      await darkPrompt.getByRole('button', { name: 'Restore draft', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: /Recovered unsaved draft/ }).first().waitFor();
+      await axe(page, 'desktop-dark-recovered-editor', a11y);
+      await context.close();
+    }
+
+    {
+      // Saved-record conflict prompt and overwrite dialog.
+      const { context, page } = await newContext(browser, { width: 1440, height: 900 });
+      await seed(page, app.url, { records: [RECORDS[RECORDS.length - 1]], preferences: PREFERENCES });
+      await navTo(page, 'Log');
+      await page.locator('#log-notes').fill('Draft for audit saved-record conflict.');
+      await waitForActiveDraft(page, AUDIT_LOG_DATE);
+      await putRecordRaw(page, AUDIT_LOG_DATE, 'Changed record for audit.');
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByRole('dialog').getByRole('button', { name: /Review draft for/ }).click();
+      await page.getByRole('dialog').filter({ hasText: 'Saved record changed' }).waitFor();
+      await axe(page, 'desktop-light-saved-record-conflict-prompt', a11y);
+      await page.getByRole('dialog').getByRole('button', { name: 'Restore draft (unsaved)' }).click();
+      await page.getByRole('button', { name: 'Save record' }).click();
+      await page.getByRole('dialog').filter({ hasText: 'This day was changed in another window' }).waitFor();
+      await axe(page, 'desktop-light-record-conflict-dialog', a11y);
+      await context.close();
+    }
+
+    {
+      // Draft ownership conflict state (another writer bumped the slot).
+      const { context, page } = await newContext(browser, { width: 1440, height: 900 });
+      await seed(page, app.url, { records: [RECORDS[RECORDS.length - 1]], preferences: PREFERENCES });
+      await navTo(page, 'Log');
+      await page.locator('#log-notes').fill('Draft for audit draft conflict.');
+      await waitForActiveDraft(page, AUDIT_LOG_DATE);
+      await bumpDraftOwnerRaw(page, AUDIT_LOG_DATE);
+      await page.locator('#log-notes').fill('Draft for audit draft conflict, edited later.');
+      await page.getByRole('status').filter({ hasText: /changed in another window/ }).first().waitFor({ timeout: 8000 });
+      await axe(page, 'desktop-light-draft-conflict', a11y);
+      await context.close();
+    }
+
+    {
+      // Pending/finalizing busy state, light and dark on desktop.
+      for (const theme of ['light', 'dark']) {
+        const { context, page } = await newContext(browser, { width: 1440, height: 900 });
+        await seed(page, app.url, {
+          records: [RECORDS[RECORDS.length - 1]],
+          preferences: { ...PREFERENCES, theme },
+        });
+        await navTo(page, 'Log');
+        await page.locator('#log-notes').fill(`Draft for audit finalizing busy state (${theme}).`);
+        await page.evaluate(() => {
+          const proto = IDBObjectStore.prototype;
+          const original = proto.put;
+          proto.put = function (...args) {
+            if (this.name === 'records') return {};
+            return original.apply(this, args);
+          };
+        });
+        await page.getByRole('button', { name: 'Save record' }).click();
+        await page.getByRole('status').filter({ hasText: 'Saving…' }).first().waitFor({ timeout: 5000 });
+        await axe(page, `desktop-${theme}-log-finalizing-busy`, a11y);
+        await context.close();
+      }
+    }
+
+    {
+      // 320 px viewport: startup recovery dialog and finalizing busy state.
+      const { context, page } = await newContext(browser, { width: 320, height: 568, mobile: true });
+      await seed(page, app.url, { records: [RECORDS[RECORDS.length - 1]], preferences: PREFERENCES });
+      await navTo(page, 'Log');
+      await page.locator('#log-notes').fill('Draft for audit 320 px recovery dialog.');
+      await waitForActiveDraft(page, AUDIT_LOG_DATE);
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByRole('dialog').waitFor();
+      await axe(page, 'mobile-320-light-recovery-dialog', a11y);
+      const dialogFits = await page.evaluate(() => {
+        const el = document.querySelector('[role="dialog"]');
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
+      });
+      if (!dialogFits) throw new Error('Recovery dialog does not fit the 320 px viewport');
+      await page.getByRole('dialog').getByRole('button', { name: 'Not now' }).click();
+      const smallPrompt = page.getByRole('dialog').filter({ hasText: 'Recover unsaved draft?' });
+      await smallPrompt.waitFor();
+      await smallPrompt.getByRole('button', { name: 'Restore draft', exact: true }).click();
+      await page.locator('#log-notes').fill('Draft for audit 320 px finalizing busy state.');
+      await waitForActiveDraft(page, AUDIT_LOG_DATE);
+      await page.evaluate(() => {
+        const proto = IDBObjectStore.prototype;
+        const original = proto.put;
+        proto.put = function (...args) {
+          if (this.name === 'records') return {};
+          return original.apply(this, args);
+        };
+      });
+      await page.getByRole('button', { name: 'Save record' }).click();
+      await page.getByRole('status').filter({ hasText: 'Saving…' }).first().waitFor({ timeout: 5000 });
+      await axe(page, 'mobile-320-light-log-finalizing-busy', a11y);
       await context.close();
     }
   }

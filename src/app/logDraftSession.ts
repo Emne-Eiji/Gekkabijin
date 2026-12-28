@@ -349,9 +349,15 @@ export class LogDraftSession {
     generation: number,
     operation: () => Promise<StorageResult<{ record: DayRecord; draftRevision: number }>>,
   ): Promise<FinalizeSaveResult> {
+    // A conflict that was already known before this finalize (for example
+    // from an earlier suspended autosave) does not skip the conditional
+    // repository operation: the repository still decides DRAFT_CONFLICT
+    // versus RECORD_CONFLICT from the stored state. A conflict that arises
+    // while draining the in-flight queue aborts the operation (L-05).
+    const conflictBefore = this.conflict !== null;
     await this.queue;
     if (generation !== this.generation) return { ok: false, error: busyError() };
-    if (this.conflict !== null) {
+    if (!conflictBefore && this.conflict !== null) {
       this.status = 'editing';
       this.finalizeKind = null;
       this.notify();
