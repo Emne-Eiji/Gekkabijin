@@ -57,6 +57,7 @@ import {
 import { createIndexedDbRepository } from '../storage/indexedDbRepository';
 import { browserDayRefreshEnvironment, createLocalDayRefresh } from './localDayRefresh';
 import { loadInitialState } from './initialLoad';
+import { waitForTestDraftWriteBarrier, waitForTestSaveBarrier } from './testSaveBarrier';
 import type { CalendarMonth, RecordDraft, Section, ThemePreference } from '../data/types';
 
 /** Result of finalizing the active Log draft discard before a transition or update. */
@@ -586,6 +587,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     async (input: { fence: DraftFence; draft: RecordDraft; base: DraftBaseSnapshot; sessionId: string }): Promise<StorageResult<DraftMutation>> => {
       const repo = repoRef.current;
       if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      // WO-06A: development/test-only deterministic barrier for a pending
+      // autosave write. It is an immediate no-op in production builds.
+      await waitForTestDraftWriteBarrier();
       return repo.putDraft(input);
     },
     [],
@@ -614,6 +618,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     async (input: DraftSaveInput): Promise<StorageResult<{ record: DayRecord; draftRevision: number }>> => {
       const repo = repoRef.current;
       if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      // WO-06A: development/test-only deterministic barrier for the Save busy
+      // state. It is an immediate no-op in production builds.
+      await waitForTestSaveBarrier();
       const result = await repo.saveRecordAndClearDraft(input);
       if (result.ok) {
         const saved = result.value.record;

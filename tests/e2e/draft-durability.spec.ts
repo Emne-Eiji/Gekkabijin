@@ -930,3 +930,323 @@ test('D-21 busy/finalizing state is exposed textually and controls return after 
   await page.evaluate(() => (window as unknown as { __restorePut?: () => void }).__restorePut?.());
   await waitStoredDraft(page, today, 'D-21 failed save text');
 });
+
+// WO-06A test barriers (development build only; absent from production builds).
+interface BarrierControl {
+  hold: boolean;
+  release: (() => void) | null;
+}
+
+async function holdBarrier(page: Page, name: '__gekkabijinTestSaveBarrier' | '__gekkabijinTestDraftWriteBarrier') {
+  await page.evaluate((key) => {
+    (window as unknown as Record<string, BarrierControl>)[key] = { hold: true, release: null };
+  }, name);
+}
+
+async function waitBarrierHeld(page: Page, name: '__gekkabijinTestSaveBarrier' | '__gekkabijinTestDraftWriteBarrier') {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (key) => typeof (window as unknown as Record<string, BarrierControl>)[key]?.release === 'function',
+          name,
+        ),
+      { timeout: 8000 },
+    )
+    .toBe(true);
+}
+
+async function releaseBarrier(page: Page, name: '__gekkabijinTestSaveBarrier' | '__gekkabijinTestDraftWriteBarrier') {
+  await page.evaluate((key) => {
+    const control = (window as unknown as Record<string, BarrierControl>)[key];
+    if (!control || typeof control.release !== 'function') {
+      throw new Error(`Test barrier ${key} was not held.`);
+    }
+    control.release();
+  }, name);
+}
+
+test('D-20 pending-debounce Save race: page B autosave after page A saved conflicts and does not recreate the draft', async ({ page, context }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved baseline' } }]);
+  await openLog(page);
+
+  // Page B starts its session from the same initial draft fence (no slot yet)
+  // and holds its pending autosave before the IndexedDB transaction. Playwright's
+  // fake clock is per BrowserContext and would freeze both windows, so this
+  // per-page development-build barrier is used as the deterministic barrier.
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await openLog(other);
+  await holdBarrier(other, '__gekkabijinTestDraftWriteBarrier');
+  await notes(other).fill('D-20 B pending save-race text');
+  await waitBarrierHeld(other, '__gekkabijinTestDraftWriteBarrier');
+  expect(await activeDraftNotes(page, today)).toBeNull();
+
+  // Page A commits a draft and explicitly saves the DayRecord. The Save
+  // atomically writes the record and advances the slot to a cleared tombstone.
+  await notes(page).fill('D-20 A saved text');
+  await waitStoredDraft(page, today, 'D-20 A saved text');
+  const active = (await readStore(page, 'drafts')).find((row) => row.date === today);
+  expect(active?.state).toBe('active');
+  const activeRevision = Number(active?.revision);
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect
+    .poll(async () => (await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes)
+    .toBe('D-20 A saved text');
+  await waitClearedSlot(page, today);
+  const cleared = (await readStore(page, 'drafts')).find((row) => row.date === today);
+  expect(cleared?.state).toBe('cleared');
+  expect(cleared?.draft).toBeUndefined();
+  expect(Number(cleared?.revision)).toBeGreaterThan(activeRevision);
+  const clearedRevision = Number(cleared?.revision);
+  const recordsBefore = await readStore(page, 'records');
+  expect(await activeDraftNotes(page, today)).toBeNull();
+
+  // Only now release Page B's pending autosave so it attempts its write.
+  await releaseBarrier(other, '__gekkabijinTestDraftWriteBarrier');
+
+  // Page B must receive DRAFT_CONFLICT and must not recreate an active draft.
+  await expect(other.getByRole('status').filter({ hasText: /changed in another window/ }).first()).toBeVisible({
+    timeout: 8000,
+  });
+  await expect(
+    other.getByRole('status').filter({ hasText: /in this window only and are not yet stored/ }).first(),
+  ).toBeVisible();
+  expect(await activeDraftNotes(other, today)).toBeNull();
+  const afterDraft = (await readStore(other, 'drafts')).find((row) => row.date === today);
+  expect(afterDraft?.state).toBe('cleared');
+  expect(Number(afterDraft?.revision)).toBe(clearedRevision);
+  // The saved record and tombstone are unchanged by Page B's delayed write.
+  expect(await readStore(other, 'records')).toEqual(recordsBefore);
+
+  // Page B requires an explicit user resolution; Review latest draft reports
+  // that the draft is no longer stored.
+  await other.getByRole('button', { name: 'Review latest draft' }).click();
+  const review = other.getByRole('dialog', { name: 'Draft changed in another window' });
+  await expect(review).toBeVisible();
+  await expect(review).toContainText(/no longer stored/i);
+  expect(await activeDraftNotes(other, today)).toBeNull();
+});
+
+test('D-20 pending-debounce Discard race: page B autosave after page A discarded conflicts and does not recreate the draft', async ({ page, context }) => {
+  const today = daysAgo(0);
+  const yesterday = daysAgo(1);
+  await seedJournal(page, [{ date: yesterday, journal: { notes: 'other day record' } }]);
+  await openLog(page);
+
+  // Both windows start from the same initial fence: today has no draft slot.
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await openLog(other);
+  await holdBarrier(other, '__gekkabijinTestDraftWriteBarrier');
+  await notes(other).fill('D-20 B pending discard-race text');
+  await waitBarrierHeld(other, '__gekkabijinTestDraftWriteBarrier');
+  expect(await activeDraftNotes(page, today)).toBeNull();
+
+  // Page A commits a draft and explicitly discards it (Close -> Discard draft
+  // and continue), producing a cleared tombstone without saving a DayRecord.
+  await notes(page).fill('D-20 A discard text');
+  await waitStoredDraft(page, today, 'D-20 A discard text');
+  const active = (await readStore(page, 'drafts')).find((row) => row.date === today);
+  expect(active?.state).toBe('active');
+  const activeRevision = Number(active?.revision);
+  await page.getByRole('button', { name: 'Close' }).first().click();
+  const guard = page.getByRole('dialog', { name: 'Discard unsaved draft?' });
+  await expect(guard).toBeVisible();
+  await guard.getByRole('button', { name: 'Discard draft and continue' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await waitClearedSlot(page, today);
+  const cleared = (await readStore(page, 'drafts')).find((row) => row.date === today);
+  expect(cleared?.state).toBe('cleared');
+  expect(cleared?.draft).toBeUndefined();
+  expect(Number(cleared?.revision)).toBeGreaterThan(activeRevision);
+  const clearedRevision = Number(cleared?.revision);
+  const recordsBefore = await readStore(page, 'records');
+  expect(recordsBefore.find((row) => row.date === today)).toBeUndefined();
+  expect(recordsBefore.find((row) => row.date === yesterday)?.journal?.notes).toBe('other day record');
+  expect(await activeDraftNotes(page, today)).toBeNull();
+
+  // Only now release Page B's pending autosave so it attempts its write.
+  await releaseBarrier(other, '__gekkabijinTestDraftWriteBarrier');
+
+  // Page B must receive DRAFT_CONFLICT and must not recreate the draft.
+  await expect(other.getByRole('status').filter({ hasText: /changed in another window/ }).first()).toBeVisible({
+    timeout: 8000,
+  });
+  await expect(
+    other.getByRole('status').filter({ hasText: /in this window only and are not yet stored/ }).first(),
+  ).toBeVisible();
+  expect(await activeDraftNotes(other, today)).toBeNull();
+  const afterDraft = (await readStore(other, 'drafts')).find((row) => row.date === today);
+  expect(afterDraft?.state).toBe('cleared');
+  expect(Number(afterDraft?.revision)).toBe(clearedRevision);
+  // No DayRecord was created or modified by either window.
+  expect(await readStore(other, 'records')).toEqual(recordsBefore);
+  expect((await readStore(other, 'records')).find((row) => row.date === today)).toBeUndefined();
+
+  // Explicit resolution is required: the review dialog says the draft is gone.
+  await other.getByRole('button', { name: 'Review latest draft' }).click();
+  const review = other.getByRole('dialog', { name: 'Draft changed in another window' });
+  await expect(review).toBeVisible();
+  await expect(review).toContainText(/no longer stored/i);
+  expect(await activeDraftNotes(other, today)).toBeNull();
+});
+
+test('D-21 deferred Save holds busy state until the storage transaction is released', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved baseline' } }]);
+  await openLog(page);
+  await notes(page).fill('D-21 deferred save text');
+  await waitStoredDraft(page, today, 'D-21 deferred save text');
+
+  // Hold the next Save before its storage transaction (development build only).
+  await holdBarrier(page, '__gekkabijinTestSaveBarrier');
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await waitBarrierHeld(page, '__gekkabijinTestSaveBarrier');
+
+  // Deterministic busy assertions while the Save is held.
+  const editor = page.locator('.log-editor');
+  await expect(editor).toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('.log-actions__hint')).toHaveText('Saving…');
+  await expect(page.getByRole('button', { name: 'Save record' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Delete record' })).toBeDisabled();
+  await expect(page.locator('.log-fieldset')).toHaveAttribute('disabled', '');
+  await expect(notes(page)).toBeDisabled();
+  // The pending draft is intact and no record was written yet.
+  expect(await activeDraftNotes(page, today)).toBe('D-21 deferred save text');
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe(
+    'saved baseline',
+  );
+
+  // Release deterministically: Save completes and controls are restored.
+  await releaseBarrier(page, '__gekkabijinTestSaveBarrier');
+  await expect(page.locator('.log-actions__hint')).toHaveText('Saved on this device.');
+  await expect(editor).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByRole('button', { name: 'Save record' })).toBeEnabled();
+  await expect(page.locator('.log-fieldset')).not.toHaveAttribute('disabled', '');
+  await expect(notes(page)).toBeEnabled();
+  await expect
+    .poll(async () => (await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes)
+    .toBe('D-21 deferred save text');
+  await waitClearedSlot(page, today);
+});
+
+test('WO-06A long-lived tab classifies a stored draft against the fresh saved record', async ({ page, context }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved base' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A long-lived draft');
+  await waitStoredDraft(page, today, 'WO-06A long-lived draft');
+
+  // Load Page A once before Page B changes anything, so the startup recovery
+  // list opens with Page A's in-memory records at 'saved base'. This is the
+  // last load of Page A; it must stay the same document from here on.
+  await reloadToday(page);
+  const startup = recoveryDialog(page);
+  await expect(startup).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { __wo06aLongLived?: string }).__wo06aLongLived = 'same-document';
+  });
+
+  // Page B changes the saved record through the normal Settings import path
+  // (merge with explicit override for today); draft slots and epoch are kept.
+  const other = await context.newPage();
+  await other.goto('/');
+  await recoveryDialog(other).getByRole('button', { name: 'Not now' }).click();
+  await navTo(other, 'Settings');
+  await importFile(other, [{ date: today, journal: { notes: 'changed by page B' } }], 'merge');
+  expect((await readStore(other, 'records')).find((row) => row.date === today)?.journal?.notes).toBe(
+    'changed by page B',
+  );
+  expect(await activeDraftNotes(other, today)).toBe('WO-06A long-lived draft');
+
+  // Page A was not reloaded: its document marker is intact.
+  expect(await page.evaluate(() => (window as unknown as { __wo06aLongLived?: string }).__wo06aLongLived)).toBe(
+    'same-document',
+  );
+  expect(await readEpoch(page)).toBe(await readEpoch(other));
+
+  // Reviewing the stored draft in Page A must read the fresh saved record and
+  // show the conflict variant. A stale in-memory record would show the
+  // ordinary 'Recover unsaved draft?' prompt instead.
+  await startup.getByRole('button', { name: `Review draft for ${longDate(today)}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  const prompt = page.getByRole('dialog', { name: 'Saved record changed' });
+  await expect(prompt).toBeVisible();
+  await expect(prompt).toContainText(/changed after this draft was started/i);
+  await expect(page.getByRole('dialog', { name: 'Recover unsaved draft?' })).toHaveCount(0);
+
+  // Inspection and recovery do not modify the stored DayRecord.
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe(
+    'changed by page B',
+  );
+  await prompt.getByRole('button', { name: 'Restore draft (unsaved)' }).click();
+  await expect(page.getByRole('dialog', { name: 'Saved record changed' })).toHaveCount(0);
+  await expect(notes(page)).toHaveValue('WO-06A long-lived draft');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Recovered unsaved draft — not saved' }).first(),
+  ).toBeVisible();
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe(
+    'changed by page B',
+  );
+
+  // Normal Save conflict/overwrite rules still apply to the restored draft.
+  await page.getByRole('button', { name: 'Save record' }).click();
+  const conflict = page.getByRole('dialog', { name: 'This day was changed in another window' });
+  await expect(conflict).toBeVisible();
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe(
+    'changed by page B',
+  );
+  await conflict.getByRole('button', { name: 'Overwrite with my draft' }).click();
+  await expect(conflict).toHaveCount(0);
+  await expect
+    .poll(async () => (await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes)
+    .toBe('WO-06A long-lived draft');
+  await waitClearedSlot(page, today);
+  // Still the same Page A document throughout.
+  expect(await page.evaluate(() => (window as unknown as { __wo06aLongLived?: string }).__wo06aLongLived)).toBe(
+    'same-document',
+  );
+});
+
+test('WO-06A recovery classification shows an honest error and leaves the stored draft untouched if the record cannot be read', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved baseline' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A read failure draft');
+  await waitStoredDraft(page, today, 'WO-06A read failure draft');
+
+  await reloadToday(page);
+  const startup = recoveryDialog(page);
+  await expect(startup).toBeVisible();
+
+  // Fail only reads from the records store so the classification read fails.
+  await page.evaluate(() => {
+    const proto = IDBObjectStore.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const original = proto.get;
+    (window as unknown as { __restoreGet?: () => void }).__restoreGet = () => {
+      proto.get = original;
+    };
+    proto.get = function (this: IDBObjectStore, ...args: unknown[]) {
+      if (this.name === 'records') throw new DOMException('Injected get failure', 'UnknownError');
+      return original.apply(this, args);
+    };
+  });
+
+  await startup.getByRole('button', { name: `Review draft for ${longDate(today)}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Log' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /saved record for this date could not be read/i }).first()).toBeVisible();
+  // No recovery prompt appears and the editor stays disabled.
+  await expect(page.getByRole('dialog', { name: 'Recover unsaved draft?' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Saved record changed' })).toHaveCount(0);
+  await expect(notes(page)).toBeDisabled();
+  // The stored draft and the saved record are untouched.
+  expect(await activeDraftNotes(page, today)).toBe('WO-06A read failure draft');
+  expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe(
+    'saved baseline',
+  );
+  await page.evaluate(() => (window as unknown as { __restoreGet?: () => void }).__restoreGet?.());
+});

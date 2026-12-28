@@ -241,7 +241,11 @@ Rules:
   session starts with no owner token at the returned tombstone revision.
   Recovery is explicit (startup list by date only, per-date prompt, `Not now`
   keeps the date read-only, unreadable rows are discard-only) and never saves
-  a record. Drafts are unencrypted, excluded from export/import, have no
+  a record. WO-06A: before choosing between the ordinary recovery prompt and
+  the "Saved record changed" conflict prompt, the Log reads the authoritative
+  saved record through the repository and refreshes the in-memory records; a
+  failed read shows an honest error, keeps the stored draft untouched and
+  blocks the recovery decision (no silent fallback to stale in-memory state). Drafts are unencrypted, excluded from export/import, have no
   automatic expiry, and are cleared (with tombstones and a new epoch) by full
   deletion; import replace and `replaceAll` clear slots and regenerate the
   epoch while merge preserves them. `BroadcastChannel` is excluded. A v2 build

@@ -78,6 +78,15 @@ cleared by full deletion; recovery never saves a record; Stage 5
 (`BroadcastChannel`) is excluded. Implementation awaits owner review
 (`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`; decisions recorded in
 `docs/reports/WO-06-OWNER-DECISIONS.md`).
+**WO-06A (2026-12-28)** is a narrow follow-up on `progress` that closes the
+independent-review verification and recovery-freshness gaps without changing
+the R1 protocol, schema, epoch/revision/owner-token rules or autosave debounce:
+two-window pending-debounce Save and Discard race tests, a deterministic
+deferred-Save busy-state test using a development-build-only barrier (absent
+from production builds), and authoritative saved-record refresh before
+recovery classification (with an honest error state on read failure and a
+long-lived-tab regression test). Implementation awaits owner review
+(`docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`).
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -297,6 +306,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md` | WO-05C report: living-document reconciliation after WO-05B |
 | `docs/reports/WO-06-OWNER-DECISIONS.md` | WO-06 owner-decision record: the decisions authorized in the WO-06 work order (R1 design, local unencrypted drafts, explicit recovery, no BroadcastChannel, v3 downgrade limitation) |
 | `docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06 implementation completion report: stages, commits, schema v3, protocol, session lifecycle, verification results, limitations and deferred items |
+| `docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06A follow-up report: pending-debounce races, deferred-Save UI barrier, fresh-record recovery classification and long-lived-tab regression, verification results and limitations |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |

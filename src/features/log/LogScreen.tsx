@@ -76,6 +76,12 @@ type SlotMode = 'loading' | 'editable' | 'prompt' | 'deferred' | 'invalid' | 'er
 
 const draftSignature = canonicalDraftSignature;
 
+/** Honest read/error wording when the saved record cannot be read fresh (WO-06A). */
+const RECORD_READ_ERROR =
+  'The saved record for this date could not be read. The stored draft was left untouched and was not loaded.';
+const SAVED_RECORD_READ_ERROR =
+  'The saved record for this date could not be read. Nothing was changed.';
+
 function conflictReasonOf(error: unknown): DraftConflictCause['reason'] | null {
   const candidate = (error as { cause?: unknown } | null)?.cause as Partial<DraftConflictCause> | undefined;
   return candidate && typeof candidate.reason === 'string' ? (candidate.reason as DraftConflictCause['reason']) : null;
@@ -142,6 +148,11 @@ export function LogScreen() {
   const draftBaseRef = useRef<DraftBaseSnapshot>(draftBaseSnapshot(existing));
   const sessionUnsubRef = useRef<(() => void) | null>(null);
   const loadTokenRef = useRef(0);
+  // WO-06A: the authoritative saved record read when the current per-date
+  // prompt was classified. It is used as the editor's saved baseline on
+  // Restore; the stored draft's own base snapshot (draftBaseRef) is never
+  // replaced by a fresh read.
+  const promptRecordRef = useRef<DayRecord | undefined>(undefined);
 
   const setDraft = (next: RecordDraft) => {
     draftRef.current = next;
@@ -217,6 +228,7 @@ export function LogScreen() {
 
   const enterFreeSlot = (epoch: string, revision: number, rec: DayRecord | undefined) => {
     const baseDraft = draftFromRecord(rec, logDate);
+    promptRecordRef.current = rec;
     draftBaseRef.current = draftBaseSnapshot(rec);
     createSession({ date: logDate, epoch, expectedRevision: revision, ownerToken: null });
     setDraft(baseDraft);
@@ -253,6 +265,7 @@ export function LogScreen() {
     setReviewOpen(false);
     setBusyLabel(null);
     reportDraftActionError(null);
+    promptRecordRef.current = undefined;
 
     void (async () => {
       const res = await getDraft(logDate);
@@ -265,7 +278,25 @@ export function LogScreen() {
       setSlotEpoch(res.value.epoch);
       const slot = res.value.slot;
       if (slot.state === 'active') {
-        setPromptKind(draftBaseMatchesRecord(slot.row.base, existingRec) ? 'recovery' : 'conflict');
+        // WO-06A: classify the stored draft against the authoritative saved
+        // record, not the in-memory snapshot, which can be stale in an
+        // already-open tab. A failed read blocks the recovery decision.
+        const fresh = await refreshRecord(logDate);
+        if (token !== loadTokenRef.current) return;
+        if (!fresh.ok) {
+          setError(RECORD_READ_ERROR);
+          setPromptKind(null);
+          setPromptRow(null);
+          setPromptOpen(false);
+          setSlotMode('error');
+          return;
+        }
+        const rec = fresh.value ?? undefined;
+        promptRecordRef.current = rec;
+        const baseDraft = draftFromRecord(rec, logDate);
+        setDraft(baseDraft);
+        setSavedDraft(baseDraft);
+        setPromptKind(draftBaseMatchesRecord(slot.row.base, rec) ? 'recovery' : 'conflict');
         setPromptRow(slot.row);
         setPromptOpen(true);
         setSlotMode('prompt');
@@ -291,7 +322,10 @@ export function LogScreen() {
   );
 
   const refreshPromptState = async (message?: string) => {
-    const res = await getDraft(logDate);
+    const date = logDate;
+    const token = loadTokenRef.current;
+    const res = await getDraft(date);
+    if (token !== loadTokenRef.current) return;
     if (!res.ok) {
       setError(res.error.message);
       setSlotMode('error');
@@ -300,8 +334,24 @@ export function LogScreen() {
     }
     setSlotEpoch(res.value.epoch);
     const slot = res.value.slot;
-    const rec = recordsRef.current.find((record) => record.date === logDate);
     if (slot.state === 'active') {
+      // WO-06A: reclassify against the authoritative saved record.
+      const fresh = await refreshRecord(date);
+      if (token !== loadTokenRef.current) return;
+      if (!fresh.ok) {
+        setError(RECORD_READ_ERROR);
+        setPromptKind(null);
+        setPromptRow(null);
+        setPromptOpen(false);
+        setPromptError(null);
+        setSlotMode('error');
+        return;
+      }
+      const rec = fresh.value ?? undefined;
+      promptRecordRef.current = rec;
+      const baseDraft = draftFromRecord(rec, date);
+      setDraft(baseDraft);
+      setSavedDraft(baseDraft);
       setPromptRow(slot.row);
       setPromptKind(draftBaseMatchesRecord(slot.row.base, rec) ? 'recovery' : 'conflict');
       setPromptOpen(true);
@@ -317,8 +367,21 @@ export function LogScreen() {
       if (message) setError(message);
       return;
     }
-    enterFreeSlot(res.value.epoch, slot.state === 'cleared' ? slot.revision : 0, rec);
+    const fresh = await refreshRecord(date);
+    if (token !== loadTokenRef.current) return;
+    if (!fresh.ok) {
+      setError(RECORD_READ_ERROR);
+      setPromptOpen(false);
+      setSlotMode('error');
+      return;
+    }
+    enterFreeSlot(res.value.epoch, slot.state === 'cleared' ? slot.revision : 0, fresh.value ?? undefined);
     if (message) setStatusMsg(message);
+  };
+
+  const handleReviewDeferred = async () => {
+    setPromptError(null);
+    await refreshPromptState();
   };
 
   const handleRestore = async () => {
@@ -337,7 +400,7 @@ export function LogScreen() {
       await refreshPromptState('The draft changed in another window. The prompt was refreshed.');
       return;
     }
-    const rec = recordsRef.current.find((record) => record.date === logDate);
+    const rec = promptRecordRef.current;
     const baseDraft = draftFromRecord(rec, logDate);
     const rowDraft = promptRow.draft;
     const dirty = draftSignature(rowDraft) !== draftSignature(baseDraft);
@@ -398,8 +461,18 @@ export function LogScreen() {
       return;
     }
     void refreshDrafts();
-    const rec = recordsRef.current.find((record) => record.date === logDate);
-    enterFreeSlot(fresh.value.epoch, discarded.value.revision, rec);
+    const token = loadTokenRef.current;
+    const freshRec = await refreshRecord(logDate);
+    if (token !== loadTokenRef.current) return;
+    if (!freshRec.ok) {
+      setPromptOpen(false);
+      setPromptRow(null);
+      setPromptKind(null);
+      setError(SAVED_RECORD_READ_ERROR);
+      setSlotMode('error');
+      return;
+    }
+    enterFreeSlot(fresh.value.epoch, discarded.value.revision, freshRec.value ?? undefined);
     reportDraftActionError(null);
     setStatusMsg(null);
     setError(null);
@@ -422,16 +495,35 @@ export function LogScreen() {
       fingerprint: invalidInfo.fingerprint,
     });
     setPromptBusy(false);
+    const token = loadTokenRef.current;
     if (!result.ok) {
       const refreshed = await getDraft(logDate);
+      if (token !== loadTokenRef.current) return;
       if (refreshed.ok) {
         setSlotEpoch(refreshed.value.epoch);
         const slot = refreshed.value.slot;
         if (slot.state === 'invalid') {
           setInvalidInfo({ date: logDate, reason: slot.reason, fingerprint: slot.fingerprint });
         } else if (slot.state === 'active') {
+          // WO-06A: reclassify against the authoritative saved record.
+          const fresh = await refreshRecord(logDate);
+          if (token !== loadTokenRef.current) return;
+          if (!fresh.ok) {
+            setInvalidInfo(null);
+            setPromptKind(null);
+            setPromptRow(null);
+            setPromptOpen(false);
+            setError(RECORD_READ_ERROR);
+            setSlotMode('error');
+            return;
+          }
+          const rec = fresh.value ?? undefined;
+          promptRecordRef.current = rec;
+          const baseDraft = draftFromRecord(rec, logDate);
+          setDraft(baseDraft);
+          setSavedDraft(baseDraft);
           setInvalidInfo(null);
-          setPromptKind(draftBaseMatchesRecord(slot.row.base, recordsRef.current.find((r) => r.date === logDate)) ? 'recovery' : 'conflict');
+          setPromptKind(draftBaseMatchesRecord(slot.row.base, rec) ? 'recovery' : 'conflict');
           setPromptRow(slot.row);
           setPromptOpen(true);
           setSlotMode('prompt');
@@ -446,8 +538,14 @@ export function LogScreen() {
       return;
     }
     void refreshDrafts();
-    const rec = recordsRef.current.find((record) => record.date === logDate);
-    enterFreeSlot(slotEpoch, result.value.revision, rec);
+    const freshRec = await refreshRecord(logDate);
+    if (token !== loadTokenRef.current) return;
+    if (!freshRec.ok) {
+      setError(SAVED_RECORD_READ_ERROR);
+      setSlotMode('error');
+      return;
+    }
+    enterFreeSlot(slotEpoch, result.value.revision, freshRec.value ?? undefined);
     setError(null);
     setStatusMsg(null);
   };
@@ -596,6 +694,13 @@ export function LogScreen() {
   const handleLoadLatestDraft = async () => {
     if (!reviewSlot || reviewSlot.state !== 'active') return;
     setPromptBusy(true);
+    const freshRecord = await refreshRecord(logDate);
+    if (!freshRecord.ok) {
+      setPromptBusy(false);
+      setPromptError(SAVED_RECORD_READ_ERROR);
+      return;
+    }
+    const rec = freshRecord.value ?? undefined;
     const sessionId = secureRandomId();
     const adopted = await adoptDraft({
       date: logDate,
@@ -609,7 +714,7 @@ export function LogScreen() {
       await refreshPromptState('The draft changed again in another window. The prompt was refreshed.');
       return;
     }
-    const rec = recordsRef.current.find((record) => record.date === logDate);
+    promptRecordRef.current = rec;
     const baseDraft = draftFromRecord(rec, logDate);
     const rowDraft = reviewSlot.row.draft;
     const dirty = draftSignature(rowDraft) !== draftSignature(baseDraft);
@@ -628,7 +733,12 @@ export function LogScreen() {
   const handleShowSavedRecord = async () => {
     setReviewOpen(false);
     const fresh = await refreshRecord(logDate);
-    const rec = fresh.ok ? fresh.value ?? undefined : recordsRef.current.find((record) => record.date === logDate);
+    if (!fresh.ok) {
+      setError(SAVED_RECORD_READ_ERROR);
+      setSlotMode('error');
+      return;
+    }
+    const rec = fresh.value ?? undefined;
     const revision = reviewSlot && reviewSlot.state === 'cleared' ? reviewSlot.revision : 0;
     enterFreeSlot(slotEpoch, revision, rec);
     setError(null);
@@ -646,7 +756,8 @@ export function LogScreen() {
     setPromptError(null);
     reportDraftActionError(null);
     setSlotMode('loading');
-    const fresh = await getDraft(logDate);
+    const date = logDate;
+    const fresh = await getDraft(date);
     if (token !== loadTokenRef.current) return;
     if (!fresh.ok) {
       setError(fresh.error.message);
@@ -654,9 +765,19 @@ export function LogScreen() {
       return;
     }
     setSlotEpoch(fresh.value.epoch);
-    const recRes = await refreshRecord(logDate);
-    const rec = recRes.ok ? recRes.value ?? undefined : recordsRef.current.find((record) => record.date === logDate);
-    const baseDraft = draftFromRecord(rec, logDate);
+    // WO-06A: use the authoritative saved record; never fall back silently
+    // to the possibly stale in-memory snapshot when the read fails.
+    const recRes = await refreshRecord(date);
+    if (token !== loadTokenRef.current) return;
+    if (!recRes.ok) {
+      setError(RECORD_READ_ERROR);
+      setPromptOpen(false);
+      setSlotMode('error');
+      return;
+    }
+    const rec = recRes.value ?? undefined;
+    promptRecordRef.current = rec;
+    const baseDraft = draftFromRecord(rec, date);
     setDraft(baseDraft);
     setSavedDraft(baseDraft);
     setDraftDirty(false);
@@ -777,7 +898,7 @@ export function LogScreen() {
       {slotMode === 'deferred' && (
         <Card className="log-message" padding="sm">
           <p role="status">An unsaved draft is waiting for this date.</p>
-          <Button variant="secondary" onClick={() => setPromptOpen(true)}>
+          <Button variant="secondary" onClick={() => void handleReviewDeferred()}>
             Review draft
           </Button>
         </Card>

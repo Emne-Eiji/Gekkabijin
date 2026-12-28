@@ -8,6 +8,14 @@
 **Owner decisions authorized:** `docs/reports/WO-06-OWNER-DECISIONS.md`
 **Status:** Implementation complete and agent-verified; **awaits owner review and acceptance**. Owner acceptance is not claimed.
 
+> **Follow-up (WO-06A, 2026-12-28):** a narrow owner-authorized follow-up closes
+> the verification and recovery-freshness gaps identified in the independent
+> review (pending-debounce Save and Discard races, deferred-Save UI barrier,
+> authoritative saved-record refresh before recovery classification). It is
+> recorded in `docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`. This
+> original WO-06 report is preserved as historical record; the R1 protocol,
+> schema and debounce are unchanged by the follow-up.
+
 ---
 
 ## 1. Baseline and governance
@@ -132,4 +140,5 @@ No GitHub Actions workflow is configured in this repository (no `.github/` direc
 - Reports:
   - `https://github.com/Emne-Eiji/Gekkabijin/blob/progress/docs/reports/WO-06-OWNER-DECISIONS.md`
   - `https://github.com/Emne-Eiji/Gekkabijin/blob/progress/docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`
+- Follow-up report (WO-06A): `https://github.com/Emne-Eiji/Gekkabijin/blob/progress/docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`
 - Final `progress` head, ancestry, file scope and clean-tree verification are recorded in the final response after publication.

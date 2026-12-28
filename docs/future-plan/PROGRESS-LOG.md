@@ -572,3 +572,23 @@ evidence lives in stage reports under `docs/reports/`.
 - **Status:** implemented and verified on `progress`; awaits owner review and
   acceptance. Reports: `docs/reports/WO-06-OWNER-DECISIONS.md`,
   `docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`.
+
+## 2026-12-28 — WO-06A Draft race verification and recovery freshness
+
+- **Follow-up:** narrow owner-authorized follow-up to WO-06 on `progress`.
+  No R1 protocol, schema, epoch/revision/owner-token, export/import, CSP,
+  service-worker, domain or dependency change; no `BroadcastChannel`.
+- **Verification added:** two-window pending-debounce Save and Discard race
+  tests using a deterministic per-page development-build barrier (Playwright's
+  fake clock is per BrowserContext and would freeze both windows), a
+  deterministic deferred-Save UI test using the same development-build-only
+  barrier mechanism (absent from production builds), and the existing D-21
+  failure-path assertions kept.
+- **Recovery freshness:** the Log reads the authoritative saved record through
+  the repository before classifying a stored draft as ordinary recovery or
+  "Saved record changed", refreshes in-memory records, shows an honest error
+  and keeps the draft untouched if the read fails, and preserves the stored
+  draft's original base snapshot. Covered by a long-lived-tab regression test
+  and a read-failure test.
+- **Status:** implemented and verified on `progress`; awaits owner review.
+  Report: `docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`.

@@ -113,6 +113,13 @@ not change any approved specification; the governing rules remain
   Restore adopts ownership transactionally, Discard adopts then conditionally
   discards, and `Not now` leaves the date read-only with a **Review draft**
   action. An adoption conflict refreshes the prompt; it is never silent.
+  Before classifying a stored draft (ordinary recovery or "Saved record
+  changed"), the Log reads the authoritative saved record through the
+  repository and refreshes the in-memory records, so an already-open tab with
+  stale records still sees a later change; reopening the prompt from the
+  deferred state re-reads as well. A failed record read shows an honest error,
+  keeps the stored draft untouched and allows no recovery decision. The stored
+  draft's original base snapshot is never replaced by the fresh read.
 - **Save, overwrite and successor session:** Save writes the record and the
   cleared tombstone in one transaction. After success the old session
   generation is ended permanently and a new generation starts with

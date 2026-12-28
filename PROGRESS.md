@@ -24,6 +24,7 @@ WO-04 (D-18 / O-06 / O-07 / repository description) was accepted by the owner
 | WO-05B cross-browser verification and launch-readiness disposition | 2026-12-25 | Accepted by the product owner on 2026-12-25; dispositions for LR-01 to LR-05 recorded |
 | WO-05C living-documentation reconciliation after WO-05B | 2026-12-25 | Completed; awaits owner review |
 | WO-06 Log draft durability (R1 design) | 2026-12-27 | Implemented on `progress`; awaits owner review; not owner-accepted |
+| WO-06A Draft race verification and recovery freshness | 2026-12-28 | Implemented on `progress`; awaits owner review; not owner-accepted |
 
 Reports: `docs/reports/WO-05-STAGE-G-REPORT.md`,
 `docs/reports/WO-05-EVIDENCE-INDEX.md`,
@@ -33,8 +34,9 @@ Reports: `docs/reports/WO-05-STAGE-G-REPORT.md`,
 `docs/reports/WO-05B-LAUNCH-READINESS-DISPOSITION-REPORT.md`,
 `docs/reports/WO-05B-OWNER-ACCEPTANCE.md` and
 `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`,
-`docs/reports/WO-06-OWNER-DECISIONS.md` and
-`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`.
+`docs/reports/WO-06-OWNER-DECISIONS.md`,
+`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md` and
+`docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`.
 
 ## 3. Launch-readiness dispositions (owner-accepted, 2026-12-25)
 
@@ -52,9 +54,10 @@ The single living register is `docs/LAUNCH-READINESS.md`.
 
 - **Not done:** deployment, production-origin header verification, physical-device testing and manual screen-reader testing; nothing is merged to `main`.
 - **Unsaved Log draft (WO-06):** drafts are stored locally in IndexedDB schema v3 (unencrypted, no automatic expiry, excluded from export/import). The last committed draft survives refresh, tab closure and crash. Edits inside the 500 ms debounce window, a crash before a transaction commits, storage eviction, cleared browser data and private windows can still lose recent or all drafts. Recovery and `Not now` never save a record; an explicit Save is always required. A v2 build cannot open a v3 database (fix forward).
-- **Next step:** WO-06 implementation awaits owner review. `docs/reports/WO-06-OWNER-DECISIONS.md` records the owner decisions authorized in the WO-06 work order; owner acceptance remains outstanding.
+- **Next step:** WO-06 and the narrow WO-06A follow-up await owner review. `docs/reports/WO-06-OWNER-DECISIONS.md` records the owner decisions authorized in the WO-06 work order; owner acceptance remains outstanding for both. WO-06A adds the two missing D-20 pending-debounce races, a deterministic deferred-Save UI test, and authoritative saved-record refresh before recovery classification (with a long-lived-tab regression test); the R1 protocol, schema and debounce are unchanged.
 - Legacy `medicationContext` values in old records/exports are preserved read-only and are never displayed or used.
 
 The living-document reconciliation is recorded in `docs/reports/WO-05C-DOCUMENTATION-RECONCILIATION-REPORT.md`,
-`docs/reports/WO-06-OWNER-DECISIONS.md` and
-`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`.
+`docs/reports/WO-06-OWNER-DECISIONS.md`,
+`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md` and
+`docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`.
