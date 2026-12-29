@@ -615,3 +615,24 @@ evidence lives in stage reports under `docs/reports/`.
   and pending invalid-draft discard after date change.
 - **Status:** implemented and verified on `progress`; awaits owner review.
   Report: `docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md`.
+
+## 2026-12-28 — WO-06A.2 Recovery dismissal and cancellation fencing
+
+- **Corrective follow-up:** makes user dismissal authoritative over pending
+  recovery actions on `progress` without changing the R1 protocol, schema,
+  epoch/revision/owner-token rules, autosave debounce, export/import, CSP,
+  service worker, domain or dependency set; no `BroadcastChannel`.
+- **Dismissal cancellation:** `Not now` cancels a pending recovery review,
+  `Keep editing here without autosave` cancels a pending Load latest draft,
+  and `Cancel` cancels a pending Review saved record. The dialog header close,
+  Escape and backdrop run the same cancellation handler as each explicit
+  dismissal. The protected Restore/Discard busy phase disables Not now and
+  close and ignores Escape and backdrop consistently.
+- **Adoption in progress:** a cancelled adoption result is never installed into
+  the editor, local draft or session. An adoption transaction that already
+  committed may advance the stored revision and owner token, but the stored
+  draft content and base remain intact and recoverable through normal recovery
+  or Review latest draft. A development-build-only adoption barrier (absent
+  from production builds) supports the deterministic regression test.
+- **Status:** implemented and verified on `progress`; awaits owner review.
+  Report: `docs/reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md`.

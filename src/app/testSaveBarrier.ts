@@ -31,6 +31,7 @@ declare global {
     __gekkabijinTestDraftWriteBarrier?: TestBarrierControl;
     __gekkabijinTestRecordReadBarrier?: TestBarrierControl;
     __gekkabijinTestDiscardInvalidBarrier?: TestBarrierControl;
+    __gekkabijinTestAdoptBarrier?: TestBarrierControl;
     __gekkabijinTestRecordReadComplete?: number;
   }
 }
@@ -39,7 +40,8 @@ type BarrierName =
   | '__gekkabijinTestSaveBarrier'
   | '__gekkabijinTestDraftWriteBarrier'
   | '__gekkabijinTestRecordReadBarrier'
-  | '__gekkabijinTestDiscardInvalidBarrier';
+  | '__gekkabijinTestDiscardInvalidBarrier'
+  | '__gekkabijinTestAdoptBarrier';
 
 async function waitAtBarrier(name: BarrierName): Promise<void> {
   if (!import.meta.env.DEV) return;
@@ -73,6 +75,11 @@ export function waitForTestRecordReadBarrier(): Promise<void> {
 /** Wait while a test holds an invalid-draft discard in the development build; no-op otherwise. */
 export function waitForTestDiscardInvalidBarrier(): Promise<void> {
   return waitAtBarrier('__gekkabijinTestDiscardInvalidBarrier');
+}
+
+/** Wait while a test holds a draft adoption in the development build; no-op otherwise. */
+export function waitForTestAdoptBarrier(): Promise<void> {
+  return waitAtBarrier('__gekkabijinTestAdoptBarrier');
 }
 
 /**

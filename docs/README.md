@@ -5,7 +5,7 @@
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
 WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
 workspace boundary correction, WO-03C, WO-04, WO-05, WO-05A, WO-05B,
-WO-05C, WO-06, WO-06A and WO-06A.1
+WO-05C, WO-06, WO-06A, WO-06A.1 and WO-06A.2
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -103,7 +103,11 @@ then the documents below as needed.
   races, deferred-Save barrier and fresh-record recovery classification;
   **WO-06A.1** (2026-12-28) removed the stale saved-record review fallback
   and fences asynchronous recovery handlers against date, load and operation
-  changes. `BroadcastChannel` (Stage 5) is excluded. Nothing is
+  changes. **WO-06A.2** (2026-12-28) makes user dismissal authoritative over
+  pending recovery work: Not now, Keep editing here without autosave, Cancel,
+  dialog close, Escape and backdrop cancel the pending review or load, and a
+  cancelled adoption result is never installed into the editor or session.
+  `BroadcastChannel` (Stage 5) is excluded. Nothing is
   merged to `main`. See
   [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
@@ -181,3 +185,5 @@ specifications govern.
 | [reports/WO-06-OWNER-DECISIONS.md](reports/WO-06-OWNER-DECISIONS.md) | WO-06 owner-decision record: decisions authorized in the WO-06 work order (R1 design, local unencrypted drafts, explicit recovery, no BroadcastChannel, v3 downgrade limitation) |
 | [reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md](reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md) | WO-06 implementation completion report: stages and commits, schema v3, concurrency fencing, session lifecycle, recovery/deletion behaviour, test and audit results, limitations and deferred items |
 | [reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md](reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md) | WO-06A follow-up report: pending-debounce Save and Discard races, deferred-Save UI barrier, authoritative-record recovery classification and long-lived-tab regression, verification results and limitations |
+| [reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md](reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md) | WO-06A.1 corrective report: saved-record review read-error state (no stale fallback), async recovery fencing and operation-generation audit, deterministic race tests, verification results and limitations |
+| [reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md](reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md) | WO-06A.2 corrective report: recovery dismissal and cancellation fencing (Not now, Keep editing, Cancel and generic dialog close routes), adoption-in-progress cancellation behaviour, dismissal matrix, deterministic tests, verification results and limitations |

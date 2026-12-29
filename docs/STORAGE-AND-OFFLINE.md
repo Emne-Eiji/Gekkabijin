@@ -128,7 +128,19 @@ not change any approved specification; the governing rules remain
   date, load generation and operation generation before their first await and
   check them after every await, so a completion from an earlier date, load or
   obsolete component instance cannot update another date's UI, prompt,
-  conflict state, session or stored draft.
+  conflict state, session or stored draft. **WO-06A.2:** user dismissal is
+  authoritative over pending work. `Not now` advances the operation generation
+  before closing the prompt, so a pending recovery review cannot reopen it;
+  `Keep editing here without autosave` and `Cancel` do the same for the pending
+  Load latest draft and Review saved record actions. Dialog header close, Escape
+  and backdrop use the same cancellation handlers. During the prompt's protected
+  Restore/Discard mutation phase, all dismissal routes are consistently
+  unavailable (Not now and close are disabled; Escape and backdrop are ignored).
+  If cancellation happens during a draft adoption call, its returned result is
+  not installed into the editor, local draft or session; an adoption transaction
+  that already committed may have advanced the stored draft's revision and owner
+  token, but keeps the draft content and base recoverable through the normal
+  recovery prompt or Review latest draft path.
 - **Save, overwrite and successor session:** Save writes the record and the
   cleared tombstone in one transaction. After success the old session
   generation is ended permanently and a new generation starts with

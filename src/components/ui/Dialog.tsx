@@ -7,11 +7,13 @@ interface DialogProps {
   title: string;
   description?: string;
   onClose: () => void;
+  /** When true, dismissal is not available: X is disabled and Escape/backdrop do nothing. */
+  closeDisabled?: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }
 
-export function Dialog({ open, title, description, onClose, children, footer }: DialogProps) {
+export function Dialog({ open, title, description, onClose, closeDisabled = false, children, footer }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -38,7 +40,10 @@ export function Dialog({ open, title, description, onClose, children, footer }: 
     }
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        if (!closeDisabled) onClose();
+        return;
+      }
       if (event.key !== 'Tab' || !panel) return;
       const focusables = panel.querySelectorAll<HTMLElement>(
         'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
@@ -65,7 +70,7 @@ export function Dialog({ open, title, description, onClose, children, footer }: 
       }
       previouslyFocused.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open, onClose, closeDisabled]);
 
   if (!open) return null;
 
@@ -76,7 +81,7 @@ export function Dialog({ open, title, description, onClose, children, footer }: 
       data-dialog-portal="true"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !closeDisabled) onClose();
       }}
     >
       <div
@@ -90,7 +95,7 @@ export function Dialog({ open, title, description, onClose, children, footer }: 
       >
         <div className="dialog__header">
           <h2 id={titleId}>{title}</h2>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close dialog">
+          <Button variant="ghost" size="sm" onClick={onClose} disabled={closeDisabled} aria-label="Close dialog">
             ✕
           </Button>
         </div>

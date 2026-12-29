@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
@@ -941,7 +941,8 @@ type BarrierName =
   | '__gekkabijinTestSaveBarrier'
   | '__gekkabijinTestDraftWriteBarrier'
   | '__gekkabijinTestRecordReadBarrier'
-  | '__gekkabijinTestDiscardInvalidBarrier';
+  | '__gekkabijinTestDiscardInvalidBarrier'
+  | '__gekkabijinTestAdoptBarrier';
 
 async function holdBarrier(page: Page, name: BarrierName) {
   await page.evaluate((key) => {
@@ -1506,4 +1507,411 @@ test('WO-06A.1 pending invalid-draft discard after date change does not mutate t
   await waitClearedSlot(page, yesterday);
   expect(await activeDraftNotes(page, today)).toBeNull();
   expect((await readStore(page, 'records')).find((row) => row.date === today)?.journal?.notes).toBe('A saved base');
+});
+
+// --- WO-06A.2 recovery dismissal and cancellation ----------------------------
+
+async function bumpStoredDraftRevision(page: Page, date: string) {
+  await page.evaluate(async (date) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('gekkabijin');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('drafts', 'readwrite');
+        const store = tx.objectStore('drafts');
+        const get = store.get(date);
+        get.onerror = () => reject(get.error);
+        get.onsuccess = () => {
+          const row = get.result;
+          if (!row || row.state !== 'active') {
+            reject(new Error('No active draft row to revise.'));
+            return;
+          }
+          store.put({ ...row, revision: row.revision + 1, ownerToken: 'other-window-owner', ownerSessionId: 'other-window' });
+        };
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Revision update aborted.'));
+      };
+    });
+  }, date);
+}
+
+/** Hold a recovery Restore's adoption conflict, then hold the follow-up review read. */
+async function startPendingRecoveryReview(page: Page, date: string, prompt: Locator) {
+  await holdBarrier(page, '__gekkabijinTestAdoptBarrier');
+  await holdBarrier(page, '__gekkabijinTestRecordReadBarrier');
+  await prompt.getByRole('button', { name: 'Restore draft', exact: true }).click();
+  await waitBarrierHeld(page, '__gekkabijinTestAdoptBarrier');
+  await bumpStoredDraftRevision(page, date);
+  await releaseBarrier(page, '__gekkabijinTestAdoptBarrier');
+  await waitBarrierHeld(page, '__gekkabijinTestRecordReadBarrier');
+}
+
+const DISMISS_ROUTES = ['header', 'escape', 'backdrop'] as const;
+type DismissRoute = (typeof DISMISS_ROUTES)[number];
+
+async function dismissViaRoute(page: Page, dialog: Locator, route: DismissRoute) {
+  if (route === 'header') {
+    await dialog.getByRole('button', { name: 'Close dialog' }).click();
+    return;
+  }
+  if (route === 'escape') {
+    await page.keyboard.press('Escape');
+    return;
+  }
+  await page.locator('.dialog-backdrop').click({ position: { x: 5, y: 5 } });
+}
+
+test('WO-06A.2 Not now cancels a pending recovery review and keeps the date deferred', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved baseline' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A.2 pending recovery review draft');
+  await waitStoredDraft(page, today, 'WO-06A.2 pending recovery review draft');
+
+  await reloadToday(page);
+  await recoveryDialog(page).getByRole('button', { name: 'Not now' }).click();
+  const prompt = page.getByRole('dialog', { name: 'Recover unsaved draft?' });
+  await expect(prompt).toBeVisible();
+
+  const readsBefore = await recordReadCount(page);
+  await startPendingRecoveryReview(page, today, prompt);
+  // The prompt stays open with Not now enabled while the follow-up
+  // authoritative classification read is pending.
+  await expect(prompt).toBeVisible();
+  const notNow = prompt.getByRole('button', { name: 'Not now' });
+  await expect(notNow).toBeEnabled();
+  const draftsBefore = await readStore(page, 'drafts');
+  const recordsBefore = await readStore(page, 'records');
+
+  await notNow.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await releaseBarrier(page, '__gekkabijinTestRecordReadBarrier');
+  await expect.poll(() => recordReadCount(page), { timeout: 8000 }).toBeGreaterThan(readsBefore);
+
+  // The stale review completion must not reopen the prompt or change state.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('section[aria-labelledby="log-title"]')).toHaveAttribute('data-slot-mode', 'deferred');
+  await expect(notes(page)).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Review draft' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.log-actions__hint')).toHaveText('An unsaved draft is waiting for this date.');
+  expect(await readStore(page, 'drafts')).toEqual(draftsBefore);
+  expect(await readStore(page, 'records')).toEqual(recordsBefore);
+
+  // A later deliberate Review draft works normally.
+  await page.getByRole('button', { name: 'Review draft' }).click();
+  const reopened = page.getByRole('dialog', { name: 'Recover unsaved draft?' });
+  await expect(reopened).toBeVisible();
+  await expect(reopened.getByRole('button', { name: 'Restore draft', exact: true })).toBeVisible();
+});
+
+test('WO-06A.2 Keep editing cancels a pending Load latest draft and a newer review is not invalidated', async ({ page, context }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'WO-06A.2 saved base' } }]);
+  await openLog(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await openLog(other);
+
+  // Page A commits a stored draft; Page B's local draft conflicts.
+  await notes(page).fill('WO-06A.2 stored by A');
+  await waitStoredDraft(page, today, 'WO-06A.2 stored by A');
+  await notes(other).fill('WO-06A.2 local B text');
+  await expect(other.getByRole('status').filter({ hasText: /changed in another window/ }).first()).toBeVisible({ timeout: 8000 });
+
+  const review = other.getByRole('dialog', { name: 'Draft changed in another window' });
+  await other.getByRole('button', { name: 'Review latest draft' }).click();
+  await expect(review).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Load latest draft' })).toBeVisible();
+  const draftsBefore = await readStore(other, 'drafts');
+  const recordsBefore = await readStore(other, 'records');
+  const readsBefore = await recordReadCount(other);
+
+  // Hold the authoritative record read before adoption begins.
+  await holdBarrier(other, '__gekkabijinTestRecordReadBarrier');
+  await review.getByRole('button', { name: 'Load latest draft' }).click();
+  await waitBarrierHeld(other, '__gekkabijinTestRecordReadBarrier');
+  await review.getByRole('button', { name: 'Keep editing here without autosave' }).click();
+  await expect(review).toHaveCount(0);
+
+  // Start a newer deliberate review while the old read is still pending.
+  await other.getByRole('button', { name: 'Review latest draft' }).click();
+  await expect(review).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Load latest draft' })).toBeVisible();
+
+  // Release the old read; its stale completion must not close the newer dialog
+  // or change the editor, stored draft or record.
+  await releaseBarrier(other, '__gekkabijinTestRecordReadBarrier');
+  await expect.poll(() => recordReadCount(other), { timeout: 8000 }).toBeGreaterThan(readsBefore);
+  await expect(review).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Load latest draft' })).toBeVisible();
+  await expect(notes(other)).toHaveValue('WO-06A.2 local B text');
+  await expect(other.getByRole('status').filter({ hasText: 'Loaded the latest stored draft.' })).toHaveCount(0);
+  await expect(other.getByRole('status').filter({ hasText: /changed in another window/ }).first()).toBeVisible();
+  expect(await readStore(other, 'drafts')).toEqual(draftsBefore);
+  expect(await readStore(other, 'records')).toEqual(recordsBefore);
+
+  // The newer deliberate Load latest draft still completes normally.
+  await review.getByRole('button', { name: 'Load latest draft' }).click();
+  await expect(review).toHaveCount(0);
+  await expect(notes(other)).toHaveValue('WO-06A.2 stored by A');
+  await expect(other.locator('.log-actions__hint')).toHaveText('Recovered unsaved draft — not saved');
+});
+
+test('WO-06A.2 Cancel cancels a pending saved-record review and keeps the draft intact', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved base' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A.2 saved review local draft');
+  await waitStoredDraft(page, today, 'WO-06A.2 saved review local draft');
+  await putStoredRecordNote(page, today, 'WO-06A.2 changed record');
+  await page.getByRole('button', { name: 'Save record' }).click();
+  const conflict = page.getByRole('dialog', { name: 'This day was changed in another window' });
+  await expect(conflict).toBeVisible();
+  const draftsBefore = await readStore(page, 'drafts');
+  const recordsBefore = await readStore(page, 'records');
+  const readsBefore = await recordReadCount(page);
+
+  await holdBarrier(page, '__gekkabijinTestRecordReadBarrier');
+  await conflict.getByRole('button', { name: 'Review saved record' }).click();
+  await waitBarrierHeld(page, '__gekkabijinTestRecordReadBarrier');
+  await conflict.getByRole('button', { name: 'Cancel' }).click();
+  await expect(conflict).toHaveCount(0);
+  await releaseBarrier(page, '__gekkabijinTestRecordReadBarrier');
+  await expect.poll(() => recordReadCount(page), { timeout: 8000 }).toBeGreaterThan(readsBefore);
+
+  // The cancelled read must not update the baseline, dirty state, status or draft.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(notes(page)).toHaveValue('WO-06A.2 saved review local draft');
+  await expect(notes(page)).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: /Showing the saved record as it now is/ })).toHaveCount(0);
+  await expect(page.locator('.log-actions__hint')).toHaveText('You can save a partial record at any time.');
+  expect(await readStore(page, 'drafts')).toEqual(draftsBefore);
+  expect(await readStore(page, 'records')).toEqual(recordsBefore);
+
+  // A subsequent deliberate Review saved record works normally.
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect(conflict).toBeVisible();
+  await conflict.getByRole('button', { name: 'Review saved record' }).click();
+  await expect(conflict).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Showing the saved record as it now is. Your draft is still here.' })
+      .first(),
+  ).toBeVisible();
+  await expect(notes(page)).toHaveValue('WO-06A.2 saved review local draft');
+  expect(await activeDraftNotes(page, today)).toBe('WO-06A.2 saved review local draft');
+});
+
+test('WO-06A.2 recovery prompt header close, Escape and backdrop cancel a pending recovery review', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved baseline' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A.2 route recovery draft');
+  await waitStoredDraft(page, today, 'WO-06A.2 route recovery draft');
+  await reloadToday(page);
+  await recoveryDialog(page).getByRole('button', { name: 'Not now' }).click();
+  const prompt = page.getByRole('dialog', { name: 'Recover unsaved draft?' });
+  await expect(prompt).toBeVisible();
+
+  for (const route of DISMISS_ROUTES) {
+    if (route !== DISMISS_ROUTES[0]) {
+      await page.getByRole('button', { name: 'Review draft' }).click();
+      await expect(prompt).toBeVisible();
+    }
+    const readsBefore = await recordReadCount(page);
+    await startPendingRecoveryReview(page, today, prompt);
+    const draftsBefore = await readStore(page, 'drafts');
+    const recordsBefore = await readStore(page, 'records');
+    await dismissViaRoute(page, prompt, route);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await releaseBarrier(page, '__gekkabijinTestRecordReadBarrier');
+    await expect.poll(() => recordReadCount(page), { timeout: 8000 }).toBeGreaterThan(readsBefore);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('section[aria-labelledby="log-title"]')).toHaveAttribute('data-slot-mode', 'deferred');
+    await expect(notes(page)).toBeDisabled();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(await readStore(page, 'drafts')).toEqual(draftsBefore);
+    expect(await readStore(page, 'records')).toEqual(recordsBefore);
+  }
+});
+
+test('WO-06A.2 draft-review header close, Escape and backdrop cancel a pending Load latest draft', async ({ page, context }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'WO-06A.2 route saved base' } }]);
+  await openLog(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await openLog(other);
+  await notes(page).fill('WO-06A.2 route stored draft');
+  await waitStoredDraft(page, today, 'WO-06A.2 route stored draft');
+  await notes(other).fill('WO-06A.2 route local B text');
+  await expect(other.getByRole('status').filter({ hasText: /changed in another window/ }).first()).toBeVisible({ timeout: 8000 });
+  const review = other.getByRole('dialog', { name: 'Draft changed in another window' });
+  const draftsBefore = await readStore(other, 'drafts');
+  const recordsBefore = await readStore(other, 'records');
+
+  for (const route of DISMISS_ROUTES) {
+    await other.getByRole('button', { name: 'Review latest draft' }).click();
+    await expect(review).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Load latest draft' })).toBeVisible();
+    const readsBefore = await recordReadCount(other);
+    await holdBarrier(other, '__gekkabijinTestRecordReadBarrier');
+    await review.getByRole('button', { name: 'Load latest draft' }).click();
+    await waitBarrierHeld(other, '__gekkabijinTestRecordReadBarrier');
+    await dismissViaRoute(other, review, route);
+    await expect(review).toHaveCount(0);
+    await releaseBarrier(other, '__gekkabijinTestRecordReadBarrier');
+    await expect.poll(() => recordReadCount(other), { timeout: 8000 }).toBeGreaterThan(readsBefore);
+    await expect(other.getByRole('dialog')).toHaveCount(0);
+    await expect(notes(other)).toHaveValue('WO-06A.2 route local B text');
+    await expect(other.getByRole('status').filter({ hasText: 'Loaded the latest stored draft.' })).toHaveCount(0);
+    expect(await readStore(other, 'drafts')).toEqual(draftsBefore);
+    expect(await readStore(other, 'records')).toEqual(recordsBefore);
+  }
+});
+
+test('WO-06A.2 saved-record conflict header close, Escape and backdrop cancel a pending Review saved record', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved base' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A.2 route saved review draft');
+  await waitStoredDraft(page, today, 'WO-06A.2 route saved review draft');
+  await putStoredRecordNote(page, today, 'WO-06A.2 route changed record');
+  const conflict = page.getByRole('dialog', { name: 'This day was changed in another window' });
+  const draftsBefore = await readStore(page, 'drafts');
+  const recordsBefore = await readStore(page, 'records');
+
+  for (const route of DISMISS_ROUTES) {
+    await page.getByRole('button', { name: 'Save record' }).click();
+    await expect(conflict).toBeVisible();
+    const readsBefore = await recordReadCount(page);
+    await holdBarrier(page, '__gekkabijinTestRecordReadBarrier');
+    await conflict.getByRole('button', { name: 'Review saved record' }).click();
+    await waitBarrierHeld(page, '__gekkabijinTestRecordReadBarrier');
+    await dismissViaRoute(page, conflict, route);
+    await expect(conflict).toHaveCount(0);
+    await releaseBarrier(page, '__gekkabijinTestRecordReadBarrier');
+    await expect.poll(() => recordReadCount(page), { timeout: 8000 }).toBeGreaterThan(readsBefore);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(notes(page)).toHaveValue('WO-06A.2 route saved review draft');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: /Showing the saved record as it now is/ })).toHaveCount(0);
+    await expect(page.locator('.log-actions__hint')).toHaveText('You can save a partial record at any time.');
+    expect(await readStore(page, 'drafts')).toEqual(draftsBefore);
+    expect(await readStore(page, 'records')).toEqual(recordsBefore);
+  }
+
+  // A later deliberate Review saved record still works.
+  await page.getByRole('button', { name: 'Save record' }).click();
+  await expect(conflict).toBeVisible();
+  await conflict.getByRole('button', { name: 'Review saved record' }).click();
+  await expect(conflict).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Showing the saved record as it now is. Your draft is still here.' })
+      .first(),
+  ).toBeVisible();
+});
+
+test('WO-06A.2 protected Restore keeps every dismissal route closed until the mutation finishes', async ({ page }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'saved baseline' } }]);
+  await openLog(page);
+  await notes(page).fill('WO-06A.2 busy restore draft');
+  await waitStoredDraft(page, today, 'WO-06A.2 busy restore draft');
+  await reloadToday(page);
+  await recoveryDialog(page).getByRole('button', { name: 'Not now' }).click();
+  const prompt = page.getByRole('dialog', { name: 'Recover unsaved draft?' });
+  await expect(prompt).toBeVisible();
+
+  await holdBarrier(page, '__gekkabijinTestAdoptBarrier');
+  await prompt.getByRole('button', { name: 'Restore draft', exact: true }).click();
+  await waitBarrierHeld(page, '__gekkabijinTestAdoptBarrier');
+  await expect(prompt.getByRole('button', { name: 'Not now' })).toBeDisabled();
+  await expect(prompt.getByRole('button', { name: 'Close dialog' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.locator('.dialog-backdrop').click({ position: { x: 5, y: 5 } });
+  await expect(prompt).toBeVisible();
+
+  await releaseBarrier(page, '__gekkabijinTestAdoptBarrier');
+  await expect(prompt).toHaveCount(0);
+  await expect(notes(page)).toHaveValue('WO-06A.2 busy restore draft');
+  await expect(notes(page)).toBeEnabled();
+});
+
+test('WO-06A.2 Keep editing during an adoption in progress does not install the result and keeps the stored draft recoverable', async ({ page, context }) => {
+  const today = daysAgo(0);
+  await seedJournal(page, [{ date: today, journal: { notes: 'WO-06A.2 adopt saved base' } }]);
+  await openLog(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await openLog(other);
+  await notes(page).fill('WO-06A.2 adopt stored draft');
+  await waitStoredDraft(page, today, 'WO-06A.2 adopt stored draft');
+  await notes(other).fill('WO-06A.2 adopt local B text');
+  await expect(other.getByRole('status').filter({ hasText: /changed in another window/ }).first()).toBeVisible({ timeout: 8000 });
+
+  const review = other.getByRole('dialog', { name: 'Draft changed in another window' });
+  await other.getByRole('button', { name: 'Review latest draft' }).click();
+  await expect(review).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Load latest draft' })).toBeVisible();
+  const draftsBefore = await readStore(other, 'drafts');
+  const recordsBefore = await readStore(other, 'records');
+  const beforeRow = draftsBefore.find((row) => row.date === today && row.state === 'active');
+  expect(beforeRow).toBeTruthy();
+  const beforeRevision = Number(beforeRow?.revision);
+
+  // Hold adoption after the authoritative read and before the adoption call.
+  await holdBarrier(other, '__gekkabijinTestAdoptBarrier');
+  await review.getByRole('button', { name: 'Load latest draft' }).click();
+  await waitBarrierHeld(other, '__gekkabijinTestAdoptBarrier');
+  await review.getByRole('button', { name: 'Keep editing here without autosave' }).click();
+  await expect(review).toHaveCount(0);
+
+  // Release the adoption call. The transaction may commit, but its returned
+  // result must not be installed into the editor or a session.
+  await releaseBarrier(other, '__gekkabijinTestAdoptBarrier');
+  await expect
+    .poll(
+      async () =>
+        Number((await readStore(other, 'drafts')).find((row) => row.date === today && row.state === 'active')?.revision ?? -1),
+      { timeout: 8000 },
+    )
+    .toBeGreaterThan(beforeRevision);
+
+  await expect(other.getByRole('dialog')).toHaveCount(0);
+  await expect(notes(other)).toHaveValue('WO-06A.2 adopt local B text');
+  await expect(other.locator('.log-actions__hint')).toHaveText('You can save a partial record at any time.');
+  await expect(other.getByRole('status').filter({ hasText: 'Loaded the latest stored draft.' })).toHaveCount(0);
+  expect(await readStore(other, 'records')).toEqual(recordsBefore);
+  const afterRow = (await readStore(other, 'drafts')).find((row) => row.date === today);
+  // The committed adoption keeps the draft content and base recoverable; only
+  // the fence revision and owner token advanced.
+  expect(afterRow?.state).toBe('active');
+  expect(afterRow?.draft?.notes).toBe('WO-06A.2 adopt stored draft');
+  expect(afterRow?.base).toEqual(beforeRow?.base);
+  expect(Number(afterRow?.revision)).toBe(beforeRevision + 1);
+  expect(afterRow?.ownerToken).not.toBe(beforeRow?.ownerToken);
+
+  // The stored draft is recoverable through the normal Review latest draft path.
+  await other.getByRole('button', { name: 'Review latest draft' }).click();
+  await expect(review).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Load latest draft' })).toBeVisible();
+  await review.getByRole('button', { name: 'Load latest draft' }).click();
+  await expect(review).toHaveCount(0);
+  await expect(notes(other)).toHaveValue('WO-06A.2 adopt stored draft');
+  await expect(other.locator('.log-actions__hint')).toHaveText('Recovered unsaved draft — not saved');
 });

@@ -59,6 +59,7 @@ import { browserDayRefreshEnvironment, createLocalDayRefresh } from './localDayR
 import { loadInitialState } from './initialLoad';
 import {
   markTestRecordReadComplete,
+  waitForTestAdoptBarrier,
   waitForTestDiscardInvalidBarrier,
   waitForTestDraftWriteBarrier,
   waitForTestRecordReadBarrier,
@@ -584,6 +585,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     async (input: { date: string; epoch: string; expectedRevision: number; sessionId: string }): Promise<StorageResult<DraftMutation>> => {
       const repo = repoRef.current;
       if (!repo) return { ok: false, error: { code: 'STORAGE_UNAVAILABLE', message: 'The local journal is not open.' } };
+      // WO-06A.2: development/test-only deterministic barrier for a pending
+      // draft adoption. Immediate no-op in production builds.
+      await waitForTestAdoptBarrier();
       return repo.adoptDraft(input);
     },
     [],

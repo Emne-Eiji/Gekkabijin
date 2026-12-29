@@ -166,7 +166,12 @@ export function LogScreen() {
   // generation and an operation generation before its first await. A result
   // from a superseded date, load or operation is discarded without touching
   // UI, sessions or storage.
+  // WO-06A.2: user dismissal also advances the operation generation before it
+  // changes dialog or prompt state, so the pending operation becomes stale.
   const actionSeqRef = useRef(0);
+  const invalidatePendingAction = () => {
+    actionSeqRef.current += 1;
+  };
   const beginAction = (): AsyncAction => ({
     date: logDate,
     token: loadTokenRef.current,
@@ -520,7 +525,12 @@ export function LogScreen() {
   };
 
   const handleNotNow = () => {
+    // Restore and discard are protected mutation phases: dismissal is not
+    // available while promptBusy is true (Not now, X, Escape and backdrop).
     if (promptBusy) return;
+    // WO-06A.2: Not now is authoritative over a pending recovery review or
+    // refresh. Invalidate the active operation before changing prompt state.
+    invalidatePendingAction();
     setPromptOpen(false);
     setPromptError(null);
     if (promptRow || invalidInfo) setSlotMode(promptRow ? 'deferred' : 'invalid');
@@ -720,6 +730,14 @@ export function LogScreen() {
     setError(result.error.message);
   };
 
+  // WO-06A.2: every user dismissal route (button, X, Escape, backdrop) for
+  // the saved-record conflict dialog cancels its pending review before closing.
+  const dismissRecordConflict = () => {
+    invalidatePendingAction();
+    setRecordConflict(null);
+    setRecordConflictError(null);
+  };
+
   const handleReviewSavedRecord = async () => {
     const action = beginAction();
     const date = action.date;
@@ -758,6 +776,17 @@ export function LogScreen() {
       setReviewSlot(null);
       setPromptError(res.error.message);
     }
+  };
+
+  // WO-06A.2: every user dismissal route (Keep editing, X, Escape, backdrop)
+  // for the draft-review dialog cancels a pending draft read or load before
+  // closing. Affirmative handlers close the dialog programmatically instead.
+  const dismissReviewDialog = () => {
+    invalidatePendingAction();
+    setReviewOpen(false);
+    setReviewLoading(false);
+    setPromptBusy(false);
+    setPromptError(null);
   };
 
   const handleLoadLatestDraft = async () => {
@@ -1210,6 +1239,7 @@ export function LogScreen() {
             : `You have an unsaved draft for ${formatLongDate(logDate)}. It is not a saved record and is not used in your cycle information.`
         }
         onClose={handleNotNow}
+        closeDisabled={promptBusy}
         footer={
           <>
             <Button variant="secondary" onClick={handleNotNow} disabled={promptBusy}>
@@ -1253,19 +1283,10 @@ export function LogScreen() {
         open={recordConflict !== null}
         title="This day was changed in another window"
         description={`The saved record for ${formatLongDate(logDate)} changed after you started editing.`}
-        onClose={() => {
-          setRecordConflict(null);
-          setRecordConflictError(null);
-        }}
+        onClose={dismissRecordConflict}
         footer={
           <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setRecordConflict(null);
-                setRecordConflictError(null);
-              }}
-            >
+            <Button variant="secondary" onClick={dismissRecordConflict}>
               Cancel
             </Button>
             <Button variant="secondary" onClick={() => void handleReviewSavedRecord()}>
@@ -1292,10 +1313,10 @@ export function LogScreen() {
         open={reviewOpen}
         title="Draft changed in another window"
         description={`The stored draft for ${formatLongDate(logDate)} changed in another window. Your latest edits are in this window only.`}
-        onClose={() => setReviewOpen(false)}
+        onClose={dismissReviewDialog}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setReviewOpen(false)}>
+            <Button variant="secondary" onClick={dismissReviewDialog}>
               Keep editing here without autosave
             </Button>
             {!reviewLoading && reviewSlot?.state === 'active' && (
