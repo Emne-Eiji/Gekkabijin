@@ -75,9 +75,11 @@ finalization, startup and per-date recovery, explicit overwrite and
 deletion/import integration, and living-document reconciliation. Drafts are
 unencrypted, excluded from export/import, have no automatic expiry and are
 cleared by full deletion; recovery never saves a record; Stage 5
-(`BroadcastChannel`) is excluded. Implementation awaits owner review
+(`BroadcastChannel`) is excluded. Implementation and report are accepted by the
+owner as part of the 2026-12-30 milestone
 (`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`; decisions recorded in
-`docs/reports/WO-06-OWNER-DECISIONS.md`).
+`docs/reports/WO-06-OWNER-DECISIONS.md`; acceptance recorded in
+`docs/reports/WO-06-OWNER-ACCEPTANCE.md`).
 **WO-06A (2026-12-28)** is a narrow follow-up on `progress` that closes the
 independent-review verification and recovery-freshness gaps without changing
 the R1 protocol, schema, epoch/revision/owner-token rules or autosave debounce:
@@ -85,8 +87,9 @@ two-window pending-debounce Save and Discard race tests, a deterministic
 deferred-Save busy-state test using a development-build-only barrier (absent
 from production builds), and authoritative saved-record refresh before
 recovery classification (with an honest error state on read failure and a
-long-lived-tab regression test). Implementation awaits owner review
-(`docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`).
+long-lived-tab regression test). Accepted by the owner as part of the
+2026-12-30 milestone (`docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md`;
+`docs/reports/WO-06-OWNER-ACCEPTANCE.md`).
 **WO-06A.1 (2026-12-28)** is a corrective follow-up on `progress`: Review
 saved record no longer falls back to cached in-memory records when its
 authoritative read fails (it shows an explicit error inside the open conflict
@@ -94,8 +97,10 @@ dialog and keeps the draft and its base snapshot unchanged), and every
 asynchronous recovery/Log handler fences its result against the captured
 date, load generation and operation generation after each await. Four new
 deterministic browser tests cover the read-error path and stale recovery
-completion after a date change or component unmount; implementation awaits
-owner review (`docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md`).
+completion after a date change or component unmount; accepted by the owner as
+part of the 2026-12-30 milestone
+(`docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md`;
+`docs/reports/WO-06-OWNER-ACCEPTANCE.md`).
 **WO-06A.2 (2026-12-28)** is a corrective follow-up on `progress`: user
 dismissal is authoritative over pending recovery actions. `Not now`, `Keep
 editing here without autosave`, `Cancel`, dialog header close, Escape and
@@ -104,8 +109,20 @@ reviews and draft loads cannot reopen prompts, replace the editor, alter the
 baseline or install a session after cancellation. The protected
 Restore/Discard busy phase disables all dismissal routes consistently. A
 cancelled adoption result is discarded even if its transaction committed; the
-stored draft content and base remain recoverable. Implementation awaits owner
-review (`docs/reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md`).
+stored draft content and base remain recoverable. Accepted by the owner as part
+of the 2026-12-30 milestone
+(`docs/reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md`).
+**Owner acceptance (2026-12-30):** the product owner formally accepted WO-06,
+WO-06A, WO-06A.1 and WO-06A.2 together as the Log Draft Durability and Recovery
+Correctness milestone on `progress` (`docs/reports/WO-06-OWNER-ACCEPTANCE.md`).
+The record includes the owner-accepted limitations (committed adoption
+transactions are not rolled back; the literal deferred-prompt `Not now`
+sequence is unreachable and the reachable pending recovery-classification
+refresh is tested instead; validation evidence is local with no CI result and
+no R0 sensitivity baseline; Stage 5 `BroadcastChannel` remains excluded). The
+acceptance does not change the LR series, does not authorize merge to `main`,
+deployment, release, tagging, DNS, hosting or production security-configuration
+changes, and creates no new `D-xx` decision.
 
 This document is the contributor guide: how the project is run, how to work in
 the repository, and what rules bind every change. It supersedes the earlier
@@ -328,6 +345,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06A follow-up report: pending-debounce races, deferred-Save UI barrier, fresh-record recovery classification and long-lived-tab regression, verification results and limitations |
 | `docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06A.1 corrective report: saved-record review read-error state (no stale fallback), async recovery fencing and operation-generation audit, deterministic race tests, verification results and limitations |
 | `docs/reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06A.2 corrective report: recovery dismissal and cancellation fencing, dismissal-path matrix, adoption-in-progress transaction behaviour, deterministic route/newer-action tests, verification results and limitations |
+| `docs/reports/WO-06-OWNER-ACCEPTANCE.md` | Authoritative owner acceptance record (2026-12-30): WO-06, WO-06A, WO-06A.1 and WO-06A.2 accepted together as the Log Draft Durability and Recovery Correctness milestone; accepted scope, limitations, LR separation and authority limits |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
@@ -464,10 +482,16 @@ testing are **PREVIEW-STAGE RESIDUAL RISK ACCEPTED BY OWNER** (not tested;
 still required before broader public release); LR-05 deployment and production
 security-header verification is **DEFERRED — DEPLOYMENT-ACCEPTANCE GATE** that
 reopens when a production origin is selected and deployment preparation is
-authorized (D-11 hosting direction). WO-06 Log draft durability (R1 design)
-was implemented under an issued work order on `progress` on 2026-12-27 and
-awaits owner review and acceptance
-(`docs/reports/WO-06-IMPLEMENTATION-COMPLETION-REPORT.md`); Stage 5
-(`BroadcastChannel`) is deferred, as are LR-03, LR-04 and LR-05 as recorded
-above. Future stages begin only with an explicit work order. Nothing is merged
-to `main` until the owner accepts the delivery.
+authorized (D-11 hosting direction). WO-06 Log draft durability (R1 design) and
+the WO-06A, WO-06A.1 and WO-06A.2 follow-ups were implemented on `progress`
+under issued work orders and accepted by the product owner on 2026-12-30 as the
+Log Draft Durability and Recovery Correctness milestone
+(`docs/reports/WO-06-OWNER-ACCEPTANCE.md`). Stage 5 (`BroadcastChannel`) is
+excluded. LR-03 and LR-04 owner testing is deferred until a genuinely
+ready-to-test prototype is available and is not a current implementation task;
+they remain unperformed and unverified, required before broader public release
+(and LR-04 before any WCAG 2.2 AA conformity claim). LR-05 remains a separate
+deployment-acceptance gate. The milestone acceptance does not authorize merge
+to `main`, deployment, release, tagging, DNS, hosting or production
+security-configuration changes. Future stages begin only with an explicit work
+order. Nothing is merged to `main`.

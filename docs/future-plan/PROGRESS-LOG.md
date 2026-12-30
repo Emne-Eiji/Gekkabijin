@@ -636,3 +636,46 @@ evidence lives in stage reports under `docs/reports/`.
   from production builds) supports the deterministic regression test.
 - **Status:** implemented and verified on `progress`; awaits owner review.
   Report: `docs/reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md`.
+
+## 2026-12-30 — Consolidated owner acceptance: WO-06, WO-06A, WO-06A.1 and WO-06A.2
+
+- **Owner decision (2026-12-30):** the product owner accepted all four work
+  orders together as the Log Draft Durability and Recovery Correctness
+  milestone on `progress`: WO-06 Log Draft Durability, WO-06A Draft Race
+  Verification and Recovery Freshness, WO-06A.1 Recovery Async Fencing and
+  Read-Failure Handling, and WO-06A.2 Recovery Dismissal and Cancellation
+  Fencing. Recorded in `docs/reports/WO-06-OWNER-ACCEPTANCE.md`.
+- **Accepted scope:** IndexedDB schema v3 draft stores and database epoch;
+  transactional epoch/revision/owner-token fencing; 500 ms autosave and
+  serialized session lifecycle; explicit Save, overwrite, discard and recovery;
+  deletion and import/replace integration; secure random-ID injection;
+  local-only draft storage with documented privacy and downgrade properties;
+  the WO-06A pending-debounce races, deferred-Save busy-state coverage and
+  authoritative saved-record refresh; the WO-06A.1 read-failure handling and
+  async action fencing; and the WO-06A.2 dismissal/cancellation fencing,
+  protected busy phases and adoption-result handling.
+- **Agreed limitations:** a committed adoption transaction is not rolled back by
+  UI cancellation (the stored draft stays recoverable); the literal WO-06A.2
+  deferred-prompt `Not now` sequence is unreachable and the reachable pending
+  recovery-classification refresh is tested instead; validation evidence is
+  local as reported in the four completion reports, no CI result is claimed and
+  the R0 sensitivity baseline was not run; WO-06 Stage 5 `BroadcastChannel`
+  cross-tab notification remains excluded.
+- **LR separation:** the acceptance applies only to WO-06 and its follow-ups
+  and does not reopen, close or otherwise change LR-01 to LR-05. LR-03
+  physical-device testing and LR-04 manual screen-reader testing are not
+  current implementation tasks or blockers for this acceptance; revisit them
+  when a genuinely ready-to-test prototype is available for the owner to test.
+  They remain unperformed and unverified and keep their requirements before
+  broader public release (and LR-04 before any WCAG 2.2 AA conformity claim).
+  LR-05 production security headers and HSTS remains a separate
+  deployment-acceptance gate.
+- **Authority limits:** acceptance does not authorize merge to `main`,
+  deployment, release, tagging, DNS, hosting or production
+  security-configuration changes, and creates no new `D-xx` decision.
+- **Publication:** acceptance record `docs/reports/WO-06-OWNER-ACCEPTANCE.md`;
+  publication report
+  `docs/reports/WO-06-OWNER-ACCEPTANCE-PUBLICATION-REPORT.md`. Living documents
+  reconciled: `PROGRESS.md`, `README.md`, `docs/HANDOFF.md`, `docs/README.md`
+  and this log. Documentation only; no source, test, dependency, configuration
+  or workflow change; `main` untouched at `f798030`.

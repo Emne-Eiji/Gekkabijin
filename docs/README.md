@@ -5,7 +5,7 @@
 **Maintained since:** WO-01A (2026-11-30); extended by WO-01B, WO-01C,
 WO-01C-A, WO-01D, WO-01D-A, WO-02, WO-03, WO-03A, WO-03A-B, the
 workspace boundary correction, WO-03C, WO-04, WO-05, WO-05A, WO-05B,
-WO-05C, WO-06, WO-06A, WO-06A.1 and WO-06A.2
+WO-05C, WO-06, WO-06A, WO-06A.1, WO-06A.2 and the WO-06 owner acceptance
 
 This index maps the repository's documentation so a new contributor can
 understand the project without knowing its development history. Start with the
@@ -98,8 +98,7 @@ then the documents below as needed.
   and `draftMeta`, transactional concurrency protocol, 500 ms autosave,
   explicit startup and per-date recovery, explicit overwrite and deletion
   integration; drafts remain unencrypted, are excluded from export/import and
-  are cleared by full deletion; recovery never saves a record. Implementation
-  awaits owner review. **WO-06A** (2026-12-28) added the pending-debounce
+  are cleared by full deletion; recovery never saves a record. **WO-06A** (2026-12-28) added the pending-debounce
   races, deferred-Save barrier and fresh-record recovery classification;
   **WO-06A.1** (2026-12-28) removed the stale saved-record review fallback
   and fences asynchronous recovery handlers against date, load and operation
@@ -107,8 +106,17 @@ then the documents below as needed.
   pending recovery work: Not now, Keep editing here without autosave, Cancel,
   dialog close, Escape and backdrop cancel the pending review or load, and a
   cancelled adoption result is never installed into the editor or session.
-  `BroadcastChannel` (Stage 5) is excluded. Nothing is
-  merged to `main`. See
+  **The product owner accepted WO-06, WO-06A, WO-06A.1 and WO-06A.2 together on
+  2026-12-30 as the Log Draft Durability and Recovery Correctness milestone on
+  `progress`** (`docs/reports/WO-06-OWNER-ACCEPTANCE.md`). `BroadcastChannel`
+  (Stage 5) is excluded. The acceptance does not reopen, close or otherwise
+  change LR-01 to LR-05: LR-03 physical-device testing and LR-04 manual
+  screen-reader testing remain unperformed and unverified, and owner testing is
+  deferred until a genuinely ready-to-test prototype is available; neither is a
+  current implementation task. Both remain required before broader public
+  release (and LR-04 before any WCAG 2.2 AA conformity claim), and LR-05
+  production security headers and HSTS remains a separate deployment-acceptance
+  gate. Nothing is merged to `main`, deployed or publicly released. See
   [README.md § Current status](../README.md),
   [MEDICAL-BOUNDARY.md](MEDICAL-BOUNDARY.md) and
   [STORAGE-AND-OFFLINE.md](STORAGE-AND-OFFLINE.md).
@@ -187,3 +195,4 @@ specifications govern.
 | [reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md](reports/WO-06A-IMPLEMENTATION-COMPLETION-REPORT.md) | WO-06A follow-up report: pending-debounce Save and Discard races, deferred-Save UI barrier, authoritative-record recovery classification and long-lived-tab regression, verification results and limitations |
 | [reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md](reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md) | WO-06A.1 corrective report: saved-record review read-error state (no stale fallback), async recovery fencing and operation-generation audit, deterministic race tests, verification results and limitations |
 | [reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md](reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md) | WO-06A.2 corrective report: recovery dismissal and cancellation fencing (Not now, Keep editing, Cancel and generic dialog close routes), adoption-in-progress cancellation behaviour, dismissal matrix, deterministic tests, verification results and limitations |
+| [reports/WO-06-OWNER-ACCEPTANCE.md](reports/WO-06-OWNER-ACCEPTANCE.md) | Owner acceptance record (2026-12-30): WO-06, WO-06A, WO-06A.1 and WO-06A.2 accepted together as the Log Draft Durability and Recovery Correctness milestone; accepted scope, limitations, LR separation and authority limits |
