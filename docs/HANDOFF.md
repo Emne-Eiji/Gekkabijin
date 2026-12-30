@@ -346,6 +346,7 @@ See `docs/README.md` for the full documentation index. Summary:
 | `docs/reports/WO-06A.1-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06A.1 corrective report: saved-record review read-error state (no stale fallback), async recovery fencing and operation-generation audit, deterministic race tests, verification results and limitations |
 | `docs/reports/WO-06A.2-IMPLEMENTATION-COMPLETION-REPORT.md` | WO-06A.2 corrective report: recovery dismissal and cancellation fencing, dismissal-path matrix, adoption-in-progress transaction behaviour, deterministic route/newer-action tests, verification results and limitations |
 | `docs/reports/WO-06-OWNER-ACCEPTANCE.md` | Authoritative owner acceptance record (2026-12-30): WO-06, WO-06A, WO-06A.1 and WO-06A.2 accepted together as the Log Draft Durability and Recovery Correctness milestone; accepted scope, limitations, LR separation and authority limits |
+| `docs/reports/WO-06-OWNER-ACCEPTANCE-PUBLICATION-REPORT.md` | Publication report for the WO-06 owner acceptance record: starting refs, files, commits, validation results and publication state |
 | `docs/HANDOFF.md` | This guide |
 | `docs/future-plan/` | Vision, roadmap, bleeding-event journal, idea register, progress log |
 | `docs/reports/` | Historical verification evidence and stage reports |
